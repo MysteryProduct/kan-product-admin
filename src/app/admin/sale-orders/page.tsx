@@ -95,7 +95,7 @@ function readRange(value: string | null): RangeKey {
   return RANGES.some((item) => item.value === value) ? (value as RangeKey) : 'all';
 }
 function readSort(value: string | null): SortKey {
-  return value && value in SORTS ? (value as SortKey) : 'newest';
+  return value && Object.hasOwn(SORTS, value) ? (value as SortKey) : 'newest';
 }
 
 function tabCount(summary: SaleOrderSummary | null, key: TabKey): number | undefined {
