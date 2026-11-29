@@ -34,6 +34,8 @@ async function getRecord<T extends object>(
   idField: string,
 ): Promise<T> {
   const { data } = await axiosInstance.get<T | { data: T }>(path);
+  // idField is a field name from this file's callers, not input; `in` narrows the response type.
+  // eslint-disable-next-line no-restricted-syntax -- type narrowing on a fixed field name
   if (!(idField in data) && "data" in data && data.data) return data.data;
   return data as T;
 }

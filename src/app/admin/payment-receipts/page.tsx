@@ -86,7 +86,7 @@ const readDay = (value: string | null) =>
 const readTab = (value: string | null): PaymentReceiptTab =>
   TABS.some((tab) => tab.key === value) ? (value as PaymentReceiptTab) : "all";
 const readSort = (value: string | null): ReceiptSort =>
-  value && value in SORTS ? (value as ReceiptSort) : "newest";
+  value && Object.hasOwn(SORTS, value) ? (value as ReceiptSort) : "newest";
 
 /** Every approved or part-paid order, oldest first; only those still owing stay in the queue (R5, R6). */
 async function loadQueue(): Promise<SaleOrder[]> {
