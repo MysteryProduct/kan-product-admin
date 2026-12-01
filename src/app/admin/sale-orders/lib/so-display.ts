@@ -159,6 +159,78 @@ export function variantText(line: SaleOrderList): string {
   return [size && `ขนาด ${size}`, color && `สี${color}`].filter(Boolean).join(' · ');
 }
 
+/** TASK-0384 R7: an open Custom cancellation on a list row, in the words of the flag under its status. */
+export function cancellationFlag(state: SaleOrder['open_cancellation']): string | null {
+  if (state === 'pending') return 'มีคำขอยกเลิกรอพิจารณา';
+  if (state === 'awaiting_refund') return 'คำขอยกเลิกอนุมัติแล้ว · รอโอนคืน';
+  return null;
+}
+
+const STORE_CHECKOUT = 'Store checkout ';
+const bangkokTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+export interface ListTitle {
+  name: string;
+  type: string;
+  /** "19:01" in Thai time for a storefront checkout, so the sub line can tell its orders apart. */
+  time: string | null;
+}
+
+/**
+ * TASK-0384 R8: the name a list row shows. The storefront names its orders "Store checkout <ISO time>", which
+ * nobody reads, so such an order shows "คำสั่งซื้อหน้าร้าน" and the time it was placed (Asia/Bangkok). The stored
+ * name is unchanged, so searching for it still finds the order.
+ */
+export function listTitle(order: Pick<SaleOrder, 'sale_order_name' | 'sale_order_type' | 'create_date'>): ListTitle {
+  const type = typeLabel(order.sale_order_type);
+  if (order.sale_order_type !== 'store' || !order.sale_order_name?.startsWith(STORE_CHECKOUT)) {
+    return { name: order.sale_order_name, type, time: null };
+  }
+  const at = order.create_date ? new Date(order.create_date) : null;
+  const time = at && !Number.isNaN(at.getTime()) ? bangkokTime.format(at) : null;
+  return { name: 'คำสั่งซื้อหน้าร้าน', type, time };
+}
+
+/**
+ * TASK-0384 R5: which status tabs stay in the row and which wait behind "อีก N". The first `slots` tabs show;
+ * a selected tab outside them takes the last slot, so the chosen tab is always in view. With the measured
+ * widths, fewer slots are used until the shown tabs and the "อีก N" button fit the row.
+ */
+export function splitStatusTabs<K extends string>({
+  keys,
+  selected,
+  slots,
+  widths,
+  available,
+  moreWidth = 0,
+  gap = 0,
+}: {
+  keys: readonly K[];
+  selected: K;
+  slots: number;
+  widths?: number[];
+  available?: number;
+  moreWidth?: number;
+  gap?: number;
+}): { shown: K[]; hidden: K[] } {
+  const split = (count: number) => {
+    let shown = keys.slice(0, Math.max(1, count));
+    if (!shown.includes(selected) && keys.includes(selected)) shown = [...shown.slice(0, shown.length - 1), selected];
+    return { shown: keys.filter((key) => shown.includes(key)), hidden: keys.filter((key) => !shown.includes(key)) };
+  };
+  const measured = Boolean(widths && widths.length === keys.length && available && available > 0);
+  for (let count = Math.min(slots, keys.length); count > 1; count -= 1) {
+    const result = split(count);
+    if (!measured) return result;
+    const used =
+      result.shown.reduce((sum, key) => sum + (widths as number[])[keys.indexOf(key)], 0) +
+      gap * Math.max(0, result.shown.length - 1) +
+      (result.hidden.length > 0 ? gap + moreWidth : 0);
+    if (used <= (available as number)) return result;
+  }
+  return split(1);
+}
+
 /** TASK-0383 D2: the five steps of a Custom order, in the order its request moves through them. */
 export const CUSTOM_STEPS = ['รับมัดจำ 20%', 'ตรวจแบบ', 'ผลิต', 'รับยอดคงเหลือ', 'ส่งเข้าหน้าจัดส่ง'] as const;
 

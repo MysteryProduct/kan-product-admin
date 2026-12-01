@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sourceLoader from './load-source.mjs';
@@ -243,6 +244,84 @@ test('an edited order sends the id of each saved line, and a ready-to-sell line 
   assert.equal(sent.some((line) => 'product_variant_id' in line), false);
 });
 
+// TASK-0384: the list page's work queue, status tabs without sideways scrolling, row flags and store names.
+
+const TAB_KEYS = ['all', 'pending', 'approved', 'partial', 'paid', 'returns', 'cancelled'];
+const tabsFor = (selected, slots, measure = {}) => {
+  const { shown, hidden } = display.splitStatusTabs({ keys: TAB_KEYS, selected, slots, ...measure });
+  return { shown: [...shown], hidden: [...hidden] };
+};
+
+test('R5: ≥1280 shows all seven tabs, 640–1279 the first four, a phone ทั้งหมด and รออนุมัติ', () => {
+  assert.deepEqual(tabsFor('all', 7), { shown: TAB_KEYS, hidden: [] });
+  assert.deepEqual(tabsFor('all', 4), { shown: TAB_KEYS.slice(0, 4), hidden: TAB_KEYS.slice(4) });
+  assert.deepEqual(tabsFor('pending', 2), { shown: ['all', 'pending'], hidden: TAB_KEYS.slice(2) });
+});
+
+test('R5: a tab picked from "อีก N" takes the last shown place, so the chosen tab is always in view', () => {
+  assert.deepEqual(tabsFor('returns', 4), {
+    shown: ['all', 'pending', 'approved', 'returns'],
+    hidden: ['partial', 'paid', 'cancelled'],
+  });
+  assert.deepEqual(tabsFor('returns', 2), {
+    shown: ['all', 'returns'],
+    hidden: ['pending', 'approved', 'partial', 'paid', 'cancelled'],
+  });
+  // A shown tab leaves the row as it was.
+  assert.deepEqual(tabsFor('approved', 4).shown, TAB_KEYS.slice(0, 4));
+});
+
+test('R5: measured widths drop tabs until the row and "อีก N" fit, and never overflow', () => {
+  const widths = [100, 110, 110, 120, 120, 100, 80];
+  // All seven need 740 + 6 gaps of 4 = 764.
+  assert.deepEqual(tabsFor('all', 7, { widths, available: 764, gap: 4, moreWidth: 90 }).hidden, []);
+  // 640px: four tabs (440 + 12) + gap + more (94) = 546 fits; five would need 576 + 94 = 670.
+  assert.deepEqual(tabsFor('all', 7, { widths, available: 640, gap: 4, moreWidth: 90 }).shown, TAB_KEYS.slice(0, 4));
+  // 300px with four slots: only two fit beside "อีก N".
+  const narrow = tabsFor('cancelled', 4, { widths, available: 300, gap: 4, moreWidth: 90 });
+  assert.deepEqual(narrow.shown, ['all', 'cancelled']);
+  const used = narrow.shown.reduce((sum, key) => sum + widths[TAB_KEYS.indexOf(key)], 0) + 4 + 4 + 90;
+  assert.ok(used <= 300);
+});
+
+test('R7: the row flag names an open Custom cancellation, and nothing else', () => {
+  assert.equal(display.cancellationFlag('pending'), 'มีคำขอยกเลิกรอพิจารณา');
+  assert.equal(display.cancellationFlag('awaiting_refund'), 'คำขอยกเลิกอนุมัติแล้ว · รอโอนคืน');
+  assert.equal(display.cancellationFlag(null), null);
+  assert.equal(display.cancellationFlag(undefined), null);
+  assert.equal(display.cancellationFlag('rejected'), null);
+});
+
+test('R8: a storefront checkout reads "คำสั่งซื้อหน้าร้าน" with the Thai time it was placed', () => {
+  const store = { sale_order_type: 'store', sale_order_name: 'Store checkout 2026-11-30T12:01:21.994Z', create_date: '2026-11-30T12:01:21.994Z' };
+  assert.deepEqual({ ...display.listTitle(store) }, { name: 'คำสั่งซื้อหน้าร้าน', type: 'หน้าร้านออนไลน์', time: '19:01' });
+  // 17:30 UTC is already 00:30 of the next day in Bangkok.
+  const lateNight = { ...store, sale_order_name: 'Store checkout 2026-11-30T17:30:05.000Z', create_date: '2026-11-30T17:30:05.000Z' };
+  assert.equal(display.listTitle(lateNight).time, '00:30');
+  // No time to show without a creation date.
+  assert.deepEqual({ ...display.listTitle({ ...store, create_date: undefined }) }, { name: 'คำสั่งซื้อหน้าร้าน', type: 'หน้าร้านออนไลน์', time: null });
+});
+
+test('R8: other names, and the same prefix on another type, are shown as they are', () => {
+  const named = { sale_order_type: 'store', sale_order_name: 'ลูกค้าหน้าร้าน คุณเอ', create_date: '2026-11-30T12:01:21.994Z' };
+  assert.deepEqual({ ...display.listTitle(named) }, { name: 'ลูกค้าหน้าร้าน คุณเอ', type: 'หน้าร้านออนไลน์', time: null });
+  const order = { sale_order_type: 'order', sale_order_name: 'Store checkout 2026-11-30T12:01:21.994Z', create_date: '2026-11-30T12:01:21.994Z' };
+  assert.equal(display.listTitle(order).name, 'Store checkout 2026-11-30T12:01:21.994Z');
+  assert.equal(display.listTitle({ sale_order_type: 'custom', sale_order_name: 'Custom MUG-103' }).type, 'งานผลิต Custom');
+});
+
+test('R10: the compact pager shows the ends, the current page and its neighbours', () => {
+  const { compactPages } = sourceLoader({ react: {}, 'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: 'f' } })('src/components/Pagination.tsx');
+  const draw = (current, last) => compactPages(current, last).map((item) => (item === 'gap' ? '…' : item.far ? `(${item.page})` : String(item.page))).join(' ');
+  // "(3)" is the third page a phone may hide.
+  assert.equal(draw(1, 17), '1 2 (3) … 17');
+  assert.equal(draw(9, 17), '1 … 8 9 10 … 17');
+  assert.equal(draw(17, 17), '1 … (15) 16 17');
+  assert.equal(draw(4, 17), '1 2 3 4 5 … 17');
+  assert.equal(draw(1, 1), '1');
+  assert.equal(draw(2, 3), '1 2 3');
+});
+
 // --- TASK-0383 review F11: the detail page's own wiring ----------------------
 // The page is called as a function with its children replaced by names, the way custom-cancellation-ui does
 // it; nothing is drawn, so layout, focus and the fold's real toggling are not what these tests show.
@@ -465,4 +544,17 @@ test('TASK-0383 R2: a Custom order names its request in the created line once th
   only(tree, 'payment').props.onInfo({ code: 'CU256911260003', status: 'in_production', depositRequired: 60, depositPaid: true, outstanding: 240 });
   tree = ui.draw();
   assert.match(created(tree), / · คำขอ CU256911260003$/);
+});
+
+test('R3/R7 (A2, A7): the list page gives the queue and the row flags only to someone who may cancel', () => {
+  const source = readFileSync(new URL('../src/app/admin/sale-orders/page.tsx', import.meta.url), 'utf8');
+  // The 4th summary card and the full-width ready card follow the queue only when it may be seen.
+  assert.match(source, /const queueShown = canReject && queueTotal > 0;/);
+  // Both the table row and the phone card ask for a flag only with the reject permission.
+  const flags = source.match(/const flag = canReject \? cancellationFlag\(order\.open_cancellation\) : null;/g) ?? [];
+  assert.equal(flags.length, 2);
+  assert.doesNotMatch(source, /cancellationFlag\((?!order\.open_cancellation\))/);
+  // The card itself asks the API only with the same permission.
+  const card = readFileSync(new URL('../src/app/admin/sale-orders/components/custom-cancellation-queue.tsx', import.meta.url), 'utf8');
+  assert.match(card, /const canView = can\("sale_orders", "reject"\);[\s\S]*if \(!canView\) return;/);
 });
