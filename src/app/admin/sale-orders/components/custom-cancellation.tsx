@@ -449,8 +449,14 @@ export default function CustomCancellation({
     );
   } else if (current?.status === "approved") {
     const amount = current.refundAmount ?? 0;
+    // TASK-0373 R5 (D21): a job the approval left running (TASK-0217 D3)
+    // still holds its material until staff close or cancel it; an API that
+    // does not send the job's status keeps the earlier rule.
     const jobOpen =
-      current.productionStage === "in_progress" && !!current.jobOrderId;
+      current.productionStage === "in_progress" &&
+      !!current.jobOrderId &&
+      (current.jobOrderStatus === undefined ||
+        current.jobOrderStatus === "in_progress");
     body = (
       <>
         {heading(

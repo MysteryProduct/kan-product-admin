@@ -18,6 +18,8 @@ export interface CustomCancellation {
   productionStage: CustomProductionStage | null;
   jobOrderId: string | null;
   jobOrderCode: string | null;
+  // TASK-0373 R5: the kept job's status now; absent from an older API.
+  jobOrderStatus?: string | null;
   paidAmount: number | null;
   refundAmount: number | null;
   // Approved, money owed, transfer not recorded yet.

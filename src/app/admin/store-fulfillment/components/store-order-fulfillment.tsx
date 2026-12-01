@@ -62,11 +62,15 @@ export default function StoreOrderFulfillment({
   const cancellationHolds =
     order.cancellation?.status === "pending" ||
     order.cancellation?.status === "approved";
+  // TASK-0373 D20: a Custom order taken back with a full refund is not sent
+  // again; the API refuses a new parcel, so the button gives way to why.
+  const customReturned = !!order.custom && !!order.returns?.custom?.returned;
   const canCreateParcel =
     canAdd &&
     order.status === "paid" &&
     order.fulfillmentMethod === "delivery" &&
-    !cancellationHolds;
+    !cancellationHolds &&
+    !customReturned;
   // TASK-0037: no cash on delivery, so the API refuses a parcel while
   // shipping is still owed; staff are told why instead of meeting the error.
   const unpaidShipping = order.shippingCharges.find(
@@ -119,6 +123,11 @@ export default function StoreOrderFulfillment({
                   : "-"}
               </p>
             </div>
+            {customReturned && isDelivery && (
+              <div className="ka-sf-hero__action">
+                <p className="ka-sf-sub">บันทึกรับคืนแล้ว (คืนเงินเต็มยอด) ไม่ต้องส่งพัสดุใหม่</p>
+              </div>
+            )}
             {canCreateParcel && (
               <div className="ka-sf-hero__action">
                 <button
@@ -270,6 +279,7 @@ export default function StoreOrderFulfillment({
                     parcel={parcel}
                     canEdit={canEdit}
                     isCustom={!!order.custom}
+                    customReturned={customReturned}
                     onChanged={() => onChanged()}
                   />
                 ))}

@@ -72,12 +72,16 @@ export default function ParcelCard({
   parcel,
   canEdit,
   isCustom = false,
+  customReturned = false,
   onChanged,
 }: {
   parcel: StoreParcel;
   canEdit: boolean;
   /** The order ships a Custom request: a returned parcel owes no shipping. */
   isCustom?: boolean;
+  /** TASK-0373 D20: that Custom order was taken back with a full refund, so a
+   *  parcel coming back is only recorded and nothing is sent again. */
+  customReturned?: boolean;
   onChanged: () => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -453,8 +457,9 @@ export default function ParcelCard({
             <p className="ka-sf-ban ka-sf-tone--info">
               <SfIcon name="info" />
               <span>
-                งานสั่งผลิต (Custom): ระบบไม่เรียกเก็บค่าจัดส่งซ้ำ
-                เมื่อบันทึกแล้วสร้างพัสดุใหม่เพื่อส่งอีกครั้งได้ทันที
+                {customReturned
+                  ? "งานสั่งผลิต (Custom) ที่บันทึกรับคืนแล้ว (คืนเงินเต็มยอด): บันทึกเพื่อเก็บประวัติเท่านั้น ไม่ต้องส่งใหม่"
+                  : "งานสั่งผลิต (Custom): ระบบไม่เรียกเก็บค่าจัดส่งซ้ำ เมื่อบันทึกแล้วสร้างพัสดุใหม่เพื่อส่งอีกครั้งได้ทันที"}
               </span>
             </p>
           ) : (
