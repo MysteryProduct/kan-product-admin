@@ -437,6 +437,20 @@ test('no job warning when production had not started at approval', () => {
   assert.doesNotMatch(text(ui.draw()), /ยังเปิดอยู่/);
 });
 
+// TASK-0373 R5 (D21): the line follows the job's status now, whatever the refund's state.
+test('the open-job line shows while the job is in_progress, owed or refunded, and goes once it is closed', () => {
+  const refund = { reference: '2026112600451', transferredAt: '2026-11-26T00:00:00.000Z', recordedAt: '2026-11-26T05:00:00.000Z', paymentReceiptId: 'pr-1' };
+  const states = { owed: {}, refunded: { refundDue: false, refund }, nothing: { refundAmount: 0, refundDue: false } };
+  for (const [name, state] of Object.entries(states)) {
+    const draw = (jobOrderStatus) =>
+      text(cancellation(viewOf({ preview: CLOSED, current: { ...APPROVED, ...state, jobOrderStatus } })).draw());
+    assert.match(draw('in_progress'), /งานผลิต JO256911260007 ยังเปิดอยู่และถือยอดจองวัตถุดิบ/, name);
+    for (const closed of ['cancelled', 'completed']) {
+      assert.doesNotMatch(draw(closed), /ยังเปิดอยู่/, `${name} ${closed}`);
+    }
+  }
+});
+
 test('finished states: refunded, nothing to refund, rejected, produced', () => {
   const refunded = cancellation(
     viewOf({
@@ -449,7 +463,11 @@ test('finished states: refunded, nothing to refund, rejected, produced', () => {
     }),
   ).draw();
   assert.match(text(refunded), /โอนคืน 120\.00 บาท เมื่อ .* · อ้างอิง 2026112600451/);
-  assert.deepEqual(ofType(refunded, 'a').map((node) => node.props.href), ['/admin/payment-receipts']);
+  // The job APPROVED left running is still open, so its line stays after the refund (D21).
+  assert.deepEqual(ofType(refunded, 'a').map((node) => node.props.href), [
+    '/admin/payment-receipts',
+    '/admin/job-orders?jobId=job%2F1',
+  ]);
   assert.deepEqual(ofType(refunded, 'badge').map(text), ['ยกเลิกแล้ว', 'โอนคืนแล้ว']);
   assert.equal(ofType(refunded, 'button').length, 0);
 
@@ -457,6 +475,7 @@ test('finished states: refunded, nothing to refund, rejected, produced', () => {
     viewOf({ preview: CLOSED, current: { ...APPROVED, paidAmount: 0, refundAmount: 0, refundDue: false } }),
   ).draw();
   assert.match(text(nothing), /ไม่มียอดที่ต้องคืน/);
+  assert.match(text(nothing), /งานผลิต JO256911260007 ยังเปิดอยู่และถือยอดจองวัตถุดิบ/);
   assert.equal(ofType(nothing, 'form').length, 0);
 
   const rejected = cancellationRow({ status: 'rejected', decidedAt: '2026-11-26T04:00:00.000Z', decisionNote: 'ลูกค้าตกลงรับสินค้าตามเดิม' });

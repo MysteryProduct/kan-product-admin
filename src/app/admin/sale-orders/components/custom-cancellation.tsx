@@ -450,13 +450,25 @@ export default function CustomCancellation({
   } else if (current?.status === "approved") {
     const amount = current.refundAmount ?? 0;
     // TASK-0373 R5 (D21): a job the approval left running (TASK-0217 D3)
-    // still holds its material until staff close or cancel it; an API that
+    // still holds its material until staff close or cancel it. Said for as
+    // long as the job is open now, whatever the refund's state; an API that
     // does not send the job's status keeps the earlier rule.
     const jobOpen =
       current.productionStage === "in_progress" &&
       !!current.jobOrderId &&
       (current.jobOrderStatus === undefined ||
         current.jobOrderStatus === "in_progress");
+    const jobOpenLine = jobOpen && (
+      <p className="text-sm text-[var(--warning)]">
+        งานผลิต {current.jobOrderCode ?? ""} ยังเปิดอยู่และถือยอดจองวัตถุดิบ{" "}
+        <Link
+          className="underline"
+          href={`/admin/job-orders?jobId=${encodeURIComponent(current.jobOrderId ?? "")}`}
+        >
+          ไปปิดงานหรือยกเลิกที่หน้างานผลิต
+        </Link>
+      </p>
+    );
     body = (
       <>
         {heading(
@@ -480,17 +492,6 @@ export default function CustomCancellation({
                 ? `เข้าบัญชี ${accountText(current.refundAccount)}`
                 : "คำขอนี้ไม่มีบัญชีรับเงินคืน"}
             </p>
-            {jobOpen && (
-              <p className="text-sm text-[var(--warning)]">
-                งานผลิต {current.jobOrderCode ?? ""} ยังเปิดอยู่{" "}
-                <Link
-                  className="underline"
-                  href={`/admin/job-orders?jobId=${encodeURIComponent(current.jobOrderId ?? "")}`}
-                >
-                  ไปปิดงานหรือยกเลิกที่หน้างานผลิต
-                </Link>
-              </p>
-            )}
             {canRefund ? (
               <form
                 className="space-y-4 border-t border-[var(--border)] pt-4"
@@ -575,6 +576,7 @@ export default function CustomCancellation({
         ) : (
           <p>ไม่มียอดที่ต้องคืน</p>
         )}
+        {jobOpenLine}
       </>
     );
   } else if (formOpen && view.canRequest) {
