@@ -42,6 +42,8 @@ test('every known action has its own label, tone and icon; an unknown one keeps 
     assert.notEqual(style.icon, 'dot', key);
   }
   assert.deepEqual(plain(history.actionStyle('approved')), { label: 'อนุมัติ', tone: 'success', icon: 'check' });
+  // TASK-0372 D2: a Custom sale order sent to the parcel page.
+  assert.deepEqual(plain(history.actionStyle('ready_to_ship')), { label: 'ส่งเข้าหน้าจัดส่ง', tone: 'info', icon: 'send' });
   assert.deepEqual(plain(history.actionStyle('archived_by_job')), { label: 'archived_by_job', tone: 'neutral', icon: 'dot' });
 });
 

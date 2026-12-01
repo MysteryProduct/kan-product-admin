@@ -38,7 +38,7 @@ export type HistoryItem = {
   status?: string;
 };
 
-export const ACTIONS: Record<string, string> = { created: 'สร้างเอกสาร', updated: 'แก้ไขเอกสาร', approved: 'อนุมัติ', submitted: 'ส่งอนุมัติ', rejected: 'ปฏิเสธ', cancelled: 'ยกเลิก', returned: 'คืนสินค้า', refund_created: 'สร้างรายการคืนเงิน', status_changed: 'เปลี่ยนสถานะ', deleted: 'ลบเอกสาร', edit_paid: 'แก้ไขใบที่ชำระครบ', delete_paid: 'ลบใบที่ชำระครบ' };
+export const ACTIONS: Record<string, string> = { created: 'สร้างเอกสาร', updated: 'แก้ไขเอกสาร', approved: 'อนุมัติ', submitted: 'ส่งอนุมัติ', rejected: 'ปฏิเสธ', cancelled: 'ยกเลิก', returned: 'คืนสินค้า', refund_created: 'สร้างรายการคืนเงิน', status_changed: 'เปลี่ยนสถานะ', deleted: 'ลบเอกสาร', edit_paid: 'แก้ไขใบที่ชำระครบ', delete_paid: 'ลบใบที่ชำระครบ', ready_to_ship: 'ส่งเข้าหน้าจัดส่ง' };
 export const STATUSES: Record<string, string> = { draft: 'ฉบับร่าง', pending: 'รออนุมัติ', active: 'ใช้งานอยู่', approved: 'อนุมัติแล้ว', rejected: 'ปฏิเสธ', inactive: 'ยกเลิก', cancelled: 'ยกเลิก', partial: 'รับสินค้าบางส่วน', paid: 'ชำระแล้ว', refunded: 'คืนเงินแล้ว', partially_returned: 'คืนสินค้าบางส่วน', returned: 'คืนสินค้าแล้ว', in_progress: 'กำลังผลิต', completed: 'ผลิตเสร็จแล้ว' };
 // Only fields with a label are shown, so prices and costs never appear.
 export const LABELS: Record<string, string> = { purchase_order_name: 'ชื่อใบสั่งซื้อ', purchase_order_detail: 'รายละเอียด', purchase_order_status: 'สถานะใบสั่งซื้อ', purchase_receipt_detail: 'รายละเอียด', purchase_receipt_status: 'สถานะใบรับสินค้า', supplier_id: 'ผู้จัดจำหน่าย', purchase_order_id: 'ใบสั่งซื้ออ้างอิง', entry_date: 'วันที่รับสินค้า', tax_invoice_number: 'เลขที่ใบกำกับภาษี', tax_invoice_date: 'วันที่ใบกำกับภาษี', vat_type: 'รูปแบบ VAT', vat_rate: 'อัตรา VAT', sale_order_status: 'สถานะใบขาย', sale_order_type: 'ประเภทใบขาย', payment_receipt_type: 'ประเภทรายการรับชำระ', payment_status: 'สถานะการชำระ', job_order_status: 'สถานะงานผลิต', job_order_qty: 'จำนวนผลิต', job_order_defect_qty: 'จำนวนเสีย', employee_id: 'ผู้รับผิดชอบ', invoice_supplier_name: 'ชื่อเอกสาร', invoice_supplier_date: 'วันที่เอกสาร', invoice_supplier_due_date: 'วันที่ครบกำหนด', invoice_supplier_total: 'ยอดใบชำระหนี้', invoice_supplier_status: 'สถานะการชำระ', invoice_payments: 'งวดชำระ' };
@@ -60,6 +60,8 @@ const ACTION_STYLE: Record<string, { tone: ActionTone; icon: ActionIcon }> = {
   updated: { tone: 'info', icon: 'pencil' },
   approved: { tone: 'success', icon: 'check' },
   submitted: { tone: 'info', icon: 'send' },
+  // TASK-0372: a Custom sale order sent to the parcel page (existing icon, no new UI).
+  ready_to_ship: { tone: 'info', icon: 'send' },
   status_changed: { tone: 'neutral', icon: 'swap' },
   returned: { tone: 'warning', icon: 'return' },
   refund_created: { tone: 'warning', icon: 'cash' },

@@ -202,7 +202,7 @@ test('while a cancellation waits for a decision nothing may be received or sent,
  * The payment block with state, refs and effects kept between draws, so a save can be followed to what the page
  * shows next and where focus is sent (TASK-0383 review F4). `answer` is what the API returns to the POST.
  */
-function livePayment(info, answer, props = {}) {
+function livePayment(info, answer, props = {}, api = {}) {
   const slots = [];
   const refs = [];
   let at = 0;
@@ -232,9 +232,10 @@ function livePayment(info, answer, props = {}) {
       'react/jsx-runtime': jsxRuntime,
       'next/link': 'a',
       '@/lib/axios': {
-        get: () => new Promise(() => {}),
+        get: api.get ?? (() => new Promise(() => {})),
         post: async (url) => {
           posts.push(url);
+          if (api.post) return api.post(url);
           return { data: answer };
         },
       },
@@ -243,7 +244,8 @@ function livePayment(info, answer, props = {}) {
       '@/components/CustomSelect': 'select',
       'react-dom': { createPortal: (node, target) => ({ type: 'portal', props: { children: node, target } }) },
     },
-    { crypto: globalThis.crypto },
+    // The host's Error, so an error the test throws is one the source recognises.
+    { crypto: globalThis.crypto, Error },
   );
   const Component = load('src/app/admin/sale-orders/components/custom-payment.tsx').default;
   const draw = () => {
@@ -271,6 +273,51 @@ function foldedTarget() {
 }
 const statusLine = (tree, pattern) =>
   elements(tree).find((node) => node.type === 'p' && node.props.role === 'status' && pattern.test(text(node)));
+
+// TASK-0372 R7: a page left open while the deposit was recorded from another
+// tab. The API answers 409 "รับมัดจำแล้ว"; the block keeps that message, loads
+// the request again (deposit received) and has the page reload the sale order,
+// its receipts and history - no second receipt is asked for.
+test('TASK-0372 R7: a deposit refused with 409 keeps the message and loads what is true now', async () => {
+  const waiting = request({ status: 'awaiting_deposit', depositPaid: false, outstanding: 300, depositRequired: 60 });
+  const now = request({ status: 'awaiting_line_files', depositPaid: true, outstanding: 240, depositRequired: 60 });
+  let gets = 0;
+  let changed = 0;
+  const ui = livePayment(
+    waiting,
+    null,
+    { onSuccess: () => changed++ },
+    {
+      get: async () => {
+        gets++;
+        return { data: now };
+      },
+      post: async () => {
+        throw Object.assign(new Error('รับมัดจำแล้ว'), {
+          isAxiosError: true,
+          response: { status: 409, data: { message: 'รับมัดจำแล้ว' } },
+        });
+      },
+    },
+  );
+  let tree = ui.draw();
+  assert.match(text(tree), /รอมัดจำ/);
+  const form = elements(portalOf(tree)).find((node) => node.type === 'form');
+  form.props.onSubmit({ preventDefault() {} });
+  await settled();
+  assert.equal(changed, 1, 'the page reloads the sale order, receipts and history');
+  ui.draw();
+  ui.runEffects();
+  await settled();
+  tree = ui.draw();
+  assert.equal(gets, 1, 'the request is loaded again');
+  assert.equal(ui.posts.length, 1, 'nothing is sent again');
+  const words = text(tree) + text(portalOf(tree) ?? '');
+  assert.match(words, /รับมัดจำแล้ว/);
+  assert.match(words, /รับแล้ว/);
+  assert.doesNotMatch(words, /รอมัดจำ/);
+  assert.doesNotMatch(words, /บันทึกรับมัดจำ 20%/);
+});
 
 test('review F4: a deposit saved from the top card says so where it is still seen, opens its fold and takes focus there', async () => {
   const ui = livePayment(

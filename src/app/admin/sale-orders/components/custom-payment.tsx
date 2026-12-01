@@ -90,12 +90,15 @@ export default function CustomPayment({
   const messageRef = useRef<HTMLParagraphElement>(null);
   const sentRef = useRef<HTMLParagraphElement>(null);
   const focusNext = useRef<"message" | "sent" | null>(null);
+  // TASK-0372 R7: the next load follows a refused save and keeps its message.
+  const keepError = useRef(false);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        setError("");
+        if (keepError.current) keepError.current = false;
+        else setError("");
         const response = await axios.get<Info>(`/sale-order/${orderId}/custom`);
         if (!active) return;
         setInfo(response.data);
@@ -186,6 +189,15 @@ export default function CustomPayment({
           ? e.message
           : "บันทึกไม่สำเร็จ กรุณาลองใหม่ด้วยรายการเดิม",
       );
+      // TASK-0372 R7: 409 means the request moved on elsewhere (a deposit
+      // recorded from another tab): load the request here, and the sale order,
+      // receipts and history through the page, so it shows what is true now.
+      if (isAxiosError(e) && e.response?.status === 409) {
+        keepError.current = true;
+        attempt.current = null;
+        setReload((n) => n + 1);
+        onSuccess?.();
+      }
     } finally {
       setPending(false);
     }
