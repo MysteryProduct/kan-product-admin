@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyboardEvent, ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import SaleOrderModel from '@/models/sale-order';
@@ -19,18 +19,20 @@ import LoadErrorBanner, { loadErrorText } from '@/components/LoadErrorBanner';
 import Pagination from '@/components/Pagination';
 import RowMenu, { RowMenuItem } from '@/components/RowMenu';
 import StatusBadge from '@/components/StatusBadge';
-import CustomCancellationStrip from './components/custom-cancellation-strip';
+import CustomCancellationQueueCard, { CANCEL_ICON, FOLD_CHEVRON } from './components/custom-cancellation-queue';
+import SaleOrderStatusTabs from './components/status-tabs';
 import { useOrderActions } from './hooks/useOrderActions';
 import {
   allows,
+  cancellationFlag,
   formatBaht,
   formatMoney,
+  listTitle,
   paymentState,
   payable,
   SALE_ORDER_TYPE_OPTIONS,
   statusLabel,
   statusTone,
-  typeLabel,
 } from './lib/so-display';
 
 const saleOrderModel = new SaleOrderModel();
@@ -75,6 +77,16 @@ function isoDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 const isDay = (value: string | null): value is string => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+
+/** Brings a card of the "ต้องจัดการ" row into view and moves focus to its heading, or its fold row on a phone. */
+function jumpTo(sectionId: string, headingId: string) {
+  const heading = document.getElementById(headingId);
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+  section.scrollIntoView({ block: 'start' });
+  const target = heading && heading.getClientRects().length > 0 ? heading : section.querySelector<HTMLElement>('.ka-so-tg');
+  target?.focus({ preventScroll: true });
+}
 
 /** The `date_start` / `date_end` a range preset stands for, counted in local days. */
 function rangeDates(range: RangeKey, from: string, to: string): { dateStart?: string; dateEnd?: string } {
@@ -150,9 +162,12 @@ function SaleOrdersList() {
   const [readySearch, setReadySearch] = useState('');
   const [readyQuery, setReadyQuery] = useState('');
   const [picked, setPicked] = useState<Record<string, FetchSaleOrder>>({});
-  // Small screens: the ready goods and the filters open on request.
+  // Small screens: the work cards (folded on load, D4) and the filters open on request.
   const [phoneReady, setPhoneReady] = useState(false);
+  const [phoneQueue, setPhoneQueue] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Open Custom cancellation requests the queue card shows; 0 when it is not drawn (R2, R3).
+  const [queueTotal, setQueueTotal] = useState(0);
 
   const setParams = useCallback(
     (
@@ -288,10 +303,7 @@ function SaleOrdersList() {
     const url = new URL(window.location.href);
     url.hash = '';
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
-    const heading = document.getElementById('ready-title');
-    if (!heading) return;
-    heading.scrollIntoView({ block: 'start' });
-    heading.focus({ preventScroll: true });
+    jumpTo('ready', 'ready-title');
   }, [readyLoaded]);
 
   // Arriving at #ready on a phone opens the ready goods, which are folded away there.
@@ -325,19 +337,6 @@ function SaleOrdersList() {
     if (canReject && allows.cancel(order)) items.push({ label: 'ยกเลิกเอกสาร', icon: 'cancel', tone: 'danger', onSelect: () => actions.request('cancel', order) });
     if (canDelete && allows.remove(order)) items.push({ label: 'ลบ', icon: 'delete', tone: 'danger', onSelect: () => actions.request('delete', order) });
     return items;
-  };
-
-  const onTabsKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = TAB_KEYS.indexOf(tab);
-    let next = index;
-    if (event.key === 'ArrowRight') next = (index + 1) % TAB_KEYS.length;
-    else if (event.key === 'ArrowLeft') next = (index - 1 + TAB_KEYS.length) % TAB_KEYS.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = TAB_KEYS.length - 1;
-    else return;
-    event.preventDefault();
-    pickTab(TAB_KEYS[next]);
-    requestAnimationFrame(() => document.getElementById(`so-tab-${TAB_KEYS[next]}`)?.focus());
   };
 
   const pickedList = Object.values(picked);
@@ -412,6 +411,18 @@ function SaleOrdersList() {
       />
     </span>
   );
+  // The fold panel on a phone, and the filter bar while the date column is merged into the name (R6).
+  const sortMenu = (
+    <RowMenu
+      label={`เรียงลำดับ: ${SORTS[sort].label}`}
+      triggerClassName="ka-so-chip"
+      trigger={<>{SORTS[sort].label}{chevron}</>}
+      items={(Object.keys(SORTS) as SortKey[]).map((key) => ({
+        label: key === sort ? `${SORTS[key].label} (ใช้อยู่)` : SORTS[key].label,
+        onSelect: () => setParams({ sort: key, page: 1 }),
+      }))}
+    />
+  );
   const sortHead = (field: 'create_date' | 'sale_order_total', label: string) => {
     const on = SORTS[sort].field === field;
     const next: SortKey = field === 'create_date' ? (sort === 'newest' ? 'oldest' : 'newest') : sort === 'total_desc' ? 'total_asc' : 'total_desc';
@@ -446,6 +457,13 @@ function SaleOrdersList() {
 
   const readyTotal = readyMeta?.total;
   const pageCount = meta?.last_page ?? 1;
+  const queueShown = canReject && queueTotal > 0;
+  const fromReadyHref = `${BASE}/new?ready=${pickedList.map((item) => item.fetch_sale_order_id).join(',')}`;
+  const readyMore = (readyTotal ?? 0) > READY_PEEK && (
+    <button type="button" className="ka-so-link" aria-expanded={readyOpen} aria-controls="ready-body" onClick={() => setReadyOpen((open) => !open)}>
+      {readyOpen ? 'แสดงน้อยลง' : 'ดูทั้งหมด'}
+    </button>
+  );
 
   return (
     <div className="ka-page-body ka-so">
@@ -461,8 +479,6 @@ function SaleOrdersList() {
         </div>
         {createButton && <div className="ka-so-ph__acts ka-so-ph__acts--top">{createButton}</div>}
       </div>
-
-      <CustomCancellationStrip refreshKey={refreshKey} />
 
       {summaryError && <p role="status" className="ka-so-cap">โหลดตัวเลขสรุปไม่สำเร็จ รายการด้านล่างยังใช้งานได้</p>}
 
@@ -483,36 +499,58 @@ function SaleOrdersList() {
             monthDelta === null ? '' : monthDelta >= 0 ? ' ka-so-up' : ' ka-so-down',
           )}
         </div>
-        <div className="ka-so-kpi">
-          {kpiBody('info', KPI_ICONS.cube, 'สินค้าพร้อมขาย', readyTotal === undefined ? '–' : `${count(readyTotal)} รายการ`, 'จากใบสั่งผลิตที่ผลิตเสร็จแล้ว')}
-        </div>
+        {queueShown ? (
+          <a
+            href="#cancel-queue"
+            className="ka-so-kpi"
+            onClick={(event) => {
+              event.preventDefault();
+              setPhoneQueue(true);
+              jumpTo('cancel-queue', 'cancel-queue-title');
+            }}
+          >
+            {kpiBody('danger', CANCEL_ICON, 'คำขอยกเลิก Custom', `${count(queueTotal)} รายการ`, 'รอพิจารณาหรือรอโอนคืนเงิน')}
+          </a>
+        ) : (
+          <a
+            href="#ready"
+            className="ka-so-kpi"
+            onClick={(event) => {
+              event.preventDefault();
+              setPhoneReady(true);
+              jumpTo('ready', 'ready-title');
+            }}
+          >
+            {kpiBody('info', KPI_ICONS.cube, 'สินค้าพร้อมขาย', readyTotal === undefined ? '–' : `${count(readyTotal)} รายการ`, 'จากใบสั่งผลิตที่ผลิตเสร็จแล้ว')}
+          </a>
+        )}
       </div>
 
-      <button type="button" className="ka-so-readylink" aria-expanded={phoneReady} aria-controls="ready" onClick={() => setPhoneReady((open) => !open)}>
-        <span className="ka-so-readylink__ic" aria-hidden="true">
-          <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={KPI_ICONS.cube} /></svg>
-        </span>
-        <span className="ka-so-readylink__b">
-          <span className="ka-so-readylink__t">สินค้าพร้อมขาย {readyTotal === undefined ? '' : `${count(readyTotal)} รายการ`}</span>
-          <span className="ka-so-readylink__s">เลือกสินค้าแล้วสร้างใบสั่งขาย</span>
-        </span>
-        <svg className="ka-so-readylink__ch" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-        </svg>
-      </button>
-
-      <div className="ka-so-readywrap" data-open={phoneReady || undefined}>
-        <section id="ready" className="ka-so-card ka-so-ready" aria-labelledby="ready-title">
-          <div className="ka-so-ready__head">
+      {/* "ต้องจัดการ": the Custom cancellations beside the ready goods; each is a fold row on a phone (R1, R9). */}
+      <div className="ka-so-work" data-one={queueShown ? undefined : true}>
+        <CustomCancellationQueueCard refreshKey={refreshKey} open={phoneQueue} onOpenChange={setPhoneQueue} onTotal={setQueueTotal} />
+        <section id="ready" className="ka-so-card ka-so-wc ka-so-ready" data-open={phoneReady || undefined} aria-labelledby="ready-title">
+          <button type="button" className="ka-so-tg" aria-expanded={phoneReady} aria-controls="ready-body" onClick={() => setPhoneReady((open) => !open)}>
+            <span className="ka-so-tone ka-so-tg__ic" data-tone="info" aria-hidden="true">
+              <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={KPI_ICONS.cube} /></svg>
+            </span>
+            <span className="ka-so-tg__t">
+              <span className="ka-so-tg__name">สินค้าพร้อมขาย</span>
+              <span className="ka-so-cap">{pickedList.length > 0 ? `เลือกแล้ว ${pickedList.length.toLocaleString('th-TH')} รายการ` : 'เลือกแล้วสร้างใบสั่งขายได้ทันที'}</span>
+            </span>
+            {readyTotal !== undefined && <span className="ka-so-pill">{count(readyTotal)}</span>}
+            <svg className="ka-so-tg__chev" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d={FOLD_CHEVRON} />
+            </svg>
+          </button>
+          <div className="ka-so-chd ka-so-wc__head">
             <h2 id="ready-title" tabIndex={-1} className="ka-so-h2">สินค้าพร้อมขาย</h2>
             {readyTotal !== undefined && <span className="ka-so-pill">{count(readyTotal)} รายการ</span>}
-            <span className="ka-so-ready__hint ka-so-ready__hint--head">จากใบสั่งผลิตที่ผลิตเสร็จ เลือกแล้วสร้างใบสั่งขายได้ทันที</span>
-            {(readyTotal ?? 0) > READY_PEEK && (
-              <button type="button" className="ka-so-link" aria-expanded={readyOpen} onClick={() => setReadyOpen((open) => !open)}>
-                {readyOpen ? 'แสดงน้อยลง' : 'ดูทั้งหมด'}
-              </button>
-            )}
+            <span className="ka-so-cap ka-so-ready__hint">จากใบสั่งผลิตที่ผลิตเสร็จ</span>
+            {readyMore}
           </div>
+          <div id="ready-body" className="ka-so-wc__body ka-so-ready__body">
+          {readyMore && <div className="ka-so-ready__phonemore">{readyMore}</div>}
           {readyOpen && (
             <form
               className="ka-so-ready__search"
@@ -532,7 +570,7 @@ function SaleOrdersList() {
             <p className="ka-so-cap">{readyQuery ? `ไม่พบสินค้าพร้อมขายที่ตรงกับ “${readyQuery}”` : 'ยังไม่มีสินค้าพร้อมขาย เมื่อใบสั่งผลิตเสร็จ สินค้าจะมาแสดงที่นี่'}</p>
           )}
           {ready.length > 0 && (
-            <ul className="ka-so-ready__grid" aria-label="สินค้าพร้อมขาย">
+            <ul className="ka-so-rl" aria-label="สินค้าพร้อมขาย">
               {ready.map((item) => {
                 const checked = Boolean(picked[item.fetch_sale_order_id]);
                 return (
@@ -541,8 +579,8 @@ function SaleOrdersList() {
                       <input type="checkbox" className="ka-check" checked={checked} disabled={!canAdd} onChange={() => togglePicked(item)} />
                       <span className="ka-so-rc__b">
                         <span className="ka-so-rc__n">{item.fetch_sale_order_name}</span>
-                        {item.jobOrder?.job_order_code && <span className="ka-so-cap">{item.jobOrder.job_order_code}</span>}
                         <span className="ka-so-rc__m">
+                          {item.jobOrder?.job_order_code && <span>{item.jobOrder.job_order_code}</span>}
                           <span className="ka-so-ok">พร้อมขาย {Number(item.fetch_sale_order_qty).toLocaleString('th-TH')}</span>
                           <span>{formatBaht(Number(item.fetch_sale_order_price))} / ชิ้น</span>
                         </span>
@@ -555,7 +593,7 @@ function SaleOrdersList() {
           )}
           {readyOpen && readyMeta && readyMeta.last_page > 1 && (
             <div className="ka-so-ready__pager">
-              <Pagination meta={readyMeta} currentPage={readyPage} onPageChange={setReadyPage} />
+              <Pagination compact meta={readyMeta} currentPage={readyPage} onPageChange={setReadyPage} />
             </div>
           )}
           {canAdd && (
@@ -566,38 +604,26 @@ function SaleOrdersList() {
                 <button type="button" className="ka-btn" onClick={() => setPicked({})}>ล้างที่เลือก</button>
               )}
               {pickedList.length > 0 ? (
-                <Link href={`${BASE}/new?ready=${pickedList.map((item) => item.fetch_sale_order_id).join(',')}`} className="ka-btn ka-btn--primary">
+                <Link href={fromReadyHref} className="ka-btn ka-btn--primary">
                   สร้างใบสั่งขายจาก {pickedList.length.toLocaleString('th-TH')} รายการ
                 </Link>
               ) : (
-                <button type="button" className="ka-btn ka-btn--primary" disabled>สร้างใบสั่งขายจากที่เลือก</button>
+                <button type="button" className="ka-btn" disabled>สร้างใบสั่งขายจากที่เลือก</button>
               )}
             </div>
           )}
+          </div>
         </section>
       </div>
 
       <section className="ka-so-card ka-so-list" aria-label="รายการใบสั่งขาย">
-        <div className="ka-so-tabs" role="tablist" aria-label="สถานะใบสั่งขาย" onKeyDown={onTabsKey}>
-          {TABS.map((item) => {
-            const selected = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                id={`so-tab-${item.key}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="so-list-panel"
-                tabIndex={selected ? 0 : -1}
-                onClick={() => pickTab(item.key)}
-              >
-                {item.label}
-                <span>{count(tabCount(summary, item.key))}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SaleOrderStatusTabs
+          tabs={TABS.map((item) => ({ key: item.key, label: item.label, count: count(tabCount(summary, item.key)) }))}
+          value={tab}
+          onChange={pickTab}
+          idPrefix="so-tab-"
+          panelId="so-list-panel"
+        />
 
         <div className="ka-so-fbar">
           <div className="ka-so-search">
@@ -615,6 +641,7 @@ function SaleOrdersList() {
           </div>
           <span className="ka-so-fbar__menu">{typeMenu}</span>
           {dateMenu}
+          <span className="ka-so-fbar__menu ka-so-fbar__sort">{sortMenu}</span>
           <button
             type="button"
             className="ka-so-ftoggle"
@@ -636,15 +663,7 @@ function SaleOrdersList() {
           <div className="ka-so-fpanel">
             {typeMenu}
             {dateMenu}
-            <RowMenu
-              label={`เรียงลำดับ: ${SORTS[sort].label}`}
-              triggerClassName="ka-so-chip"
-              trigger={<>{SORTS[sort].label}{chevron}</>}
-              items={(Object.keys(SORTS) as SortKey[]).map((key) => ({
-                label: key === sort ? `${SORTS[key].label} (ใช้อยู่)` : SORTS[key].label,
-                onSelect: () => setParams({ sort: key, page: 1 }),
-              }))}
-            />
+            {sortMenu}
           </div>
         )}
 
@@ -677,7 +696,6 @@ function SaleOrdersList() {
                   <thead>
                     <tr>
                       <th scope="col">เลขที่ / ชื่อใบสั่งขาย</th>
-                      <th scope="col" className="ka-so-lt__type">ประเภท</th>
                       <th scope="col" className="ka-so-lt__date" aria-sort={ariaSort('create_date')}>{sortHead('create_date', 'วันที่')}</th>
                       <th scope="col" className="ka-so-r" aria-sort={ariaSort('sale_order_total')}>{sortHead('sale_order_total', 'ยอดรวม (บาท)')}</th>
                       <th scope="col" className="ka-so-lt__pay">การชำระ</th>
@@ -689,29 +707,48 @@ function SaleOrdersList() {
                     {loading && rows.length === 0
                       ? Array.from({ length: 5 }, (_, index) => (
                           <tr key={index} aria-hidden="true">
-                            <td colSpan={7}><span className="ka-skel" /></td>
+                            <td colSpan={6}><span className="ka-skel" /></td>
                           </tr>
                         ))
                       : rows.map((order) => {
                           const pay = paymentState(order);
+                          const title = listTitle(order);
+                          const flag = canReject ? cancellationFlag(order.open_cancellation) : null;
                           return (
                             <tr key={order.sale_order_id}>
                               <td>
                                 <Link href={`${BASE}/${order.sale_order_id}`} className="ka-so-rowlink ka-so-code">
                                   <DocumentCode code={order.sale_order_code} legacyCode={order.legacy_code} search={query} />
                                 </Link>
-                                <span className="ka-so-lt__name">{order.sale_order_name}</span>
-                                <span className="ka-so-lt__sub">{typeLabel(order.sale_order_type)} · {formatThaiDate(order.create_date)}</span>
+                                <span className="ka-so-lt__name">{title.name}</span>
+                                <span className="ka-so-lt__sub">
+                                  {title.type}
+                                  <span className="ka-so-lt__subdate"> · {formatThaiDate(order.create_date)}</span>
+                                  {title.time && ` · ${title.time} น.`}
+                                </span>
                               </td>
-                              <td className="ka-so-lt__type ka-so-lt__muted">{typeLabel(order.sale_order_type)}</td>
                               <td className="ka-so-lt__date ka-so-lt__muted">{formatThaiDate(order.create_date)}</td>
-                              <td className="ka-so-r ka-so-lt__amt">{formatMoney(payable(order))}</td>
+                              <td className="ka-so-r">
+                                <span className="ka-so-lt__amt">{formatMoney(payable(order))}</span>
+                                <span className="ka-so-lt__cpay">
+                                  <span className="ka-so-meter" data-tone={pay.tone} aria-hidden="true"><i style={{ width: `${pay.percent}%` }} /></span>
+                                  <span className="ka-so-pay">{pay.text}</span>
+                                </span>
+                              </td>
                               <td className="ka-so-lt__pay">
                                 <span className="ka-so-meter" data-tone={pay.tone} aria-hidden="true"><i style={{ width: `${pay.percent}%` }} /></span>
                                 <span className="ka-so-pay">{pay.text}</span>
                               </td>
-                              <td>
+                              <td className="ka-so-lt__st">
                                 <StatusBadge tone={statusTone(order.sale_order_status)}>{statusLabel(order.sale_order_status)}</StatusBadge>
+                                {flag && (
+                                  <Link href={`${BASE}/${order.sale_order_id}`} className="ka-so-flag">
+                                    <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
+                                    </svg>
+                                    {flag}
+                                  </Link>
+                                )}
                               </td>
                               <td className="ka-so-lt__menu">
                                 <RowMenu label={`ตัวเลือกของ ${order.sale_order_code ?? order.sale_order_name}`} items={menuFor(order)} />
@@ -726,6 +763,8 @@ function SaleOrdersList() {
               <ul className="ka-so-mlist" aria-label="ใบสั่งขาย">
                 {rows.map((order) => {
                   const pay = paymentState(order);
+                  const title = listTitle(order);
+                  const flag = canReject ? cancellationFlag(order.open_cancellation) : null;
                   return (
                     <li key={order.sale_order_id}>
                       <Link href={`${BASE}/${order.sale_order_id}`} className="ka-so-mc">
@@ -733,13 +772,17 @@ function SaleOrdersList() {
                           <span className="ka-so-mc__code"><DocumentCode code={order.sale_order_code} legacyCode={order.legacy_code} search={query} /></span>
                           <StatusBadge tone={statusTone(order.sale_order_status)}>{statusLabel(order.sale_order_status)}</StatusBadge>
                         </span>
-                        <span className="ka-so-mc__name">{order.sale_order_name}</span>
-                        <span className="ka-so-cap">{typeLabel(order.sale_order_type)} · {formatThaiDate(order.create_date)}</span>
+                        <span className="ka-so-mc__name">{title.name}</span>
+                        <span className="ka-so-cap">
+                          {title.type} · {formatThaiDate(order.create_date)}
+                          {title.time && ` · ${title.time} น.`}
+                        </span>
                         <span className="ka-so-mc__row ka-so-mc__row--pay">
                           <span className="ka-so-meter" data-tone={pay.tone} aria-hidden="true"><i style={{ width: `${pay.percent}%` }} /></span>
                           <span className="ka-so-mc__amt">{formatBaht(payable(order))}</span>
                         </span>
-                        <span className="sr-only">{pay.text}</span>
+                        <span className="ka-so-cap">{pay.text}</span>
+                        {flag && <span className="ka-so-flag">{flag}</span>}
                       </Link>
                     </li>
                   );
@@ -771,12 +814,23 @@ function SaleOrdersList() {
               <span className="ka-so-pager__lg">หน้า {page.toLocaleString('th-TH')} จาก {pageCount.toLocaleString('th-TH')}</span>
               <span className="ka-so-pager__md">{from.toLocaleString('th-TH')}–{to.toLocaleString('th-TH')} จาก {total.toLocaleString('th-TH')} ใบ</span>
             </span>
-            {meta && meta.last_page > 1 && <Pagination meta={meta} currentPage={page} onPageChange={(next) => setParams({ page: next })} />}
+            {meta && meta.last_page > 1 && <Pagination compact meta={meta} currentPage={page} onPageChange={(next) => setParams({ page: next })} />}
           </div>
         )}
       </section>
 
-      {createButton && <div className="ka-so-fab">{createButton}</div>}
+      {/* Small: the picked ready goods take the bottom bar from the plain "create" button (R9). */}
+      {canAdd && pickedList.length > 0 ? (
+        <div className="ka-so-selbar">
+          <span className="ka-so-selbar__t">
+            <span className="ka-so-cap">สินค้าพร้อมขายที่เลือก</span>
+            <strong>{pickedList.length.toLocaleString('th-TH')} รายการ</strong>
+          </span>
+          <Link href={fromReadyHref} className="ka-btn ka-btn--primary">สร้างใบสั่งขาย</Link>
+        </div>
+      ) : (
+        createButton && <div className="ka-so-fab">{createButton}</div>
+      )}
       {actions.dialogs}
     </div>
   );

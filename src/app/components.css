@@ -211,6 +211,8 @@ a.ka-card:hover, .ka-card--link:hover { transform: translateY(-2px); box-shadow:
 .ka-pager__all { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink-muted); }
 .ka-page--gap { pointer-events: none; color: var(--ink-subtle); }
 @media (max-width: 767px) { .ka-page { min-width: var(--touch-target); height: var(--touch-target); } .ka-page--far { display: none; } }
+/* A compact pager (TASK-0384 R10) may drop the third page next to an end on a phone. */
+@media (max-width: 639px) { .ka-pager__pages > [data-far] { display: none; } }
 
 /* ---------- Modal & dialogs ---------- */
 .ka-scrim { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; padding: 0; background: var(--scrim); backdrop-filter: blur(2px); animation: ka-fade var(--ka-motion-state) var(--ka-ease); }

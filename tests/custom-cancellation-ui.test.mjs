@@ -211,7 +211,7 @@ test('without that permission nothing is asked of the API either', () => {
     '@/components/ConfirmDialog': 'confirm',
     '@/components/StatusBadge': 'badge',
   });
-  for (const file of ['custom-cancellation.tsx', 'custom-cancellation-strip.tsx']) {
+  for (const file of ['custom-cancellation.tsx', 'custom-cancellation-queue.tsx']) {
     const Component = load(`src/app/admin/sale-orders/components/${file}`).default;
     assert.equal(Component({ orderId: 'so-1' }), null, file);
   }
@@ -490,18 +490,35 @@ test('finished states: refunded, nothing to refund, rejected, produced', () => {
 
 // --- The sale order list: work that waits ------------------------------------
 
-function strip(queue, permissions = ['sale_orders:reject']) {
+/** The list page's queue card (TASK-0384 R3); slot 0 holds the loaded queue, slot 1 whether it is expanded. */
+function queueCard(queue, { permissions = ['sale_orders:reject'], expanded = false, props = {} } = {}) {
+  const hooks = stateful({ 0: queue, 1: expanded });
+  const calls = [];
+  const effects = [];
+  hooks.useEffect = (effect) => effects.push(effect);
   const load = sourceLoader({
-    react: { useEffect: () => {}, useState: () => [queue, () => {}] },
+    react: { useEffect: (...args) => hooks.useEffect(...args), useState: (initial) => hooks.useState(initial) },
     'react/jsx-runtime': jsxRuntime,
     'next/link': 'a',
-    '@/lib/axios': {},
+    '@/lib/axios': {
+      get: (url, config) => {
+        calls.push({ url, params: plain(config?.params) });
+        return new Promise(() => {});
+      },
+    },
     '@/hooks/usePermissions': {
       usePermissions: () => ({ can: (menu, action = 'view') => permissions.includes(`${menu}:${action}`) }),
     },
     '@/components/StatusBadge': 'badge',
   });
-  return load('src/app/admin/sale-orders/components/custom-cancellation-strip.tsx').default({});
+  const Component = load('src/app/admin/sale-orders/components/custom-cancellation-queue.tsx').default;
+  const draw = () => {
+    hooks.begin();
+    effects.length = 0;
+    return Component(props);
+  };
+  const runEffects = () => effects.forEach((effect) => effect());
+  return { draw, runEffects, calls, hooks };
 }
 const queueRow = (n, set = {}) => ({
   ...cancellationRow({ id: `cc-${n}`, ...set }),
@@ -510,31 +527,92 @@ const queueRow = (n, set = {}) => ({
   saleOrderCode: `SO${n}`,
   buyerName: 'ลูกค้า',
 });
+const queueOf = (count, total = count) => ({ data: Array.from({ length: count }, (_, i) => queueRow(i + 1)), meta: { total } });
 
-test('the list strip is absent with nothing waiting, after a failed load, and without the reject permission', () => {
-  assert.equal(strip({ data: [], meta: { total: 0 } }), null);
-  assert.equal(strip(null), null);
-  assert.equal(strip({ data: [queueRow(1)], meta: { total: 1 } }, []), null);
-  // Seeing sale orders is not enough (D7).
-  assert.equal(strip({ data: [queueRow(1)], meta: { total: 1 } }, ['sale_orders:view']), null);
+test('the queue card is absent with nothing waiting, after a failed load, and without the reject permission', () => {
+  const totals = [];
+  for (const [queue, permissions] of [
+    [{ data: [], meta: { total: 0 } }, undefined],
+    [null, undefined],
+    [queueOf(1), []],
+    // Seeing sale orders is not enough (D7).
+    [queueOf(1), ['sale_orders:view']],
+  ]) {
+    const ui = queueCard(queue, { permissions, props: { onTotal: (total) => totals.push(total) } });
+    assert.equal(ui.draw(), null);
+    ui.runEffects();
+    if (permissions) assert.deepEqual(ui.calls, []);
+  }
+  // The page's summary card falls back to the ready goods.
+  assert.deepEqual(totals, [0, 0, 0, 0]);
 });
 
-test('the list strip counts the work, links each sale order and says what it waits for', () => {
-  const tree = strip({
-    data: [queueRow(1), queueRow(2, { status: 'approved', refundAmount: 300, refundDue: true })],
-    meta: { total: 2 },
-  });
-  assert.deepEqual(ofType(tree, 'badge').map(text), ['คำขอยกเลิก Custom ค้าง 2 รายการ']);
-  assert.deepEqual(ofType(tree, 'a').map((node) => node.props.href), ['/admin/sale-orders/so-1', '/admin/sale-orders/so-2']);
-  assert.deepEqual(ofType(tree, 'li').map(text), ['CU1 · SO1 — รอพิจารณา', 'CU2 · SO2 — รอโอนคืน 300.00 บาท']);
-  assert.doesNotMatch(text(tree), /และอีก/);
+test('the queue card links each sale order, says what it waits for and never shows an account', () => {
+  const totals = [];
+  const ui = queueCard(
+    { data: [queueRow(1), queueRow(2, { status: 'approved', refundAmount: 50, refundDue: true })], meta: { total: 2 } },
+    { props: { onTotal: (total) => totals.push(total) } },
+  );
+  const tree = ui.draw();
+  ui.runEffects();
+  assert.deepEqual(totals, [2]);
+  assert.deepEqual(plain(ui.calls), [{ url: '/custom-cancellation', params: { queue: 'open', limit: 5 } }]);
+  assert.equal(text(ofType(tree, 'h2')[0]), 'คำขอยกเลิก Custom ที่ต้องจัดการ');
+  assert.deepEqual(ofType(tree, 'badge').map(text), ['รอพิจารณา', 'อนุมัติแล้ว · รอโอนคืน']);
+  const links = ofType(tree, 'a').map((node) => [text(node), node.props.href]);
+  assert.deepEqual(links, [
+    ['SO1', '/admin/sale-orders/so-1'],
+    ['พิจารณาคำขอ', '/admin/sale-orders/so-1'],
+    ['SO2', '/admin/sale-orders/so-2'],
+    ['บันทึกการโอนคืน', '/admin/sale-orders/so-2'],
+  ]);
+  const rows = ofType(tree, 'li').map(text);
+  assert.match(rows[0], /คำขอ CU1/);
+  assert.doesNotMatch(rows[0], /฿/);
+  assert.match(rows[1], /฿50\.00/);
+  assert.match(text(tree), /แสดง 2 จาก 2 รายการ เรียงจากคำขอเก่าสุด/);
+  assert.equal(button(tree, 'ดูทั้งหมด'), undefined);
+  // D7 of TASK-0217: the queue carries the customer's account; the card leaves it out.
+  assert.doesNotMatch(text(tree), /123-4-56789-0|สมหญิง|กสิกรไทย/);
 });
 
-test('the list strip shows five lines and counts the rest', () => {
-  const tree = strip({ data: [1, 2, 3, 4, 5, 6].map((n) => queueRow(n)), meta: { total: 8 } });
+test('the queue card shows five of seven, opens all seven in place and closes back (Q2)', () => {
+  const ui = queueCard(queueOf(7));
+  let tree = ui.draw();
   assert.equal(ofType(tree, 'li').length, 5);
-  assert.match(text(tree), /คำขอยกเลิก Custom ค้าง 8 รายการ/);
-  assert.match(text(tree), /และอีก 3 รายการ/);
+  assert.match(text(tree), /แสดง 5 จาก 7 รายการ/);
+  button(tree, 'ดูทั้งหมด').props.onClick();
+  tree = ui.draw();
+  ui.runEffects();
+  // Expanded: the whole queue is asked for, then drawn in the same card.
+  assert.deepEqual(ui.calls.at(-1).params, { queue: 'open', limit: 7 });
+  assert.equal(ofType(tree, 'li').length, 7);
+  assert.match(text(tree), /แสดง 7 จาก 7 รายการ/);
+  assert.equal(button(tree, 'แสดงน้อยลง').props['aria-expanded'], true);
+  button(tree, 'แสดงน้อยลง').props.onClick();
+  tree = ui.draw();
+  assert.equal(ofType(tree, 'li').length, 5);
+  assert.ok(button(tree, 'ดูทั้งหมด'));
+});
+
+test('the expanded queue card stops at fifty and says so', () => {
+  const ui = queueCard(queueOf(50, 80), { expanded: true });
+  const tree = ui.draw();
+  ui.runEffects();
+  assert.deepEqual(ui.calls.at(-1).params, { queue: 'open', limit: 50 });
+  assert.match(text(tree), /แสดง 50 จาก 80 รายการ/);
+});
+
+test('on a phone the queue card is a fold row the page opens and closes', () => {
+  const asked = [];
+  const ui = queueCard(queueOf(2), { props: { open: false, onOpenChange: (open) => asked.push(open) } });
+  const tree = ui.draw();
+  const fold = ofType(tree, 'button').find((node) => node.props['aria-controls'] === 'cancel-queue-body' && node.props.className === 'ka-so-tg');
+  assert.equal(fold.props['aria-expanded'], false);
+  assert.match(text(fold), /คำขอยกเลิก Custom/);
+  fold.props.onClick();
+  assert.deepEqual(asked, [true]);
+  assert.equal(tree.props['data-open'], undefined);
 });
 
 // --- The parcel page: a Custom order coming back ------------------------------

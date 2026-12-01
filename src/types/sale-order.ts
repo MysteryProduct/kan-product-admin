@@ -59,6 +59,9 @@ export interface SaleOrder {
   sale_order_shipping_fee?: number;
   // Net received (refunds included), added to each row of GET /sale-order by TASK-0335.
   amount_paid?: number;
+  // TASK-0384 R7: an open Custom cancellation on the order (pending, or approved with the refund not yet
+  // transferred); absent from an older API.
+  open_cancellation?: 'pending' | 'awaiting_refund' | null;
   create_date?: string;
   update_date?: string;
   create_at?: Date;
