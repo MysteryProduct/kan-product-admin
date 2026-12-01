@@ -64,7 +64,7 @@ function stateful() {
 const SEND = 'ส่งเข้าหน้าจัดส่ง';
 const SENT = 'ส่งเข้าหน้าจัดส่งแล้ว';
 
-function customPayment(info, permissions, status = 'paid') {
+function customPayment(info, permissions, status = 'paid', props = {}) {
   let state = 0;
   const load = sourceLoader({
     react: {
@@ -82,12 +82,14 @@ function customPayment(info, permissions, status = 'paid') {
       }),
     },
     '@/components/CustomSelect': 'select',
+    'react-dom': { createPortal: (node, target) => ({ type: 'portal', props: { children: node, target } }) },
   });
   const Component = load(
     'src/app/admin/sale-orders/components/custom-payment.tsx',
   ).default;
-  const tree = Component({ orderId: 'so-1', status });
+  const tree = Component({ orderId: 'so-1', status, ...props });
   return {
+    tree,
     words: text(tree),
     // A button that sends, whatever its wording while it is busy.
     sendButtons: buttons(tree).filter((node) => text(node).includes(SEND)),
@@ -158,6 +160,171 @@ test('a cancelled sale order has no send button even when produced and paid', ()
   const seen = customPayment(request(), EVERY, 'cancelled');
   assert.equal(seen.allButtons.length, 0);
   assert.doesNotMatch(seen.words, new RegExp(SENT));
+});
+
+// TASK-0383 Q1: what can be done now is drawn in the page's top card; the figures and links stay.
+const SLOT_NODE = { id: 'slot' };
+const portalOf = (tree) => elements(tree).find((node) => node.type === 'portal');
+
+test('with the top card, the send button and the balance form go there and the figures stay in place', () => {
+  const send = customPayment(request(), EVERY, 'paid', { actionSlot: SLOT_NODE });
+  const portal = portalOf(send.tree);
+  assert.equal(portal.props.target, SLOT_NODE);
+  assert.match(text(portal), /^พร้อมส่งเข้าหน้าจัดส่ง/);
+  assert.deepEqual(buttons(portal).map(text), [SEND]);
+  // Outside the card: the request's figures, no button.
+  const below = send.tree.props.children[0];
+  assert.equal(buttons(below).length, 0);
+  assert.match(text(below), /รหัสคำขอCU202611260001/);
+  assert.match(text(below), /ยอดคงเหลือ฿0\.00/);
+
+  const balance = customPayment(request({ status: 'awaiting_balance', outstanding: 80 }), EVERY, 'partial', { actionSlot: SLOT_NODE });
+  assert.match(text(portalOf(balance.tree)), /^รอบันทึกรับยอดคงเหลือ/);
+  assert.deepEqual(buttons(portalOf(balance.tree)).map(text), ['บันทึกรับยอดคงเหลือ']);
+});
+
+test('with nothing to do now, nothing goes to the top card', () => {
+  const seen = customPayment(request({ status: 'in_production', outstanding: 80 }), EVERY, 'partial', { actionSlot: SLOT_NODE });
+  assert.equal(portalOf(seen.tree), undefined);
+  assert.equal(seen.allButtons.length, 0);
+});
+
+test('while a cancellation waits for a decision nothing may be received or sent, and it says why', () => {
+  for (const info of [request(), request({ status: 'awaiting_balance', outstanding: 80 })]) {
+    const seen = customPayment(info, EVERY, 'partial', { actionSlot: SLOT_NODE, held: true });
+    assert.equal(portalOf(seen.tree), undefined);
+    assert.equal(seen.allButtons.length, 0);
+    assert.match(seen.words, /รอผลคำขอยกเลิกก่อน ระหว่างรอระบบไม่ให้รับชำระหรือส่งเข้าหน้าจัดส่ง/);
+  }
+});
+
+/**
+ * The payment block with state, refs and effects kept between draws, so a save can be followed to what the page
+ * shows next and where focus is sent (TASK-0383 review F4). `answer` is what the API returns to the POST.
+ */
+function livePayment(info, answer, props = {}) {
+  const slots = [];
+  const refs = [];
+  let at = 0;
+  let refAt = 0;
+  let effects = [];
+  const posts = [];
+  const load = sourceLoader(
+    {
+      react: {
+        useEffect: (effect) => effects.push(effect),
+        useRef(value) {
+          const slot = refAt++;
+          if (!(slot in refs)) refs[slot] = { current: value };
+          return refs[slot];
+        },
+        useState(initial) {
+          const slot = at++;
+          if (!(slot in slots)) slots[slot] = slot === 0 ? info : typeof initial === 'function' ? initial() : initial;
+          return [
+            slots[slot],
+            (next) => {
+              slots[slot] = typeof next === 'function' ? next(slots[slot]) : next;
+            },
+          ];
+        },
+      },
+      'react/jsx-runtime': jsxRuntime,
+      'next/link': 'a',
+      '@/lib/axios': {
+        get: () => new Promise(() => {}),
+        post: async (url) => {
+          posts.push(url);
+          return { data: answer };
+        },
+      },
+      '@/hooks/usePendingWork': { refreshPendingWork: () => {} },
+      '@/hooks/usePermissions': { usePermissions: () => ({ can: (menu, action) => EVERY.includes(`${menu}:${action}`) }) },
+      '@/components/CustomSelect': 'select',
+      'react-dom': { createPortal: (node, target) => ({ type: 'portal', props: { children: node, target } }) },
+    },
+    { crypto: globalThis.crypto },
+  );
+  const Component = load('src/app/admin/sale-orders/components/custom-payment.tsx').default;
+  const draw = () => {
+    at = 0;
+    refAt = 0;
+    effects = [];
+    return Component({ orderId: 'so-1', status: 'partial', actionSlot: SLOT_NODE, ...props });
+  };
+  const runEffects = () => effects.forEach((effect) => effect());
+  return { draw, runEffects, posts };
+}
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+/** An element in a phone's folded card: focusing it is only seen once the fold is opened. */
+function foldedTarget() {
+  const fold = { open: false };
+  const seen = { fold, focused: false, openWhenFocused: null };
+  seen.element = {
+    closest: (selector) => (selector === 'details' ? fold : null),
+    focus() {
+      seen.focused = true;
+      seen.openWhenFocused = fold.open;
+    },
+  };
+  return seen;
+}
+const statusLine = (tree, pattern) =>
+  elements(tree).find((node) => node.type === 'p' && node.props.role === 'status' && pattern.test(text(node)));
+
+test('review F4: a deposit saved from the top card says so where it is still seen, opens its fold and takes focus there', async () => {
+  const ui = livePayment(
+    request({ status: 'awaiting_deposit', depositPaid: false, outstanding: 300, depositRequired: 60 }),
+    request({ status: 'awaiting_line_files', depositPaid: true, outstanding: 240, depositRequired: 60 }),
+  );
+  let tree = ui.draw();
+  const form = elements(portalOf(tree)).find((node) => node.type === 'form');
+  form.props.onSubmit({ preventDefault() {} });
+  await settled();
+  assert.deepEqual(ui.posts, ['/sale-order/so-1/custom-payments']);
+  tree = ui.draw();
+  // Nothing is left to do now, so the top card is gone; the message stays with the figures.
+  assert.equal(portalOf(tree), undefined);
+  const line = statusLine(tree, /บันทึกรับชำระแล้ว/);
+  assert.ok(line);
+  assert.equal(line.props.tabIndex, -1);
+  const target = foldedTarget();
+  line.props.ref.current = target.element;
+  ui.runEffects();
+  assert.deepEqual([target.focused, target.openWhenFocused], [true, true]);
+  // Focus is moved once, not on every later draw.
+  target.focused = false;
+  ui.draw();
+  ui.runEffects();
+  assert.equal(target.focused, false);
+});
+
+test('review F4: a balance that leaves the order ready to send says so inside the top card that stays', async () => {
+  const ui = livePayment(request({ status: 'awaiting_balance', outstanding: 80 }), request({ status: 'awaiting_balance', outstanding: 0 }));
+  let tree = ui.draw();
+  elements(portalOf(tree)).find((node) => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  await settled();
+  tree = ui.draw();
+  const card = portalOf(tree);
+  assert.ok(statusLine(card, /บันทึกรับชำระแล้ว/));
+  assert.deepEqual(buttons(card).map(text), [SEND]);
+  assert.equal(statusLine(tree.props.children[0], /บันทึกรับชำระแล้ว/), undefined);
+});
+
+test('review F4: after sending, focus goes to the "sent" line with its fold opened', async () => {
+  const ui = livePayment(request(), { storeOrderId: 'store-1' });
+  let tree = ui.draw();
+  buttons(portalOf(tree)).find((node) => text(node) === SEND).props.onClick();
+  await settled();
+  assert.deepEqual(ui.posts, ['/fulfillment/custom/so-1/ready']);
+  tree = ui.draw();
+  assert.equal(portalOf(tree), undefined);
+  const line = statusLine(tree, new RegExp(`^${SENT}$`));
+  assert.equal(line.props.tabIndex, -1);
+  const target = foldedTarget();
+  line.props.ref.current = target.element;
+  ui.runEffects();
+  assert.deepEqual([target.focused, target.openWhenFocused], [true, true]);
 });
 
 // --- The parcel page: quantities of a new parcel -----------------------------

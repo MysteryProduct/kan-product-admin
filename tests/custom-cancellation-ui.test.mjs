@@ -116,8 +116,9 @@ const EVERY = ['sale_orders:view', 'sale_orders:reject', 'payment_receipts:add',
 // useState slots of the component, in the order it declares them.
 const SLOT = { data: 0, reload: 2, formOpen: 3, reason: 4, account: 5, note: 6, transfer: 7, confirming: 11 };
 
-function cancellation(view, { permissions = EVERY, seed = {}, fail } = {}) {
+function cancellation(view, { permissions = EVERY, seed = {}, fail, props = {}, answer } = {}) {
   const posts = [];
+  const gets = [];
   const events = [];
   const hooks = stateful({
     [SLOT.data]: { code: 'CU256911260003', jobOrderId: 'job-1', view },
@@ -129,7 +130,10 @@ function cancellation(view, { permissions = EVERY, seed = {}, fail } = {}) {
       'react/jsx-runtime': jsxRuntime,
       'next/link': 'a',
       '@/lib/axios': {
-        get: async () => ({ data: {} }),
+        get: async (url) => {
+          gets.push(url);
+          return { data: answer?.(url) ?? {} };
+        },
         post: async (url, body) => {
           posts.push({ url, body: plain(body) });
           if (fail) throw new Error(fail);
@@ -145,15 +149,17 @@ function cancellation(view, { permissions = EVERY, seed = {}, fail } = {}) {
       '@/lib/api-error': { getApiErrorMessage: (error) => error.message },
       '@/components/ConfirmDialog': 'confirm',
       '@/components/StatusBadge': 'badge',
+      '@/components/Modal': 'modal',
+      'react-dom': { createPortal: (node, target) => ({ type: 'portal', props: { children: node, target } }) },
     },
     { document: { getElementById: () => null } },
   );
   const Component = load('src/app/admin/sale-orders/components/custom-cancellation.tsx').default;
-  const draw = () => {
+  const draw = (more = {}) => {
     hooks.begin();
-    return Component({ orderId: 'so-1', onSuccess: () => events.push('success') });
+    return Component({ orderId: 'so-1', onSuccess: () => events.push('success'), ...props, ...more });
   };
-  return { draw, posts, events, peek: hooks.peek };
+  return { draw, posts, gets, events, peek: hooks.peek, hooks };
 }
 const submit = (tree) => ofType(tree, 'form')[0].props.onSubmit({ preventDefault() {} });
 const dialog = (tree) => ofType(tree, 'confirm')[0];
@@ -211,7 +217,7 @@ test('without that permission nothing is asked of the API either', () => {
     '@/components/ConfirmDialog': 'confirm',
     '@/components/StatusBadge': 'badge',
   });
-  for (const file of ['custom-cancellation.tsx', 'custom-cancellation-queue.tsx']) {
+  for (const file of ['custom-cancellation.tsx', 'custom-cancellation-strip.tsx']) {
     const Component = load(`src/app/admin/sale-orders/components/${file}`).default;
     assert.equal(Component({ orderId: 'so-1' }), null, file);
   }
@@ -488,37 +494,186 @@ test('finished states: refunded, nothing to refund, rejected, produced', () => {
   assert.equal(ofType(produced, 'button').length, 0);
 });
 
+// --- TASK-0383: the page's top card, the request dialog and what is reported --
+
+const SLOT_NODE = { id: 'slot' };
+const portals = (tree) => ofType(tree, 'portal');
+
+test('a request to decide is drawn in the top card, in three parts, and nothing stays below', () => {
+  const ui = cancellation(viewOf({ current: cancellationRow() }), { props: { actionSlot: SLOT_NODE } });
+  const tree = ui.draw();
+  const [portal] = portals(tree);
+  assert.equal(portal.props.target, SLOT_NODE);
+  const card = portal.props.children;
+  assert.match(text(card), /^รอคุณพิจารณา: ลูกค้าขอยกเลิกคำขอผลิต/);
+  assert.match(text(card), /ระหว่างรอ ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง/);
+  assert.match(text(card), /ยอดที่ต้องโอนคืน 120\.00 บาท/);
+  assert.equal(elements(card).filter((node) => node.props?.className === 'ka-so-cc__col' || node.props?.className === 'ka-so-cc__col ka-so-cc__col--calc').length, 3);
+  assert.deepEqual(ofType(card, 'button').map(text), ['อนุมัติยกเลิก', 'ปฏิเสธคำขอ']);
+  // Only the confirmation dialog is left outside the card.
+  assert.equal(ofType(tree, 'section').length, 1);
+  assert.equal(dialog(tree).props.confirmLabel, 'อนุมัติยกเลิก');
+});
+
+test('a transfer to record goes to the top card; a finished cancellation stays in place', () => {
+  const owed = cancellation(viewOf({ current: APPROVED, preview: CLOSED }), { props: { actionSlot: SLOT_NODE } }).draw();
+  assert.equal(portals(owed).length, 1);
+  assert.match(text(portals(owed)[0]), /รอบันทึกการโอนคืนให้ลูกค้า/);
+  assert.ok(button(owed, 'บันทึกการโอนคืน 120.00 บาท'));
+
+  const refunded = cancellationRow({ ...APPROVED, refundDue: false, refund: { reference: '1', transferredAt: '2026-11-27T00:00:00.000Z' } });
+  const done = cancellation(viewOf({ current: refunded, preview: CLOSED }), { props: { actionSlot: SLOT_NODE } }).draw();
+  assert.equal(portals(done).length, 0);
+  assert.match(text(done), /^การยกเลิกคำขอ/);
+});
+
+test('with the dialog, the block has no request button and the form opens in a dialog that sends the same body', async () => {
+  const closed = cancellation(viewOf({ canRequest: true }), { props: { requestInDialog: true } }).draw();
+  assert.equal(ofType(closed, 'button').length, 0);
+  assert.match(text(closed), /บันทึกคำขอแทนลูกค้าได้จากเมนู ⋯ ด้านบน/);
+  assert.equal(ofType(closed, 'modal')[0].props.isOpen, false);
+
+  const ui = cancellation(viewOf({ canRequest: true }), {
+    props: { requestInDialog: true },
+    seed: { [SLOT.formOpen]: true, [SLOT.reason]: ' เปลี่ยนใจ ', [SLOT.account]: { name: 'ก', bank: 'ข', number: '1' } },
+  });
+  const tree = ui.draw();
+  const modal = ofType(tree, 'modal')[0];
+  assert.equal(modal.props.isOpen, true);
+  assert.match(modal.props.title, /^บันทึกคำขอยกเลิกแทนลูกค้า CU256911260003/);
+  // The form is inside the dialog, not in the block.
+  assert.equal(ofType(modal, 'form').length, 1);
+  assert.equal(ofType(tree, 'form').length, 1);
+  submit(tree);
+  await settle();
+  assert.deepEqual(ui.posts, [
+    {
+      url: '/custom-cancellation/requests/cr-1',
+      body: { reason: 'เปลี่ยนใจ', refund_account_name: 'ก', refund_account_bank: 'ข', refund_account_number: '1' },
+    },
+  ]);
+});
+
+test('the page is told whether a request waits, a transfer is owed and a request may be filed', () => {
+  const told = [];
+  const run = (view) => {
+    const effects = [];
+    const ui = cancellation(view, { props: { onState: (state) => told.push(state) } });
+    ui.hooks.useEffect = (effect) => effects.push(effect);
+    ui.draw();
+    for (const effect of effects) effect();
+  };
+  run(viewOf({ current: cancellationRow() }));
+  run(viewOf({ current: APPROVED, preview: CLOSED }));
+  run(viewOf({ canRequest: true }));
+  assert.deepEqual(plain(told), [
+    { pending: true, refundDue: false, canRequest: false },
+    { pending: false, refundDue: true, canRequest: false },
+    { pending: false, refundDue: false, canRequest: true },
+  ]);
+});
+
+/** Effects run as React runs them: on the first draw and when one of their dependencies changed. */
+function withEffects(hooks) {
+  const last = [];
+  const queue = [];
+  let at = 0;
+  const begin = hooks.begin;
+  hooks.begin = () => {
+    begin();
+    at = 0;
+  };
+  hooks.useEffect = (effect, deps) => {
+    const slot = at++;
+    const before = last[slot];
+    if (!deps || !before || deps.some((dep, i) => !Object.is(dep, before[i]))) queue.push(effect);
+    last[slot] = deps;
+  };
+  return () => {
+    while (queue.length) queue.shift()();
+  };
+}
+
+test('review F1: money received elsewhere on the page has the cancellation read again, and nothing else does', () => {
+  const ui = cancellation(viewOf({ canRequest: true }), { props: { refresh: 0 } });
+  const flush = withEffects(ui.hooks);
+  ui.draw();
+  flush();
+  assert.deepEqual(ui.gets, ['/sale-order/so-1/custom']);
+  ui.draw();
+  flush();
+  assert.equal(ui.gets.length, 1);
+  ui.draw({ refresh: 1 });
+  flush();
+  assert.deepEqual(ui.gets, ['/sale-order/so-1/custom', '/sale-order/so-1/custom']);
+});
+
+test('review F3: after a decision the heading takes focus, with the fold around it opened first', async () => {
+  let served = viewOf({ current: cancellationRow() });
+  const ui = cancellation(served, {
+    props: { actionSlot: SLOT_NODE },
+    answer: (url) => (url.endsWith('/custom') ? { customRequestId: 'cr-1', code: 'CU1', jobOrderId: null } : served),
+  });
+  const flush = withEffects(ui.hooks);
+  let tree = ui.draw();
+  flush();
+  await settle();
+  tree = ui.draw();
+  flush();
+  button(tree, 'ปฏิเสธคำขอ').props.onClick();
+  served = viewOf({ canRequest: true, history: [cancellationRow({ status: 'rejected', decidedAt: '2026-11-26T04:00:00.000Z' })] });
+  await settle();
+  ui.draw();
+  flush();
+  await settle();
+  await settle();
+  tree = ui.draw();
+  // Decided: the block left the top card for the Custom card, which a phone keeps folded.
+  assert.equal(portals(tree).length, 0);
+  const heading = ofType(tree, 'h3')[0];
+  const fold = { open: false };
+  const seen = {};
+  heading.props.ref.current = { closest: () => fold, focus: () => (seen.openWhenFocused = fold.open) };
+  flush();
+  assert.equal(seen.openWhenFocused, true);
+});
+
+test('review F9: in the top card a failed reload still says so and offers another try', () => {
+  const ui = cancellation(viewOf({ current: cancellationRow() }), {
+    props: { actionSlot: SLOT_NODE },
+    seed: { 1: 'โหลดข้อมูลไม่สำเร็จ' },
+  });
+  const card = portals(ui.draw())[0];
+  const alert = elements(card).find((node) => node.props?.role === 'alert');
+  assert.ok(alert);
+  assert.match(text(alert), /โหลดข้อมูลไม่สำเร็จ/);
+  assert.ok(button(card, 'โหลดใหม่'));
+});
+
+test('review F10: a rejected request that may be filed again points to the ⋯ menu when the form is a dialog', () => {
+  const rejected = cancellationRow({ status: 'rejected', decidedAt: '2026-11-26T04:00:00.000Z' });
+  const tree = cancellation(viewOf({ canRequest: true, history: [rejected] }), { props: { requestInDialog: true } }).draw();
+  assert.match(text(tree), /ปฏิเสธคำขอแล้ว/);
+  assert.match(text(tree), /บันทึกคำขอแทนลูกค้าได้จากเมนู ⋯ ด้านบน/);
+  assert.equal(ofType(tree, 'button').length, 0);
+  const closed = cancellation(viewOf({ canRequest: false, history: [rejected] }), { props: { requestInDialog: true } }).draw();
+  assert.doesNotMatch(text(closed), /เมนู ⋯/);
+});
+
 // --- The sale order list: work that waits ------------------------------------
 
-/** The list page's queue card (TASK-0384 R3); slot 0 holds the loaded queue, slot 1 whether it is expanded. */
-function queueCard(queue, { permissions = ['sale_orders:reject'], expanded = false, props = {} } = {}) {
-  const hooks = stateful({ 0: queue, 1: expanded });
-  const calls = [];
-  const effects = [];
-  hooks.useEffect = (effect) => effects.push(effect);
+function strip(queue, permissions = ['sale_orders:reject']) {
   const load = sourceLoader({
-    react: { useEffect: (...args) => hooks.useEffect(...args), useState: (initial) => hooks.useState(initial) },
+    react: { useEffect: () => {}, useState: () => [queue, () => {}] },
     'react/jsx-runtime': jsxRuntime,
     'next/link': 'a',
-    '@/lib/axios': {
-      get: (url, config) => {
-        calls.push({ url, params: plain(config?.params) });
-        return new Promise(() => {});
-      },
-    },
+    '@/lib/axios': {},
     '@/hooks/usePermissions': {
       usePermissions: () => ({ can: (menu, action = 'view') => permissions.includes(`${menu}:${action}`) }),
     },
     '@/components/StatusBadge': 'badge',
   });
-  const Component = load('src/app/admin/sale-orders/components/custom-cancellation-queue.tsx').default;
-  const draw = () => {
-    hooks.begin();
-    effects.length = 0;
-    return Component(props);
-  };
-  const runEffects = () => effects.forEach((effect) => effect());
-  return { draw, runEffects, calls, hooks };
+  return load('src/app/admin/sale-orders/components/custom-cancellation-strip.tsx').default({});
 }
 const queueRow = (n, set = {}) => ({
   ...cancellationRow({ id: `cc-${n}`, ...set }),
@@ -527,92 +682,31 @@ const queueRow = (n, set = {}) => ({
   saleOrderCode: `SO${n}`,
   buyerName: 'ลูกค้า',
 });
-const queueOf = (count, total = count) => ({ data: Array.from({ length: count }, (_, i) => queueRow(i + 1)), meta: { total } });
 
-test('the queue card is absent with nothing waiting, after a failed load, and without the reject permission', () => {
-  const totals = [];
-  for (const [queue, permissions] of [
-    [{ data: [], meta: { total: 0 } }, undefined],
-    [null, undefined],
-    [queueOf(1), []],
-    // Seeing sale orders is not enough (D7).
-    [queueOf(1), ['sale_orders:view']],
-  ]) {
-    const ui = queueCard(queue, { permissions, props: { onTotal: (total) => totals.push(total) } });
-    assert.equal(ui.draw(), null);
-    ui.runEffects();
-    if (permissions) assert.deepEqual(ui.calls, []);
-  }
-  // The page's summary card falls back to the ready goods.
-  assert.deepEqual(totals, [0, 0, 0, 0]);
+test('the list strip is absent with nothing waiting, after a failed load, and without the reject permission', () => {
+  assert.equal(strip({ data: [], meta: { total: 0 } }), null);
+  assert.equal(strip(null), null);
+  assert.equal(strip({ data: [queueRow(1)], meta: { total: 1 } }, []), null);
+  // Seeing sale orders is not enough (D7).
+  assert.equal(strip({ data: [queueRow(1)], meta: { total: 1 } }, ['sale_orders:view']), null);
 });
 
-test('the queue card links each sale order, says what it waits for and never shows an account', () => {
-  const totals = [];
-  const ui = queueCard(
-    { data: [queueRow(1), queueRow(2, { status: 'approved', refundAmount: 50, refundDue: true })], meta: { total: 2 } },
-    { props: { onTotal: (total) => totals.push(total) } },
-  );
-  const tree = ui.draw();
-  ui.runEffects();
-  assert.deepEqual(totals, [2]);
-  assert.deepEqual(plain(ui.calls), [{ url: '/custom-cancellation', params: { queue: 'open', limit: 5 } }]);
-  assert.equal(text(ofType(tree, 'h2')[0]), 'คำขอยกเลิก Custom ที่ต้องจัดการ');
-  assert.deepEqual(ofType(tree, 'badge').map(text), ['รอพิจารณา', 'อนุมัติแล้ว · รอโอนคืน']);
-  const links = ofType(tree, 'a').map((node) => [text(node), node.props.href]);
-  assert.deepEqual(links, [
-    ['SO1', '/admin/sale-orders/so-1'],
-    ['พิจารณาคำขอ', '/admin/sale-orders/so-1'],
-    ['SO2', '/admin/sale-orders/so-2'],
-    ['บันทึกการโอนคืน', '/admin/sale-orders/so-2'],
-  ]);
-  const rows = ofType(tree, 'li').map(text);
-  assert.match(rows[0], /คำขอ CU1/);
-  assert.doesNotMatch(rows[0], /฿/);
-  assert.match(rows[1], /฿50\.00/);
-  assert.match(text(tree), /แสดง 2 จาก 2 รายการ เรียงจากคำขอเก่าสุด/);
-  assert.equal(button(tree, 'ดูทั้งหมด'), undefined);
-  // D7 of TASK-0217: the queue carries the customer's account; the card leaves it out.
-  assert.doesNotMatch(text(tree), /123-4-56789-0|สมหญิง|กสิกรไทย/);
+test('the list strip counts the work, links each sale order and says what it waits for', () => {
+  const tree = strip({
+    data: [queueRow(1), queueRow(2, { status: 'approved', refundAmount: 300, refundDue: true })],
+    meta: { total: 2 },
+  });
+  assert.deepEqual(ofType(tree, 'badge').map(text), ['คำขอยกเลิก Custom ค้าง 2 รายการ']);
+  assert.deepEqual(ofType(tree, 'a').map((node) => node.props.href), ['/admin/sale-orders/so-1', '/admin/sale-orders/so-2']);
+  assert.deepEqual(ofType(tree, 'li').map(text), ['CU1 · SO1 — รอพิจารณา', 'CU2 · SO2 — รอโอนคืน 300.00 บาท']);
+  assert.doesNotMatch(text(tree), /และอีก/);
 });
 
-test('the queue card shows five of seven, opens all seven in place and closes back (Q2)', () => {
-  const ui = queueCard(queueOf(7));
-  let tree = ui.draw();
+test('the list strip shows five lines and counts the rest', () => {
+  const tree = strip({ data: [1, 2, 3, 4, 5, 6].map((n) => queueRow(n)), meta: { total: 8 } });
   assert.equal(ofType(tree, 'li').length, 5);
-  assert.match(text(tree), /แสดง 5 จาก 7 รายการ/);
-  button(tree, 'ดูทั้งหมด').props.onClick();
-  tree = ui.draw();
-  ui.runEffects();
-  // Expanded: the whole queue is asked for, then drawn in the same card.
-  assert.deepEqual(ui.calls.at(-1).params, { queue: 'open', limit: 7 });
-  assert.equal(ofType(tree, 'li').length, 7);
-  assert.match(text(tree), /แสดง 7 จาก 7 รายการ/);
-  assert.equal(button(tree, 'แสดงน้อยลง').props['aria-expanded'], true);
-  button(tree, 'แสดงน้อยลง').props.onClick();
-  tree = ui.draw();
-  assert.equal(ofType(tree, 'li').length, 5);
-  assert.ok(button(tree, 'ดูทั้งหมด'));
-});
-
-test('the expanded queue card stops at fifty and says so', () => {
-  const ui = queueCard(queueOf(50, 80), { expanded: true });
-  const tree = ui.draw();
-  ui.runEffects();
-  assert.deepEqual(ui.calls.at(-1).params, { queue: 'open', limit: 50 });
-  assert.match(text(tree), /แสดง 50 จาก 80 รายการ/);
-});
-
-test('on a phone the queue card is a fold row the page opens and closes', () => {
-  const asked = [];
-  const ui = queueCard(queueOf(2), { props: { open: false, onOpenChange: (open) => asked.push(open) } });
-  const tree = ui.draw();
-  const fold = ofType(tree, 'button').find((node) => node.props['aria-controls'] === 'cancel-queue-body' && node.props.className === 'ka-so-tg');
-  assert.equal(fold.props['aria-expanded'], false);
-  assert.match(text(fold), /คำขอยกเลิก Custom/);
-  fold.props.onClick();
-  assert.deepEqual(asked, [true]);
-  assert.equal(tree.props['data-open'], undefined);
+  assert.match(text(tree), /คำขอยกเลิก Custom ค้าง 8 รายการ/);
+  assert.match(text(tree), /และอีก 3 รายการ/);
 });
 
 // --- The parcel page: a Custom order coming back ------------------------------

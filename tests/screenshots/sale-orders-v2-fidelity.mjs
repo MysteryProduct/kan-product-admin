@@ -118,15 +118,14 @@ const SCREENS = {
   },
   detail: {
     path: null,
-    ready: '.ka-so-grid',
+    ready: '.ka-so-row',
     marks: [
       ['code heading', 'main h1', '.ka-so-dh__code'],
-      ['steps card', 'ol', '.ka-so-steps, .ka-so-vsteps'],
+      ['steps card', 'ol', '.ka-so-bsteps, .ka-so-csteps__list'],
       ['items heading', '#items-t', '#so-items'],
       ['items table head', 'thead tr', '.ka-so-it thead tr'],
       ['items first row', 'tbody tr', '.ka-so-it tbody tr'],
-      ['balance card', 'section[aria-labelledby=pay-t]', '.ka-so-due'],
-      ['info heading', '#info-t', '#so-doc'],
+      ['balance card', 'section[aria-labelledby=pay-t]', '.ka-so-now'],
     ],
   },
   form: {

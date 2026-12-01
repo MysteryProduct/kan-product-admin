@@ -212,6 +212,9 @@ const HISTORY = /\/sale-order\/[^/?]+\/history/;
 const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const openHistory = async () => {
+  // TASK-0383 R7: on a phone the sale order's history card is folded shut; open it before its button is pressed.
+  const fold = page.locator('details.ka-so-fold:has(#so-history)');
+  if ((await fold.count()) > 0 && !(await fold.evaluate((element) => element.open))) await fold.locator('summary').click();
   const opener = page.getByRole('button', { name: /ดูประวัติ/ }).first();
   await opener.scrollIntoViewIfNeeded().catch(() => {});
   await opener.click();
@@ -230,8 +233,8 @@ const firstId = async (path, key) => (await call('GET', path)).body?.data?.[0]?.
 const soId = await firstId(`/sale-order?page=1&limit=1&filters=${encodeURIComponent(JSON.stringify({ sale_order_status: ['partially_returned'] }))}`, 'sale_order_id');
 const customSo = await firstId('/sale-order?page=1&limit=1&type=custom', 'sale_order_id');
 const callers = [
-  ['sale-order', `/admin/sale-orders/${soId}`, '.ka-so-grid'],
-  ['sale-order-custom', `/admin/sale-orders/${customSo}`, '.ka-so-grid'],
+  ['sale-order', `/admin/sale-orders/${soId}`, '.ka-so-row'],
+  ['sale-order-custom', `/admin/sale-orders/${customSo}`, '.ka-so-row'],
   ['purchase-order', `/admin/purchase-orders/${await firstId('/purchase-order?page=1&limit=1', 'purchase_order_id')}`, '.ka-page-body'],
   ['purchase-receipt', `/admin/purchase-receipt/${await firstId('/purchase-receipt?page=1&limit=1', 'purchase_receipt_id')}`, '.ka-page-body'],
   ['job-order', `/admin/job-orders?jobId=${await firstId('/job-order?page=1&limit=1', 'job_order_id')}`, '[role=dialog]'],
@@ -259,7 +262,7 @@ for (const [name, path, ready] of callers) {
   }
 }
 // The page's own timeline is unchanged by this Task.
-await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
 check('caller sale-order: the on-page timeline still lists entries as before', (await page.locator('.ka-tl > li').count()) > 0);
 
 // Focus returns to the opener; Tab stays in the dialog and shows where it is (AC9).
@@ -284,7 +287,7 @@ await page.route(HISTORY, (route) => {
   return route.fulfill({ json: page1 });
 });
 const errorsBefore = consoleErrors.length;
-await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
 await page.setViewportSize({ width: 1440, height: 1080 });
 await openHistory();
 const fixtureText = await dialogText();
@@ -394,7 +397,7 @@ await page.route(HISTORY, async (route) => {
 const errorsBeforeStates = consoleErrors.length;
 for (const [width, height] of [[1440, 1080], [390, 844]]) {
   await page.setViewportSize({ width, height });
-  await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+  await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
   failFirst = true;
   await openHistory();
   check(`state ${width}: a failed load says so and offers a retry`, /ไม่สามารถโหลดประวัติการเปลี่ยนแปลงได้/.test(await dialogText()) && (await page.locator('.ka-hist .ka-hist__err button').count()) === 1);
@@ -425,7 +428,7 @@ await page.route(HISTORY, (route) => route.fulfill({ json: page1 }));
 await page.setViewportSize({ width: 1440, height: 1080 });
 await page.emulateMedia({ colorScheme: 'dark' });
 await page.evaluate(() => localStorage.setItem('theme', 'dark'));
-await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
 await openHistory();
 check('dark: the dialog uses the dark surface', await page.evaluate(() => getComputedStyle(document.querySelector('.ka-hist')).backgroundColor !== 'rgb(255, 255, 255)'));
 await dialogShot('history-fixture-dark-1440');
@@ -437,7 +440,7 @@ await page.route(HISTORY, async (route) => {
   await new Promise((resolve) => setTimeout(resolve, 3000));
   return route.fulfill({ json: page1 });
 });
-await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
 await page.locator('button', { hasText: /ดูประวัติ/ }).first().click();
 await page.waitForSelector('.ka-hist__skel', { timeout: 5000 });
 check('reduced motion: the placeholder does not pulse', await page.evaluate(() => getComputedStyle(document.querySelector('.ka-hist__skelbody i')).animationName === 'none'));
@@ -500,7 +503,7 @@ if (artboards) {
     await designPage.setContent('<!doctype html><html><body></body></html>');
     await designPage.setContent(await designPage.evaluate(expandArtboard, source), { waitUntil: 'load' });
     await designPage.waitForTimeout(800);
-    await open(`/admin/sale-orders/${soId}`, '.ka-so-grid');
+    await open(`/admin/sale-orders/${soId}`, '.ka-so-row');
     await openHistory();
     await settle(800);
     const marks = MARKS[width];

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import PaymentReceiptModel from '@/models/payment-receipt';
 import type { PaymentReceipt } from '@/types/payment-receipt';
 import type { SaleOrder } from '@/types/sale-order';
@@ -15,12 +15,15 @@ import RowMenu, { RowMenuItem } from '@/components/RowMenu';
 import StatusBadge from '@/components/StatusBadge';
 import { useToast } from '@/components/Toast';
 import DocumentHistoryPanel, { DocumentHistoryEntry } from '@/components/document-history/DocumentHistoryPanel';
+import { actionStyle } from '@/components/document-history/history-entry';
 import { loadErrorText } from '@/components/LoadErrorBanner';
 import { VAT_TYPE_LABELS, type VatType } from '@/lib/vat';
 import { useOrderActions } from '../hooks/useOrderActions';
 import {
   allows,
   beforeVat,
+  CUSTOM_STEPS,
+  customStep,
   formatBaht,
   formatMoney,
   lineTotal,
@@ -33,8 +36,8 @@ import {
   variantText,
   vatAmount,
 } from '../lib/so-display';
-import CustomCancellation from './custom-cancellation';
-import CustomPayment from './custom-payment';
+import CustomCancellation, { type CancellationState } from './custom-cancellation';
+import CustomPayment, { type CustomPaymentInfo } from './custom-payment';
 import ReturnDialog from './return-dialog';
 
 const paymentReceiptModel = new PaymentReceiptModel();
@@ -90,6 +93,12 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const [customKey, setCustomKey] = useState(0);
   const cancellationChanged = useCallback(() => {
     setCustomKey((key) => key + 1);
+    changed();
+  }, [changed]);
+  // Review F1: money received changes what a cancellation would refund and whether it needs an account.
+  const [paymentKey, setPaymentKey] = useState(0);
+  const paymentChanged = useCallback(() => {
+    setPaymentKey((key) => key + 1);
     changed();
   }, [changed]);
 
@@ -170,8 +179,18 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   })();
 
   const isCustom = order.sale_order_type === 'custom';
-  // The custom payment block loads its own data, so only the copy the layout shows is mounted.
-  const wide = useMediaQuery('(min-width: 1024px)');
+  const phone = useIsPhone();
+  // TASK-0383: the top card the Custom blocks draw their work into, and what they report back.
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
+  const [cancelState, setCancelState] = useState<CancellationState | null | undefined>(undefined);
+  const [customInfo, setCustomInfo] = useState<CustomPaymentInfo | null>(null);
+  const [openRequest, setOpenRequest] = useState(0);
+  const canViewCancel = can('sale_orders', 'reject');
+  // Q1: one piece of work at a time. A cancellation to decide or a transfer to record comes before a payment.
+  const cancelKnown = !canViewCancel || cancelState !== undefined;
+  const cancelWork = !!cancelState && (cancelState.pending || cancelState.refundDue);
+  const held = !!cancelState?.pending;
+
   const primary: { label: string; busy?: string; onClick: () => void } | null =
     canApprove && allows.approve(order)
       ? { label: 'อนุมัติ', busy: 'กำลังอนุมัติ…', onClick: () => actions.request('approve', order) }
@@ -184,9 +203,14 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const print = () => window.print();
 
   const moreItems: RowMenuItem[] = [];
+  // Q2: filing a cancellation for the customer is a menu command that opens its form in a dialog.
+  if (isCustom && canViewCancel && cancelState?.canRequest)
+    moreItems.push({ label: 'บันทึกคำขอยกเลิกแทนลูกค้า', icon: 'cancel', tone: 'danger', onSelect: () => setOpenRequest((n) => n + 1) });
   if (canReject && allows.cancel(order)) moreItems.push({ label: 'ยกเลิกเอกสาร', icon: 'cancel', tone: 'danger', onSelect: () => actions.request('cancel', order) });
   if (canDelete && allows.remove(order)) moreItems.push({ label: 'ลบ', icon: 'delete', tone: 'danger', onSelect: () => actions.request('delete', order) });
-  const moreWithPrint: RowMenuItem[] = [{ label: 'พิมพ์', icon: 'view', onSelect: print }, ...moreItems];
+  const moreWithPrint: RowMenuItem[] = [{ label: 'พิมพ์', icon: 'print', onSelect: print }, ...moreItems];
+  // Q3: the phone's bottom bar stays for an ordinary order with a main button; otherwise the header's ⋯ holds print.
+  const phoneBar = !isCustom && !!(primary || canReturn || editHref);
 
   const closeReturn = () => {
     setReturning(false);
@@ -199,96 +223,126 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     const actor = createdEntry?.actor_name;
     const by = actor && !/^[0-9a-f-]{32,}$/i.test(actor) ? ` โดย ${actor}` : '';
     const updated = order.update_date && order.update_date !== order.create_date ? ` · แก้ไขล่าสุด ${formatThaiDate(order.update_date)}` : '';
-    return `สร้าง ${date}${by}${updated}`;
-  }, [order.create_date, order.update_date, createdEntry]);
+    // Main artboard: a Custom order names its request after who created it.
+    const request = customInfo?.code ? ` · คำขอ ${customInfo.code}` : '';
+    return `สร้าง ${date}${by}${updated}${request}`;
+  }, [order.create_date, order.update_date, createdEntry, customInfo?.code]);
 
-  const dueLabel = status === 'cancelled' ? 'ใบนี้ถูกยกเลิก' : status === 'pending' ? 'ยอดที่ต้องชำระ' : pay.due > 0 ? 'ยอดค้างรับ' : 'รับชำระครบแล้ว';
-  const dueValue = status === 'cancelled' || status === 'pending' ? payable(order) : pay.due;
+  const dueLabel = status === 'pending' ? 'ยอดที่ต้องชำระ' : pay.due > 0 ? 'ยอดค้างรับ' : 'รับชำระครบแล้ว';
+  const dueValue = status === 'pending' ? payable(order) : pay.due;
 
   const TILE_TONES = ['brand', 'info', 'warning', 'success'];
   const initials = (name: string) => Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('');
 
-  const dueCard = (extra: string) =>
-    isCustom ? null : (
-      <section className={`ka-so-due ${extra}`} aria-label={dueLabel}>
-        <p className="ka-so-due__k">{dueLabel}</p>
-        <p className="ka-so-due__v">{formatBaht(dueValue)}</p>
-        {received !== undefined && status !== 'pending' && status !== 'cancelled' ? (
-          <>
-            <div className="ka-so-due__bar" data-tone={pay.tone} role="progressbar" aria-label="รับชำระแล้ว" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pay.percent}>
-              <i style={{ width: `${pay.percent}%` }} />
-            </div>
-            <p className="ka-so-due__row">
-              <span>รับแล้ว <strong>{formatBaht(pay.paid)}</strong> ({pay.percent}%)</span>
-              <span>จาก {formatBaht(pay.total)}{pay.tone === 'refund' ? ' หลังคืนสินค้า' : ''}</span>
-            </p>
-          </>
-        ) : (
-          <p className="ka-so-due__row">
-            {status === 'pending'
-              ? 'ยังไม่เปิดรับชำระ ต้องอนุมัติใบสั่งขายก่อน'
-              : status === 'cancelled'
-                ? 'ใบนี้ยกเลิกก่อนอนุมัติ ไม่มีการรับชำระ'
-                : 'ยอดรับชำระดูได้เฉพาะผู้มีสิทธิ์ดูใบเสร็จรับเงิน'}
-          </p>
-        )}
-      </section>
-    );
+  // D2: the Custom request's five steps; nothing is drawn until its status is read, or for one with no step.
+  const customAt = isCustom ? customStep(customInfo?.status) : null;
+  const customNote = (index: number) =>
+    index !== customAt
+      ? undefined
+      : held
+        ? 'หยุดรอผลคำขอยกเลิก'
+        : index === 3 && customInfo && customInfo.outstanding <= 0
+          ? 'ชำระครบแล้ว'
+          : undefined;
 
-  const stepText = (step: (typeof steps)[number]) => (
-    <>
-      <span className="ka-so-st__t">{step.label}</span>
-      <span className="sr-only">{step.state === 'done' ? ' (เสร็จแล้ว)' : step.state === 'current' ? ' (ขั้นปัจจุบัน)' : ''}</span>
-    </>
-  );
+  // R2 / review F6: a Custom order paid only its deposit says so, as on the artboard. Once more was received,
+  // or the order was cancelled and refunded, the receipts' net total is shown as for any order. Without the
+  // receipts, only a request before its balance step can have received the deposit alone.
+  const depositOnly =
+    !!customInfo &&
+    customInfo.depositPaid &&
+    customInfo.outstanding > 0 &&
+    status !== 'cancelled' &&
+    (received !== undefined ? Math.abs(received - customInfo.depositRequired) < 0.005 : customAt !== null && customAt < 3);
+
+  const stateText = (state: StepState) => (state === 'done' ? ' (เสร็จแล้ว)' : state === 'current' ? ' (ขั้นปัจจุบัน)' : '');
+  const latestAction = history[0] ? actionStyle(history[0].action).label : null;
+  const receiptTotal = receipts?.length;
 
   return (
     <div className="ka-page-body ka-so ka-so-print">
-      <div className="ka-so-dh">
-        <div className="ka-so-dh__main">
-          <div className="ka-so-dh__id">
-            <span className="ka-so-dh__code"><DocumentCode code={order.sale_order_code} legacyCode={order.legacy_code} /></span>
-            <StatusBadge tone={statusTone(status)}>{statusLabel(status)}</StatusBadge>
-            <span className="ka-so-tag">{typeLabel(order.sale_order_type)}</span>
+      <section className="ka-so-card ka-so-head" aria-labelledby="so-title">
+        <div className="ka-so-dh">
+          <div className="ka-so-dh__main">
+            <div className="ka-so-dh__id">
+              <span className="ka-so-dh__code"><DocumentCode code={order.sale_order_code} legacyCode={order.legacy_code} /></span>
+              <StatusBadge tone={statusTone(status)}>{statusLabel(status)}</StatusBadge>
+              <span className="ka-so-tag">{typeLabel(order.sale_order_type)}</span>
+              {held && <StatusBadge tone="warning">มีคำขอยกเลิกรอพิจารณา</StatusBadge>}
+            </div>
+            <h1 id="so-title" className="ka-so-dh__name">{order.sale_order_name}</h1>
+            <p className="ka-so-cap">{createdText}</p>
           </div>
-          <h1 className="ka-so-dh__name">{order.sale_order_name}</h1>
-          <p className="ka-so-cap">{createdText}</p>
-        </div>
-        <div className="ka-so-dh__acts ka-so-noprint">
-          <button type="button" className="ka-btn ka-btn--ghost ka-so-dh__print" onClick={print}>
-            <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d={PRINT_ICON} />
-            </svg>
-            <span className="ka-so-dh__print-label">พิมพ์</span>
-          </button>
-          {editHref && <Link href={editHref} className="ka-btn">แก้ไข</Link>}
-          {canReturn && (
-            <button type="button" className="ka-btn" onClick={() => setReturning(true)}>
+          <div className="ka-so-dh__acts ka-so-noprint">
+            <button type="button" className="ka-btn ka-btn--ghost ka-so-dh__print" onClick={print}>
               <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                <path strokeLinecap="round" strokeLinejoin="round" d={PRINT_ICON} />
               </svg>
-              คืนสินค้า
+              <span className="ka-so-dh__print-label">พิมพ์</span>
             </button>
-          )}
-          {moreItems.length > 0 && (
-            <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={moreItems} triggerClassName="ka-btn ka-btn--icon ka-so-more" />
-          )}
-          {primary && (
-            <button
-              type="button"
-              className="ka-btn ka-btn--primary"
-              onClick={primary.onClick}
-              disabled={actions.busy !== null}
-              aria-busy={(primary.busy && actions.busy === 'approve') || undefined}
-            >
-              <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d={primary.label === 'อนุมัติ' ? 'm4.5 12.75 6 6 9-13.5' : 'M12 4.5v15m7.5-7.5h-15'} />
-              </svg>
-              {primary.busy && actions.busy === 'approve' ? primary.busy : primary.label}
-            </button>
+            {editHref && <Link href={editHref} className="ka-btn">แก้ไข</Link>}
+            {canReturn && (
+              <button type="button" className="ka-btn" onClick={() => setReturning(true)}>
+                <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                </svg>
+                คืนสินค้า
+              </button>
+            )}
+            {moreItems.length > 0 && (
+              <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={moreItems} triggerClassName="ka-btn ka-btn--icon ka-so-more" />
+            )}
+          </div>
+          {!phoneBar && (
+            <div className="ka-so-dh__phone ka-so-noprint">
+              <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={moreWithPrint} triggerClassName="ka-btn ka-btn--icon ka-so-more" />
+            </div>
           )}
         </div>
-      </div>
+        <dl className="ka-so-facts">
+          <div>
+            <dt>รูปแบบ VAT</dt>
+            <dd>{vatTypeText(order)}</dd>
+          </div>
+          <div className="ka-so-facts__wide">
+            <dt>ที่อยู่จัดส่ง</dt>
+            <dd className="ka-so-pre">{order.shipping_address_name || '—'}</dd>
+          </div>
+          <div className="ka-so-facts__wide">
+            <dt>รายละเอียด</dt>
+            <dd className="ka-so-pre">{order.sale_order_detail || '—'}</dd>
+          </div>
+          <div>
+            <dt>ยอดสุทธิ</dt>
+            <dd className="ka-so-facts__num">{formatBaht(payable(order))}</dd>
+          </div>
+          {depositOnly && customInfo ? (
+            <div>
+              <dt>รับชำระแล้ว</dt>
+              <dd className="ka-so-facts__num ka-so-ok">{formatBaht(customInfo.depositRequired)} (มัดจำ)</dd>
+            </div>
+          ) : (
+            received !== undefined && status !== 'pending' && (
+              <div>
+                <dt>รับชำระแล้ว</dt>
+                <dd className="ka-so-facts__num ka-so-ok">{formatBaht(received)}</dd>
+              </div>
+            )
+          )}
+          {!isCustom && status !== 'pending' && status !== 'cancelled' && (
+            <div>
+              <dt>ตัดสต็อก</dt>
+              <dd className="ka-so-ok">ตัดแล้ว{approvedAt ? ` ${formatThaiDate(approvedAt)}` : ''}</dd>
+            </div>
+          )}
+          {order.legacy_code && (
+            <div>
+              <dt>เลขเดิม</dt>
+              <dd>{order.legacy_code}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
 
       {status === 'cancelled' && (
         <div className="ka-banner ka-banner--danger ka-so-cancelled" role="note">
@@ -318,126 +372,217 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
         </div>
       )}
 
-      {status !== 'cancelled' && (
-        <ol className="ka-so-card ka-so-steps ka-so-steps--wide" aria-label="ขั้นตอนใบสั่งขาย">
-          {steps.map((step, index) => (
-            <li key={step.label} className="ka-so-st" data-state={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
-              <span className="ka-so-st__track">
-                <i className="ka-so-st__dot" aria-hidden="true">{step.state === 'done' ? '✓' : index + 1}</i>
-                <span className="ka-so-st__line" aria-hidden="true" />
-              </span>
-              <span className="ka-so-st__text">
-                {stepText(step)}
-                {step.note && <span className="ka-so-st__n">{step.note}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {/* The Custom blocks draw their current work here (portals); it takes no room of its own. */}
+      <div ref={setActionSlot} className="ka-so-slot" />
 
-      <div className="ka-so-top">
-        {dueCard('')}
-        {isCustom && !wide && (
-          <section className="ka-so-card ka-so-side ka-so-noprint" aria-label="การรับชำระงานผลิต Custom">
-            <CustomPayment key={customKey} orderId={id} status={status} onSuccess={changed} />
-            <CustomCancellation orderId={id} onSuccess={cancellationChanged} />
-          </section>
-        )}
-        {status !== 'cancelled' && (
-          <ol className="ka-so-card ka-so-vsteps" aria-label="ขั้นตอนใบสั่งขาย">
-            {steps.map((step, index) => (
+      {!isCustom && status !== 'cancelled' && (
+        // R4: only an order with work to do gets the card; one with none (paid, returned, no permission) keeps its steps.
+        <section
+          className={`ka-so-card ka-so-now ka-so-noprint${primary ? '' : ' ka-so-now--steps'}`}
+          aria-labelledby={primary ? 'so-due' : undefined}
+          aria-label={primary ? undefined : 'ขั้นตอนใบสั่งขาย'}
+        >
+          {primary && (
+          <div className="ka-so-now__due">
+            <h2 id="so-due" className="ka-so-now__k">{dueLabel}</h2>
+            <p className="ka-so-now__v">{formatBaht(dueValue)}</p>
+            {received !== undefined && status !== 'pending' ? (
+              <>
+                <div className="ka-so-meter2" data-tone={pay.tone} role="progressbar" aria-label="รับชำระแล้ว" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pay.percent}>
+                  <i style={{ width: `${pay.percent}%` }} />
+                </div>
+                <p className="ka-so-cap">
+                  รับแล้ว {formatBaht(pay.paid)} ({pay.percent}%) จาก {formatBaht(pay.total)}
+                  {pay.tone === 'refund' ? ' หลังคืนสินค้า' : ''}
+                  {receiptCount ? ` · ${receiptCount} ครั้ง` : ''}
+                </p>
+              </>
+            ) : (
+              <p className="ka-so-cap">
+                {status === 'pending' ? 'ยังไม่เปิดรับชำระ ต้องอนุมัติใบสั่งขายก่อน' : 'ยอดรับชำระดูได้เฉพาะผู้มีสิทธิ์ดูใบเสร็จรับเงิน'}
+              </p>
+            )}
+          </div>
+          )}
+          <ol className="ka-so-bsteps" aria-label="ขั้นตอนใบสั่งขาย">
+            {steps.map((step) => (
               <li key={step.label} data-state={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
-                <i className="ka-so-st__dot" aria-hidden="true">{step.state === 'done' ? '✓' : index + 1}</i>
-                {stepText(step)}
+                <span className="ka-so-bsteps__bar" aria-hidden="true" />
+                <span className="ka-so-bsteps__t">
+                  {step.label}
+                  <span className="sr-only">{stateText(step.state)}</span>
+                </span>
                 {step.note && <span className="ka-so-st__n">{step.note}</span>}
               </li>
             ))}
           </ol>
-        )}
-      </div>
-
-      <div className="ka-so-grid">
-        <div className="ka-so-stack">
-          <section className="ka-so-card ka-so-clip" aria-labelledby="so-items">
-            <div className="ka-so-chd">
-              <h2 id="so-items" className="ka-so-h2">รายการสินค้า</h2>
-              <span className="ka-so-count ka-so-nowrap">{lines.length} รายการ · {soldQty.toLocaleString('th-TH')} ชิ้น</span>
-              {status !== 'pending' && status !== 'cancelled' && !isCustom && (
-                <span className="ka-so-cap ka-so-ok ka-so-chd__end">ตัดสต็อกแล้ว{approvedAt ? ` ${formatThaiDate(approvedAt)}` : ''}</span>
-              )}
+          {primary && (
+            <div className="ka-so-now__go">
+              <button
+                type="button"
+                className="ka-btn ka-btn--primary"
+                onClick={primary.onClick}
+                disabled={actions.busy !== null}
+                aria-busy={(primary.busy && actions.busy === 'approve') || undefined}
+              >
+                <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d={primary.label === 'อนุมัติ' ? 'm4.5 12.75 6 6 9-13.5' : 'M12 4.5v15m7.5-7.5h-15'} />
+                </svg>
+                {primary.busy && actions.busy === 'approve'
+                  ? primary.busy
+                  : `${primary.label}${primary.label === 'รับชำระ' && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}`}
+              </button>
             </div>
-            {lines.length === 0 ? (
-              <p className="ka-so-cp ka-so-cap">ไม่มีรายการสินค้า</p>
-            ) : (
-              <div className="ka-so-tw">
-                <table className="ka-so-it">
-                  <caption className="sr-only">รายการสินค้าใน {code}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">สินค้า</th>
-                      <th scope="col" className="ka-so-r">จำนวน</th>
-                      <th scope="col" className="ka-so-r ka-so-it__ret-col">คืนแล้ว</th>
-                      <th scope="col" className="ka-so-r">ราคา/หน่วย</th>
-                      <th scope="col" className="ka-so-r">รวม (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.map((line, index) => {
-                      const variant = variantText(line);
-                      const returned = Number(line.returned_qty ?? 0);
-                      const qty = Number(line.sale_order_list_qty).toLocaleString('th-TH');
-                      return (
-                        <tr key={line.sale_order_list_id ?? `${line.product_name}-${index}`}>
-                          <th scope="row" className="ka-so-it__namecell">
-                            <span className="ka-so-it__prod">
-                              <span className="ka-so-tone ka-so-it__tile" data-tone={TILE_TONES[index % TILE_TONES.length]} aria-hidden="true">{initials(line.product_name)}</span>
-                              <span className="ka-so-it__name">
-                                <b>{line.product_name}</b>
-                                <span className="ka-so-it__sub">{[variant, returned > 0 ? `คืนแล้ว ${returned.toLocaleString('th-TH')}` : ''].filter(Boolean).join(' · ')}</span>
-                              </span>
-                            </span>
-                          </th>
-                          <td className="ka-so-r ka-so-it__money">{qty}</td>
-                          <td className="ka-so-r ka-so-it__ret-col">{returned > 0 ? <span className="ka-so-it__ret">{returned.toLocaleString('th-TH')}</span> : '—'}</td>
-                          <td className="ka-so-r ka-so-it__money">{formatMoney(Number(line.sale_order_list_price))}</td>
-                          <td className="ka-so-r ka-so-it__sum">{formatMoney(lineTotal(line))}</td>
-                          <td className="ka-so-it__phone">
-                            <span>{qty} × {formatBaht(Number(line.sale_order_list_price))}</span>
-                            <b>{formatBaht(lineTotal(line))}</b>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+          )}
+        </section>
+      )}
+
+      {isCustom && status !== 'cancelled' && customAt !== null && (
+        <section className="ka-so-card ka-so-csteps ka-so-noprint" aria-labelledby="so-csteps">
+          <h2 id="so-csteps" className="ka-so-csteps__sum">
+            {customAt < CUSTOM_STEPS.length
+              ? `ขั้นที่ ${customAt + 1} จาก ${CUSTOM_STEPS.length} · ${CUSTOM_STEPS[customAt]}`
+              : 'ส่งครบทุกขั้นแล้ว'}
+            {customNote(customAt) && (
+              <>
+                <span className="sr-only"> · </span>
+                <span className="ka-so-csteps__hold">{customNote(customAt)}</span>
+              </>
             )}
-            <div className="ka-so-tot">
-              <dl>
-                {shipping > 0 && (
-                  <>
-                    <dt>ยอดสินค้า</dt>
-                    <dd>{formatMoney(linesSum)}</dd>
-                    <dt>ค่าจัดส่ง (รวมในราคาแล้ว)</dt>
-                    <dd>{formatMoney(shipping)}</dd>
-                  </>
-                )}
-                <dt>ยอดก่อน VAT</dt>
-                <dd>{formatMoney(beforeVat(order))}</dd>
-                <dt>{order.vat_type === 'include' ? `VAT ${Number(order.vat_rate) || 0}% (รวมในราคา)` : order.vat_type === 'exclude' ? `VAT ${Number(order.vat_rate) || 0}%` : 'VAT'}</dt>
-                <dd>{order.vat_type === 'include' || order.vat_type === 'exclude' ? formatMoney(vatAmount(order)) : 'ไม่คิด'}</dd>
-                <dt className="ka-so-tot__g">ยอดสุทธิ (บาท)</dt>
-                <dd className="ka-so-tot__g">{formatMoney(payable(order))}</dd>
-              </dl>
-            </div>
-          </section>
+          </h2>
+          <ol className="ka-so-csteps__list" aria-label="ขั้นตอนงาน Custom">
+            {CUSTOM_STEPS.map((label, index) => {
+              const state: StepState = index < customAt ? 'done' : index === customAt ? 'current' : 'todo';
+              const note = customNote(index);
+              return (
+                <li key={label} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+                  <i className="ka-so-st__dot" aria-hidden="true">{state === 'done' ? '✓' : index + 1}</i>
+                  <span className="ka-so-st__text">
+                    <span className="ka-so-st__t">
+                      {label}
+                      <span className="sr-only">{stateText(state)}</span>
+                    </span>
+                    {note && <span className="ka-so-st__n" data-tone={held ? 'warning' : undefined}>{note}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
-          {canReadReceipts && (
-            <section className="ka-so-card ka-so-clip ka-so-noprint" aria-labelledby="so-receipts">
-              <div className="ka-so-chd">
-                <h2 id="so-receipts" className="ka-so-h2">ใบเสร็จรับเงิน</h2>
-                {receipts && <span className="ka-so-count">{receipts.length} ใบ</span>}
-              </div>
+      <section className="ka-so-card ka-so-clip" aria-labelledby="so-items">
+        <div className="ka-so-chd">
+          <h2 id="so-items" className="ka-so-h2">รายการสินค้า</h2>
+          <span className="ka-so-count ka-so-nowrap">{lines.length} รายการ · {soldQty.toLocaleString('th-TH')} ชิ้น</span>
+        </div>
+        {lines.length === 0 ? (
+          <p className="ka-so-cp ka-so-cap">ไม่มีรายการสินค้า</p>
+        ) : (
+          <div className="ka-so-tw">
+            <table className="ka-so-it">
+              <caption className="sr-only">รายการสินค้าใน {code}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">สินค้า</th>
+                  <th scope="col" className="ka-so-r">จำนวน</th>
+                  <th scope="col" className="ka-so-r ka-so-it__ret-col">คืนแล้ว</th>
+                  <th scope="col" className="ka-so-r">ราคา/หน่วย</th>
+                  <th scope="col" className="ka-so-r">รวม (บาท)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line, index) => {
+                  const variant = variantText(line);
+                  const returned = Number(line.returned_qty ?? 0);
+                  const qty = Number(line.sale_order_list_qty).toLocaleString('th-TH');
+                  return (
+                    <tr key={line.sale_order_list_id ?? `${line.product_name}-${index}`}>
+                      <th scope="row" className="ka-so-it__namecell">
+                        <span className="ka-so-it__prod">
+                          <span className="ka-so-tone ka-so-it__tile" data-tone={TILE_TONES[index % TILE_TONES.length]} aria-hidden="true">{initials(line.product_name)}</span>
+                          <span className="ka-so-it__name">
+                            <b>{line.product_name}</b>
+                            <span className="ka-so-it__sub">{[variant, returned > 0 ? `คืนแล้ว ${returned.toLocaleString('th-TH')}` : ''].filter(Boolean).join(' · ')}</span>
+                          </span>
+                        </span>
+                      </th>
+                      <td className="ka-so-r ka-so-it__money">{qty}</td>
+                      <td className="ka-so-r ka-so-it__ret-col">{returned > 0 ? <span className="ka-so-it__ret">{returned.toLocaleString('th-TH')}</span> : '—'}</td>
+                      <td className="ka-so-r ka-so-it__money">{formatMoney(Number(line.sale_order_list_price))}</td>
+                      <td className="ka-so-r ka-so-it__sum">{formatMoney(lineTotal(line))}</td>
+                      <td className="ka-so-it__phone">
+                        <span>{qty} × {formatBaht(Number(line.sale_order_list_price))}</span>
+                        <b>{formatBaht(lineTotal(line))}</b>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="ka-so-tot">
+          <dl>
+            {shipping > 0 && (
+              <>
+                <dt>ยอดสินค้า</dt>
+                <dd>{formatMoney(linesSum)}</dd>
+                <dt>ค่าจัดส่ง (รวมในราคาแล้ว)</dt>
+                <dd>{formatMoney(shipping)}</dd>
+              </>
+            )}
+            <dt>ยอดก่อน VAT</dt>
+            <dd>{formatMoney(beforeVat(order))}</dd>
+            <dt>{order.vat_type === 'include' ? `VAT ${Number(order.vat_rate) || 0}% (รวมในราคา)` : order.vat_type === 'exclude' ? `VAT ${Number(order.vat_rate) || 0}%` : 'VAT'}</dt>
+            <dd>{order.vat_type === 'include' || order.vat_type === 'exclude' ? formatMoney(vatAmount(order)) : 'ไม่คิด'}</dd>
+            <dt className="ka-so-tot__g">ยอดสุทธิ (บาท)</dt>
+            <dd className="ka-so-tot__g">{formatMoney(payable(order))}</dd>
+          </dl>
+        </div>
+      </section>
+
+      {/* R6/R7: cards of one height in a row; on a phone each folds shut behind a line that says what it holds. */}
+      <div className="ka-so-row ka-so-noprint">
+        {isCustom && (
+          <details className="ka-so-card ka-so-fold" open={!phone}>
+            <summary>
+              <h2 className="ka-so-h2">การรับชำระ Custom</h2>
+              {customInfo && <span className="ka-so-cap">คงเหลือ {formatBaht(customInfo.outstanding)}</span>}
+              <FoldChevron />
+            </summary>
+            <div className="ka-so-fold__body">
+              <CustomPayment
+                key={customKey}
+                orderId={id}
+                status={status}
+                onSuccess={paymentChanged}
+                titled={false}
+                actionSlot={cancelKnown && !cancelWork ? actionSlot : null}
+                held={held}
+                onInfo={setCustomInfo}
+              />
+              <CustomCancellation
+                orderId={id}
+                onSuccess={cancellationChanged}
+                actionSlot={actionSlot}
+                onState={setCancelState}
+                requestInDialog
+                openRequest={openRequest}
+                refresh={paymentKey}
+              />
+            </div>
+          </details>
+        )}
+
+        {canReadReceipts && (
+          <details className="ka-so-card ka-so-fold" open={!phone}>
+            <summary>
+              <h2 id="so-receipts" className="ka-so-h2">ใบเสร็จรับเงิน</h2>
+              {receiptTotal !== undefined && <span className="ka-so-cap">{receiptTotal} ใบ</span>}
+              <FoldChevron />
+            </summary>
+            <div className="ka-so-fold__body ka-so-fold__body--flush">
               {receiptsError && <p role="alert" className="ka-so-note ka-error">{receiptsError}</p>}
               {receipts && receipts.length === 0 && <p className="ka-so-note ka-so-cap">ยังไม่มีการรับชำระ</p>}
               {receipts?.map((receipt) => {
@@ -464,79 +609,42 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
                   </div>
                 );
               })}
-            </section>
-          )}
-        </div>
+            </div>
+          </details>
+        )}
 
-        <aside className="ka-so-stack" aria-label="สรุปและประวัติ">
-          {dueCard('ka-so-due--aside')}
-          {isCustom && wide && (
-            <section className="ka-so-card ka-so-side ka-so-noprint ka-so-due--aside" aria-label="การรับชำระงานผลิต Custom">
-              <CustomPayment key={customKey} orderId={id} status={status} onSuccess={changed} />
-              <CustomCancellation orderId={id} onSuccess={cancellationChanged} />
-            </section>
-          )}
-
-          <section className="ka-so-card ka-so-side ka-so-side--info" aria-labelledby="so-doc">
-            <h2 id="so-doc" className="ka-so-h2">ข้อมูลเอกสาร</h2>
-            <dl className="ka-so-dl">
-              <div>
-                <dt>ประเภท</dt>
-                <dd>{typeLabel(order.sale_order_type)}</dd>
-              </div>
-              <div>
-                <dt>รูปแบบ VAT</dt>
-                <dd>{vatTypeText(order)}</dd>
-              </div>
-              <div>
-                <dt>ที่อยู่จัดส่ง</dt>
-                <dd className="ka-so-pre">{order.shipping_address_name || '—'}</dd>
-              </div>
-              <div>
-                <dt>รายละเอียด</dt>
-                <dd className="ka-so-pre">{order.sale_order_detail || '—'}</dd>
-              </div>
-              {order.legacy_code && (
-                <div>
-                  <dt>เลขเดิม</dt>
-                  <dd>{order.legacy_code}</dd>
-                </div>
-              )}
-            </dl>
-          </section>
-
-          <section className="ka-so-card ka-so-side ka-so-noprint" aria-labelledby="so-history">
+        <details className="ka-so-card ka-so-fold" open={!phone}>
+          <summary>
             <h2 id="so-history" className="ka-so-h2">ประวัติเอกสาร</h2>
-            <DocumentHistoryPanel key={historyKey} endpoint={`/sale-order/${id}/history`} variant="timeline" onEntries={setHistory} documentLabel={[order.sale_order_code, order.sale_order_name].filter(Boolean).join(' · ')} />
-          </section>
-        </aside>
+            {latestAction && <span className="ka-so-cap">ล่าสุด: {latestAction}</span>}
+            <FoldChevron />
+          </summary>
+          <div className="ka-so-fold__body">
+            <DocumentHistoryPanel key={historyKey} endpoint={`/sale-order/${id}/history`} variant="timeline" limit={3} onEntries={setHistory} documentLabel={[order.sale_order_code, order.sale_order_name].filter(Boolean).join(' · ')} />
+          </div>
+        </details>
       </div>
 
-      {/* The header actions are hidden on a phone, so every order gets this bar: print and the ⋯ menu stay
-          reachable even when nothing else can be done (cancelled, returned, paid in full, custom). */}
-      <div className="ka-so-bar ka-so-noprint">
-        {canReturn && primary && (
-          <button type="button" className="ka-btn" onClick={() => setReturning(true)}>คืนสินค้า</button>
-        )}
-        {primary ? (
-          <button type="button" className="ka-btn ka-btn--primary" onClick={primary.onClick} disabled={actions.busy !== null}>
-            {primary.label}
-            {primary.label === 'รับชำระ' && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}
-          </button>
-        ) : canReturn ? (
-          <button type="button" className="ka-btn ka-btn--primary" onClick={() => setReturning(true)}>คืนสินค้า</button>
-        ) : editHref ? (
-          <Link href={editHref} className="ka-btn ka-btn--primary">แก้ไข</Link>
-        ) : (
-          <button type="button" className="ka-btn ka-so-bar__wide" onClick={print}>พิมพ์</button>
-        )}
-        {primary && editHref && <Link href={editHref} className="ka-btn">แก้ไข</Link>}
-        {primary || canReturn || editHref ? (
+      {/* Q3: on a phone an ordinary order keeps its bottom bar for the main button; print and ⋯ ride along. */}
+      {phoneBar && (
+        <div className="ka-so-bar ka-so-noprint">
+          {canReturn && primary && (
+            <button type="button" className="ka-btn" onClick={() => setReturning(true)}>คืนสินค้า</button>
+          )}
+          {primary ? (
+            <button type="button" className="ka-btn ka-btn--primary" onClick={primary.onClick} disabled={actions.busy !== null}>
+              {primary.label}
+              {primary.label === 'รับชำระ' && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}
+            </button>
+          ) : canReturn ? (
+            <button type="button" className="ka-btn ka-btn--primary" onClick={() => setReturning(true)}>คืนสินค้า</button>
+          ) : (
+            editHref && <Link href={editHref} className="ka-btn ka-btn--primary">แก้ไข</Link>
+          )}
+          {primary && editHref && <Link href={editHref} className="ka-btn">แก้ไข</Link>}
           <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={moreWithPrint} triggerClassName="ka-btn ka-btn--icon ka-so-more" />
-        ) : (
-          moreItems.length > 0 && <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={moreItems} triggerClassName="ka-btn ka-btn--icon ka-so-more" />
-        )}
-      </div>
+        </div>
+      )}
 
       {returning && (
         <ReturnDialog
@@ -551,5 +659,13 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
       )}
       {actions.dialogs}
     </div>
+  );
+}
+
+function FoldChevron() {
+  return (
+    <svg className="ka-so-fold__chev" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+    </svg>
   );
 }

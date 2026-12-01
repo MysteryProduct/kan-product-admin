@@ -170,7 +170,7 @@ for (const width of WIDTHS) {
 
   for (const [tab, href] of Object.entries(targets)) {
     if (!href) continue;
-    await open(href, '.ka-so-grid');
+    await open(href, '.ka-so-row');
     await shot(`detail-${tab}-${width}`);
     const detailProblem = await layoutProblems();
     check(`detail ${tab} ${width}: no side scroll and no document scroll`, detailProblem.sideScroll <= 0 && detailProblem.docExtra <= 0, JSON.stringify(detailProblem));
@@ -406,7 +406,7 @@ const createdOrder = await createResponse.json();
 const orderA = createdOrder.data ?? createdOrder;
 created.push(orderA.sale_order_id);
 await page.waitForURL(new RegExp(`/admin/sale-orders/${orderA.sale_order_id}$`), { timeout: 60000, waitUntil: 'commit' });
-await page.waitForSelector('.ka-so-grid');
+await page.waitForSelector('.ka-so-row');
 await settle();
 const createBody = posts.find((item) => item.method === 'POST')?.body ?? {};
 const KEYS = ['sale_order_name', 'sale_order_detail', 'shipping_address_name', 'sale_order_type', 'vat_type', 'sale_order_subtotal', 'sale_order_vat_amount', 'sale_order_total', 'create_by', 'saleOrderLists'];
@@ -418,14 +418,14 @@ const baseAmount = 2 * priceNum;
 const vat = Math.round(((baseAmount * 0.07) / 1.07) * 100) / 100;
 check('create: saved totals match the old VAT calculation (include)', Math.abs(createBody.sale_order_vat_amount - vat) < 0.011 && Math.abs(createBody.sale_order_total - baseAmount) < 0.011, JSON.stringify([createBody.sale_order_vat_amount, createBody.sale_order_total]));
 check('create: the new order is pending and opens on its own page', /รออนุมัติ/.test(await text('.ka-so-dh__id')) && page.url().endsWith(orderA.sale_order_id));
-check('create: a pending order offers approve and edit, not pay or return', (await page.locator('.ka-so-dh__acts').getByText('อนุมัติ', { exact: true }).count()) === 1 && (await page.locator('.ka-so-dh__acts').getByText('แก้ไข', { exact: true }).count()) === 1 && (await page.locator('.ka-so-dh__acts').getByText('รับชำระ', { exact: true }).count()) === 0);
+check('create: a pending order offers approve and edit, not pay or return', (await page.locator('.ka-so-now__go button').filter({ hasText: /^อนุมัติ$/ }).count()) === 1 && (await page.locator('.ka-so-dh__acts').getByText('แก้ไข', { exact: true }).count()) === 1 && (await page.locator('.ka-so-now__go button').filter({ hasText: /^รับชำระ/ }).count()) === 0);
 await shot('detail-created-1440');
 
 // back from the new order reaches the list, not the form
 await page.goBack();
 await page.waitForTimeout(1200);
 check('create: back from the saved order does not return to the form', !/\/new/.test(page.url()), page.url());
-await open(`/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-grid');
+await open(`/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-row');
 
 // ---------------------------------------------------------------- edit
 await page.locator('.ka-so-dh__acts').getByText('แก้ไข', { exact: true }).click();
@@ -448,18 +448,19 @@ check('edit: the detail shows the new quantity', (await text('.ka-so-it tbody tr
 void stockBefore;
 
 // ---------------------------------------------------------------- approve, pay, return
-await page.locator('.ka-so-dh__acts').getByText('อนุมัติ', { exact: true }).click();
+// TASK-0383: the main button (อนุมัติ / รับชำระ ฿x) is in the work card under the header, not in the header.
+await page.locator('.ka-so-now__go button').filter({ hasText: /^อนุมัติ$/ }).click();
 await page.getByText('อนุมัติและตัดสต็อก', { exact: true }).click();
-await page.waitForSelector('.ka-so-dh__acts >> text=รับชำระ', { timeout: 30000 });
+await page.locator('.ka-so-now__go button').filter({ hasText: /^รับชำระ/ }).waitFor({ timeout: 30000 });
 await settle();
-check('approve: the order is approved and offers payment', /อนุมัติแล้ว/.test(await text('.ka-so-dh__id')) && (await page.locator('.ka-so-dh__acts').getByText('รับชำระ', { exact: true }).count()) === 1);
-check('approve: the balance card shows the whole amount due', /฿/.test(await text('.ka-so-due__v')));
+check('approve: the order is approved and offers payment', /อนุมัติแล้ว/.test(await text('.ka-so-dh__id')) && (await page.locator('.ka-so-now__go button').filter({ hasText: /^รับชำระ/ }).count()) === 1);
+check('approve: the balance card shows the whole amount due', /฿/.test(await text('.ka-so-now__v')));
 await shot('detail-approved-created-1440');
 
 const pay = async (amount) => {
   // Payment has its own page since TASK-0346: it starts on bank transfer, which needs an account; cash needs none.
   const orderUrl = page.url();
-  await page.locator('.ka-so-dh__acts').getByText('รับชำระ', { exact: true }).click();
+  await page.locator('.ka-so-now__go button').filter({ hasText: /^รับชำระ/ }).click();
   await page.waitForSelector('.ka-pr-sosum', { timeout: 20000 });
   await page.getByRole('radio', { name: /เงินสด/ }).click();
   await page.fill('#ka-pr-amt', String(amount));
@@ -470,14 +471,14 @@ const pay = async (amount) => {
   await settle(900);
 };
 await pay(50);
-check('pay: part payment makes the order partial and the balance card moves', /ชำระบางส่วน/.test(await text('.ka-so-dh__id')) && /ยอดค้างรับ/.test(await text('.ka-so-due')), await text('.ka-so-due'));
+check('pay: part payment makes the order partial and the balance card moves', /ชำระบางส่วน/.test(await text('.ka-so-dh__id')) && /ยอดค้างรับ/.test(await text('.ka-so-now__due')), await text('.ka-so-now__due'));
 check('pay: the receipt shows in the order', (await page.locator('.ka-so-rcp').count()) === 1);
 await shot('detail-partial-created-1440');
 const paidOrder = await call('GET', `/sale-order/${orderA.sale_order_id}`);
 const totalDue = Number(paidOrder.body.sale_order_subtotal ?? paidOrder.body.data?.sale_order_subtotal);
 await pay((totalDue - 50).toFixed(2));
 check('pay: paying the rest makes it paid in full', /ชำระครบแล้ว/.test(await text('.ka-so-dh__id')), await text('.ka-so-dh__id'));
-check('pay: a paid order of ready goods offers neither pay nor return (nothing goes back into stock)', (await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).count()) === 0 && (await page.locator('.ka-so-dh__acts').getByText('รับชำระ', { exact: true }).count()) === 0);
+check('pay: a paid order of ready goods offers neither pay nor return (nothing goes back into stock)', (await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).count()) === 0 && (await page.locator('.ka-so-now__go button').count()) === 0);
 await shot('detail-paid-created-1440');
 
 // return: on an order sold from stock (a product variant), made, approved and paid through the API.
@@ -495,7 +496,7 @@ if (orderD?.sale_order_id) {
   await call('POST', `/sale-order/${orderD.sale_order_id}/approve`, { status: 'approved', update_by: userCookie.employee_id });
   const today = new Date().toISOString().slice(0, 10);
   await call('POST', '/payment-receipts', { sale_order_id: orderD.sale_order_id, payment_receipt_type: 'full', payment_method: 'cash', amount_paid: 200, payment_date: today, payment_status: 'paid', create_by: userCookie.employee_id });
-  await open(`/admin/sale-orders/${orderD.sale_order_id}`, '.ka-so-grid');
+  await open(`/admin/sale-orders/${orderD.sale_order_id}`, '.ka-so-row');
   check('return: a paid order sold from stock offers return', (await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).count()) === 1);
   await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).click();
   await page.waitForSelector('.ka-so-ret input');
@@ -516,8 +517,9 @@ if (orderD?.sale_order_id) {
   check('return: pressing confirm twice sends one request', returnPosts === 1, String(returnPosts));
   check('return: the order shows a partial return', /คืนสินค้าบางส่วน/.test(await text('.ka-so-dh__id')), await text('.ka-so-dh__id'));
   // Paid in full and then partly returned: nothing is owed (review F3).
-  const dueAfterReturn = await text('.ka-so-due:visible .ka-so-due__v');
-  check('return: a paid order owes nothing after a return', dueAfterReturn.replace(/[^\d.]/g, '') === '0.00' && /รับชำระครบแล้ว/.test(await text('.ka-so-due:visible .ka-so-due__k')), dueAfterReturn);
+  // TASK-0383 R4: nothing owed means no work card asking for an amount.
+  const dueCards = await page.locator('.ka-so-now__due').count();
+  check('return: a paid order owes nothing after a return', dueCards === 0, String(dueCards));
   const afterReturn = await call('GET', `/payment-receipts?sale_order_id=${orderD.sale_order_id}`);
   const refunds = (afterReturn.body.data ?? []).filter((receipt) => Number(receipt.amount_paid) < 0);
   check('return: a negative receipt was recorded and shows in the list', refunds.length === 1 && (await page.locator('.ka-so-rcp__amt[data-refund]').count()) === 1, JSON.stringify(refunds.map((r) => r.amount_paid)));
@@ -543,7 +545,7 @@ const orderB = await makeOrder(`${TAG} ยกเลิก`, ownReady.B);
 check('cancel: a second order could be made for the flow', Boolean(orderB));
 if (orderB) {
   created.push(orderB.sale_order_id);
-  await open(`/admin/sale-orders/${orderB.sale_order_id}`, '.ka-so-grid');
+  await open(`/admin/sale-orders/${orderB.sale_order_id}`, '.ka-so-row');
   await page.locator('.ka-so-dh__acts .ka-so-more').click();
   await page.getByRole('menuitem', { name: 'ยกเลิกเอกสาร' }).click();
   await page.waitForSelector('[role=dialog] textarea', { timeout: 15000 });
@@ -558,7 +560,7 @@ if (orderB) {
 const orderC = await makeOrder(`${TAG} ลบ`, ownReady.C);
 check('delete: a third order could be made for the flow', Boolean(orderC));
 if (orderC) {
-  await open(`/admin/sale-orders/${orderC.sale_order_id}`, '.ka-so-grid');
+  await open(`/admin/sale-orders/${orderC.sale_order_id}`, '.ka-so-row');
   await page.locator('.ka-so-dh__acts .ka-so-more').click();
   await page.getByRole('menuitem', { name: 'ลบ', exact: true }).click();
   await page.getByText('ลบใบสั่งขาย', { exact: true }).last().click();
@@ -582,8 +584,8 @@ const customHref = await (async () => {
   await open('/admin/sale-orders?type=custom', '#so-list-panel');
   return page.locator('.ka-so-rowlink').first().getAttribute('href');
 })();
-await open(customHref, '.ka-so-grid');
-check('custom: the detail shows the custom payment block and no return or edit', (await page.locator('[aria-label="การรับชำระงานผลิต Custom"]:visible').count()) === 1 && (await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).count()) === 0);
+await open(customHref, '.ka-so-row');
+check('custom: the detail shows the custom payment block and no return or edit', (await page.locator('[aria-label="การรับชำระ Custom"]').count()) === 1 && (await page.locator('.ka-so-dh__acts').getByText('คืนสินค้า', { exact: true }).count()) === 0);
 await shot('detail-custom-1440');
 
 // Row menus follow the status and type.
@@ -649,10 +651,13 @@ for (const width of WIDTHS) {
     await shot(`${name}-${width}`);
   }
   if (orderB) {
-    await open(`/admin/sale-orders/${orderB.sale_order_id}`, '.ka-so-grid');
+    await open(`/admin/sale-orders/${orderB.sale_order_id}`, '.ka-so-row');
     await shot(`detail-cancelled-created-${width}`);
     if (width === 390) {
-      check('phone: a cancelled order still offers print in the bottom bar', (await page.locator('.ka-so-bar:visible').getByText('พิมพ์', { exact: true }).count()) === 1);
+      // TASK-0383 Q3: no main button, so no bottom bar; print is in the header's ⋯ menu.
+      await page.locator('.ka-so-dh__phone .ka-so-more').click();
+      check('phone: a cancelled order still offers print in the header menu', (await page.getByRole('menuitem', { name: 'พิมพ์' }).count()) === 1);
+      await page.keyboard.press('Escape');
     }
   }
   await open('/admin/sale-orders/new', '.ka-so-form');
@@ -667,7 +672,7 @@ for (const width of WIDTHS) {
 await page.setViewportSize({ width: 320, height: 700 });
 for (const [name, path, ready] of [
   ['list', '/admin/sale-orders', '.ka-so-kpis'],
-  ['detail', `/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-grid'],
+  ['detail', `/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-row'],
   ['form', '/admin/sale-orders/new', '.ka-so-form'],
 ]) {
   await open(path, ready);
@@ -685,7 +690,7 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.evaluate(() => localStorage.setItem('theme', 'dark'));
 for (const [name, path, ready] of [
   ['list', '/admin/sale-orders', '.ka-so-kpis'],
-  ['detail', `/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-grid'],
+  ['detail', `/admin/sale-orders/${orderA.sale_order_id}`, '.ka-so-row'],
   ['form', '/admin/sale-orders/new', '.ka-so-form'],
 ]) {
   await open(path, ready);

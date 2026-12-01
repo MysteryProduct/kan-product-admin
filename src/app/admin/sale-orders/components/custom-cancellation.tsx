@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import axios from "@/lib/axios";
 import { refreshPendingWork } from "@/hooks/usePendingWork";
@@ -8,7 +9,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatThaiDate, todayLocalIso } from "@/lib/date-format";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import Modal from "@/components/Modal";
 import StatusBadge from "@/components/StatusBadge";
+import { revealAndFocus } from "../lib/so-display";
 import type {
   CustomCancellation as Cancellation,
   CustomCancellationView,
@@ -40,7 +43,6 @@ const STAGE_CHANGED = "สถานะงานผลิตเปลี่ยน
 
 const BTN = "ka-btn max-sm:min-h-11";
 const MUTED = "text-sm text-[var(--ink-muted)]";
-const PANEL = "space-y-2 rounded-xl bg-[var(--bg-subtle)] px-3.5 py-3";
 const AMOUNT = "text-xl font-semibold tabular-nums";
 
 /**
@@ -48,12 +50,40 @@ const AMOUNT = "text-xl font-semibold tabular-nums";
  * request a customer made on LINE, decide it, and record the transfer the
  * shop then makes. Every figure comes from the API; nothing here sends one.
  */
+/** What the sale order page shows about the cancellation outside this block (TASK-0383). */
+export type CancellationState = {
+  /** A request waits for a decision. */
+  pending: boolean;
+  /** Approved, and the transfer back is not recorded yet. */
+  refundDue: boolean;
+  /** A request may be filed now. */
+  canRequest: boolean;
+};
+
 export default function CustomCancellation({
   orderId,
   onSuccess,
+  actionSlot = null,
+  onState,
+  requestInDialog = false,
+  openRequest = 0,
+  refresh = 0,
 }: {
   orderId: string;
   onSuccess?: () => void;
+  /** TASK-0383 Q1: a decision or a transfer to record is drawn in the page's top card. */
+  actionSlot?: HTMLElement | null;
+  /** Called with the request's state once read, and with null when it could not be read. */
+  onState?: (state: CancellationState | null) => void;
+  /** TASK-0383 Q2: the request form opens in a dialog from the page's ⋯ menu, not from a button here. */
+  requestInDialog?: boolean;
+  /** Raised by the page to open that dialog. */
+  openRequest?: number;
+  /**
+   * Raised by the page when money was received for the order elsewhere on it (review F1): the refund a
+   * cancellation would bring and whether a refund account is needed are read again.
+   */
+  refresh?: number;
 }) {
   const { can } = usePermissions();
   // Reading a cancellation shows the customer's bank account, so the API
@@ -86,6 +116,28 @@ export default function CustomCancellation({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeading = useRef(false);
   const uid = useId();
+  const openedFor = useRef(openRequest);
+
+  useEffect(() => {
+    if (openRequest === openedFor.current) return;
+    openedFor.current = openRequest;
+    setError("");
+    setFormOpen(true);
+  }, [openRequest]);
+
+  useEffect(() => {
+    if (!onState) return;
+    if (!data) {
+      if (loadError) onState(null);
+      return;
+    }
+    const now = data.view.current;
+    onState({
+      pending: now?.status === "pending",
+      refundDue: now?.status === "approved" && !!now.refundDue,
+      canRequest: data.view.canRequest,
+    });
+  }, [data, loadError, onState]);
 
   useEffect(() => {
     if (!canView) return;
@@ -113,7 +165,7 @@ export default function CustomCancellation({
     return () => {
       active = false;
     };
-  }, [orderId, canView, reload]);
+  }, [orderId, canView, reload, refresh]);
 
   // Closing the form hands focus back to the button that opened it.
   useEffect(() => {
@@ -124,7 +176,8 @@ export default function CustomCancellation({
   useEffect(() => {
     if (!focusHeading.current) return;
     focusHeading.current = false;
-    headingRef.current?.focus();
+    // A decided request leaves the page's top card for the Custom card, which a phone keeps folded (review F3).
+    revealAndFocus(headingRef.current);
   }, [data]);
 
   async function run(kind: Exclude<Action, "">, action: () => Promise<unknown>) {
@@ -294,7 +347,12 @@ export default function CustomCancellation({
   const accountText = (a: NonNullable<Cancellation["refundAccount"]>) =>
     [a.name, a.bank, a.number].filter(Boolean).join(" · ");
 
-  const openForm = (
+  const closeForm = () => {
+    setFormOpen(false);
+    setTried("");
+    setError("");
+  };
+  const openForm = requestInDialog ? null : (
     <div className="flex flex-wrap gap-2">
       <button
         ref={openButton}
@@ -324,128 +382,183 @@ export default function CustomCancellation({
     </>
   );
 
-  const headingId = `${uid}-heading`;
-  const heading = (title: string, badges?: React.ReactNode) => (
-    <div className="flex flex-wrap items-center gap-2">
-      <h3
-        ref={headingRef}
-        id={headingId}
-        tabIndex={-1}
-        className="text-base font-semibold outline-none"
-      >
-        {title}
-      </h3>
-      {badges}
-    </div>
-  );
+  // TASK-0383 Q1: a decision or a transfer to record is the page's work now.
+  const actionable =
+    current?.status === "pending" ||
+    (current?.status === "approved" && !!current.refundDue);
+  const inSlot = !!actionSlot && !!view && actionable;
 
-  let body: React.ReactNode = null;
-  if (!view) {
-    body = (
-      <>
-        {heading("การยกเลิกคำขอ")}
-        {!loadError && <p role="status">กำลังโหลดข้อมูลการยกเลิก…</p>}
-      </>
+  const headingId = `${uid}-heading`;
+  const heading = (
+    title: string,
+    badges?: React.ReactNode,
+    slotTitle?: string,
+    hint?: string,
+  ) =>
+    inSlot ? (
+      <div
+        className="ka-so-act__head"
+        data-tone={current?.status === "pending" ? "warning" : undefined}
+      >
+        {current?.status === "pending" && (
+          <svg
+            className="ka-so-act__ic"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+            />
+          </svg>
+        )}
+        <h2
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          className="ka-so-act__t outline-none"
+        >
+          {slotTitle ?? title}
+        </h2>
+        {badges}
+        {hint && <p className="ka-so-act__hint">{hint}</p>}
+      </div>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2">
+        <h3
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          className="text-base font-semibold outline-none"
+        >
+          {title}
+        </h3>
+        {badges}
+      </div>
     );
+
+  let head: React.ReactNode = null;
+  let content: React.ReactNode = null;
+  let formShown = false;
+  if (!view) {
+    head = heading("การยกเลิกคำขอ");
+    content = !loadError && <p role="status">กำลังโหลดข้อมูลการยกเลิก…</p>;
   } else if (current?.status === "pending") {
     // ก3: decide the request. Approval is impossible once the goods are made.
     const blocked = preview?.blocked ?? null;
-    body = (
-      <>
-        {heading(
-          "การยกเลิกคำขอ",
-          <StatusBadge tone="warning">รอพิจารณา</StatusBadge>,
-        )}
-        <dl className="m-0 grid gap-x-4 gap-y-2 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-          <div>
-            <dt className="text-[13px] text-[var(--ink-muted)]">ผู้ขอ</dt>
-            <dd className="m-0 break-words">
-              {REQUESTED_BY[current.requestedBy] ?? "ลูกค้า"} ·{" "}
-              {formatThaiDate(current.createdAt)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[13px] text-[var(--ink-muted)]">เหตุผล</dt>
-            <dd className="m-0 whitespace-pre-line break-words">
-              {current.reason}
-            </dd>
-          </div>
-          {current.refundAccount && (
+    head = heading(
+      "การยกเลิกคำขอ",
+      <StatusBadge tone="warning">รอพิจารณา</StatusBadge>,
+      "รอคุณพิจารณา: ลูกค้าขอยกเลิกคำขอผลิต",
+      "ระหว่างรอ ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง",
+    );
+    content = (
+      <div className="ka-so-cc">
+        <div className="ka-so-cc__col">
+          <p className="ka-so-cc__k">คำขอจากลูกค้า</p>
+          <dl className="ka-so-kv ka-so-kv--stack">
             <div>
-              <dt className="text-[13px] text-[var(--ink-muted)]">
-                บัญชีรับเงินคืน
-              </dt>
-              <dd className="m-0 break-words tabular-nums">
-                {accountText(current.refundAccount)}
+              <dt>ผู้ขอ</dt>
+              <dd className="break-words">
+                {REQUESTED_BY[current.requestedBy] ?? "ลูกค้า"} ·{" "}
+                {formatThaiDate(current.createdAt)}
               </dd>
             </div>
-          )}
-        </dl>
-        {blocked ? (
-          <p>
-            {blocked === "produced"
-              ? "งานนี้ผลิตเสร็จแล้ว"
-              : "ใบสั่งขายนี้ถูกยกเลิกแล้ว"}{" "}
-            อนุมัติยกเลิกไม่ได้ ปฏิเสธคำขอได้อย่างเดียว
-          </p>
-        ) : (
-          <div className={PANEL}>
-            <p>
-              ถ้าอนุมัติตอนนี้: งานผลิต{" "}
-              <strong>{started ? "เริ่มผลิตแล้ว" : "ยังไม่เริ่มผลิต"}</strong>{" "}
-              {paid > 0
-                ? `${started ? "คืน 50% ของยอดที่รับชำระ" : "คืนเต็มจำนวนที่รับชำระ"} ${baht(paid)} บาท`
-                : "ยังไม่ได้รับชำระ"}
-            </p>
-            <p className={AMOUNT}>
-              {refundNow > 0
-                ? `ยอดที่ต้องโอนคืน ${baht(refundNow)} บาท`
-                : "ไม่มียอดที่ต้องคืน"}
-            </p>
-            <p className={MUTED}>
-              ระบบคำนวณจากใบเสร็จและสถานะงานผลิต ณ เวลาที่กดอนุมัติ
-              แก้ยอดเองไม่ได้
-            </p>
-          </div>
-        )}
-            <div className="ka-field">
-              <label className="ka-label" htmlFor={`${uid}-note`}>
-                หมายเหตุถึงลูกค้า (ไม่บังคับ)
-              </label>
-              <textarea
-                id={`${uid}-note`}
-                className="ka-textarea"
-                rows={2}
-                maxLength={500}
-                value={note}
-                disabled={pending}
-                onChange={(e) => setNote(e.target.value)}
-              />
+            <div>
+              <dt>เหตุผล</dt>
+              <dd className="whitespace-pre-line break-words">
+                {current.reason}
+              </dd>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {!blocked && (
-                <button
-                  type="button"
-                  className={`${BTN} ka-btn--danger`}
-                  disabled={pending}
-                  aria-busy={busy === "approve" || undefined}
-                  onClick={() => setConfirming(true)}
-                >
-                  อนุมัติยกเลิก
-                </button>
-              )}
+            {current.refundAccount && (
+              <div>
+                <dt>บัญชีรับเงินคืน</dt>
+                <dd className="break-words tabular-nums">
+                  {accountText(current.refundAccount)}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        <div className="ka-so-cc__col ka-so-cc__col--calc">
+          {blocked ? (
+            <p>
+              {blocked === "produced"
+                ? "งานนี้ผลิตเสร็จแล้ว"
+                : "ใบสั่งขายนี้ถูกยกเลิกแล้ว"}{" "}
+              อนุมัติยกเลิกไม่ได้ ปฏิเสธคำขอได้อย่างเดียว
+            </p>
+          ) : (
+            <>
+              <p className="ka-so-cc__k">ถ้าอนุมัติตอนนี้</p>
+              <p>
+                งานผลิต{" "}
+                <strong>{started ? "เริ่มผลิตแล้ว" : "ยังไม่เริ่มผลิต"}</strong>{" "}
+                {paid > 0
+                  ? `${started ? "คืน 50% ของยอดที่รับชำระ" : "คืนเต็มจำนวนที่รับชำระ"} ${baht(paid)} บาท`
+                  : "ยังไม่ได้รับชำระ"}
+              </p>
+              <p className={AMOUNT}>
+                {refundNow > 0
+                  ? `ยอดที่ต้องโอนคืน ${baht(refundNow)} บาท`
+                  : "ไม่มียอดที่ต้องคืน"}
+              </p>
+              <p className={MUTED}>
+                ระบบคำนวณจากใบเสร็จและสถานะงานผลิต ณ เวลาที่กดอนุมัติ
+                แก้ยอดเองไม่ได้
+              </p>
+            </>
+          )}
+        </div>
+        <div className="ka-so-cc__col">
+          <div className="ka-field">
+            <label className="ka-label" htmlFor={`${uid}-note`}>
+              หมายเหตุถึงลูกค้า (ไม่บังคับ)
+            </label>
+            <textarea
+              id={`${uid}-note`}
+              className="ka-textarea"
+              rows={2}
+              maxLength={500}
+              value={note}
+              disabled={pending}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <div className="ka-so-cc__acts">
+            {!blocked && (
               <button
                 type="button"
-                className={BTN}
+                className={`${BTN} ka-btn--danger`}
                 disabled={pending}
-                aria-busy={busy === "reject" || undefined}
-                onClick={() => decide("reject")}
+                aria-busy={busy === "approve" || undefined}
+                onClick={() => setConfirming(true)}
               >
-                ปฏิเสธคำขอ
+                อนุมัติยกเลิก
               </button>
-            </div>
-            {actionError}
-      </>
+            )}
+            <button
+              type="button"
+              className={BTN}
+              disabled={pending}
+              aria-busy={busy === "reject" || undefined}
+              onClick={() => decide("reject")}
+            >
+              ปฏิเสธคำขอ
+            </button>
+          </div>
+          {actionError}
+          {!blocked && (
+            <p className={MUTED}>
+              กดอนุมัติแล้วระบบถามยืนยันอีกครั้ง พร้อมสรุปผลต่องานผลิตและยอดคืน
+            </p>
+          )}
+        </div>
+      </div>
     );
   } else if (current?.status === "approved") {
     const amount = current.refundAmount ?? 0;
@@ -469,20 +582,21 @@ export default function CustomCancellation({
         </Link>
       </p>
     );
-    body = (
+    head = heading(
+      "การยกเลิกคำขอ",
       <>
-        {heading(
-          "การยกเลิกคำขอ",
-          <>
-            <StatusBadge tone="danger">ยกเลิกแล้ว</StatusBadge>
-            {current.refundDue && (
-              <StatusBadge tone="warning">รอโอนคืน</StatusBadge>
-            )}
-            {current.refund && (
-              <StatusBadge tone="success">โอนคืนแล้ว</StatusBadge>
-            )}
-          </>,
+        <StatusBadge tone="danger">ยกเลิกแล้ว</StatusBadge>
+        {current.refundDue && (
+          <StatusBadge tone="warning">รอโอนคืน</StatusBadge>
         )}
+        {current.refund && (
+          <StatusBadge tone="success">โอนคืนแล้ว</StatusBadge>
+        )}
+      </>,
+      "รอบันทึกการโอนคืนให้ลูกค้า",
+    );
+    content = (
+      <>
         {current.refundDue ? (
           // ก5: the transfer is still owed.
           <>
@@ -579,99 +693,18 @@ export default function CustomCancellation({
         {jobOpenLine}
       </>
     );
-  } else if (formOpen && view.canRequest) {
+  } else if (formOpen && view.canRequest && !requestInDialog) {
     // ก2: the customer asked on LINE; staff file it for them.
-    body = (
-      <form className="space-y-4" noValidate onSubmit={submitRequest}>
-        {heading("บันทึกคำขอยกเลิกแทนลูกค้า")}
-        {field(
-          "reason",
-          "เหตุผลที่ลูกค้าขอยกเลิก",
-          requestShown.reason,
-          (props) => (
-            <textarea
-              {...props}
-              className="ka-textarea"
-              rows={3}
-              maxLength={500}
-              required
-              autoFocus
-              value={reason}
-              disabled={pending}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          ),
-        )}
-        {needAccount && (
-          <>
-            <p className={MUTED}>
-              บัญชีรับเงินคืนของลูกค้า (ต้องระบุเมื่อรับชำระแล้ว)
-            </p>
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
-              {(
-                [
-                  ["name", "ชื่อบัญชี", 120],
-                  ["bank", "ธนาคาร / พร้อมเพย์", 120],
-                  ["number", "เลขที่บัญชี", 40],
-                ] as const
-              ).map(([key, label, max]) => (
-                <div key={key} className="min-w-0">
-                  {field(key, label, requestShown[key], (props) => (
-                    <input
-                      {...props}
-                      className="ka-input"
-                      maxLength={max}
-                      autoComplete="off"
-                      required
-                      value={account[key]}
-                      disabled={pending}
-                      onChange={(e) =>
-                        setAccount({ ...account, [key]: e.target.value })
-                      }
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            className={`${BTN} ka-btn--primary`}
-            disabled={pending}
-            aria-busy={busy === "request" || undefined}
-          >
-            บันทึกคำขอยกเลิก
-          </button>
-          <button
-            type="button"
-            className={BTN}
-            disabled={pending}
-            onClick={() => {
-              setFormOpen(false);
-              setTried("");
-              setError("");
-            }}
-          >
-            ไม่บันทึก
-          </button>
-        </div>
-        {actionError}
-        <p className={MUTED}>
-          บันทึกแล้วคำขอยังไม่ถูกยกเลิก ต้องอนุมัติในขั้นถัดไป ระหว่างรอ
-          ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง
-        </p>
-      </form>
-    );
+    head = heading("บันทึกคำขอยกเลิกแทนลูกค้า");
+    formShown = true;
   } else if (latest?.status === "rejected") {
     // ก6: the last request was turned down; another may be filed.
-    body = (
+    head = heading(
+      "การยกเลิกคำขอ",
+      <StatusBadge>ปฏิเสธคำขอแล้ว</StatusBadge>,
+    );
+    content = (
       <>
-        {heading(
-          "การยกเลิกคำขอ",
-          <StatusBadge>ปฏิเสธคำขอแล้ว</StatusBadge>,
-        )}
         <p className="break-words">
           ปฏิเสธเมื่อ{" "}
           {latest.decidedAt ? formatThaiDate(latest.decidedAt) : "-"}
@@ -679,13 +712,16 @@ export default function CustomCancellation({
         </p>
         {preview?.blocked === "produced" && produced}
         {view.canRequest && openForm}
+        {view.canRequest && requestInDialog && (
+          <p className={MUTED}>บันทึกคำขอแทนลูกค้าได้จากเมนู ⋯ ด้านบน</p>
+        )}
       </>
     );
   } else if (view.canRequest) {
     // ก1: nothing asked yet; what cancelling now would return.
-    body = (
+    head = heading("การยกเลิกคำขอ");
+    content = (
       <>
-        {heading("การยกเลิกคำขอ")}
         {paid > 0 ? (
           <p>
             ยกเลิกตอนนี้ร้านคืนเงิน <strong>{baht(refundNow)} บาท</strong> (
@@ -701,39 +737,123 @@ export default function CustomCancellation({
           เริ่มผลิตแล้วคืน 50% ของยอดที่รับชำระ ผลิตเสร็จแล้วยกเลิกไม่ได้
         </p>
         {openForm}
+        {requestInDialog && (
+          <p className={MUTED}>บันทึกคำขอแทนลูกค้าได้จากเมนู ⋯ ด้านบน</p>
+        )}
       </>
     );
   } else {
-    body = (
-      <>
-        {heading("การยกเลิกคำขอ")}
-        {produced}
-      </>
-    );
+    head = heading("การยกเลิกคำขอ");
+    content = produced;
   }
+
+  // ก2: the request form, in place of the block or in a dialog (TASK-0383 Q2).
+  const requestForm = (formShown ||
+    (requestInDialog && !!view?.canRequest && formOpen)) && (
+    <form className="space-y-4" noValidate onSubmit={submitRequest}>
+      {!requestInDialog && head}
+      {field(
+        "reason",
+        "เหตุผลที่ลูกค้าขอยกเลิก",
+        requestShown.reason,
+        (props) => (
+          <textarea
+            {...props}
+            className="ka-textarea"
+            rows={3}
+            maxLength={500}
+            required
+            autoFocus
+            value={reason}
+            disabled={pending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        ),
+      )}
+      {needAccount && (
+        <>
+          <p className={MUTED}>
+            บัญชีรับเงินคืนของลูกค้า (ต้องระบุเมื่อรับชำระแล้ว)
+          </p>
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+            {(
+              [
+                ["name", "ชื่อบัญชี", 120],
+                ["bank", "ธนาคาร / พร้อมเพย์", 120],
+                ["number", "เลขที่บัญชี", 40],
+              ] as const
+            ).map(([key, label, max]) => (
+              <div key={key} className="min-w-0">
+                {field(key, label, requestShown[key], (props) => (
+                  <input
+                    {...props}
+                    className="ka-input"
+                    maxLength={max}
+                    autoComplete="off"
+                    required
+                    value={account[key]}
+                    disabled={pending}
+                    onChange={(e) =>
+                      setAccount({ ...account, [key]: e.target.value })
+                    }
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          className={`${BTN} ka-btn--primary`}
+          disabled={pending}
+          aria-busy={busy === "request" || undefined}
+        >
+          บันทึกคำขอยกเลิก
+        </button>
+        <button
+          type="button"
+          className={BTN}
+          disabled={pending}
+          onClick={closeForm}
+        >
+          ไม่บันทึก
+        </button>
+      </div>
+      {actionError}
+      <p className={MUTED}>
+        บันทึกแล้วคำขอยังไม่ถูกยกเลิก ต้องอนุมัติในขั้นถัดไป ระหว่างรอ
+        ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง
+      </p>
+    </form>
+  );
+  const inlineForm = !requestInDialog && requestForm;
 
   // ก4: what approving does, by where production stands right now.
   const confirmAmount = refundNow;
-  return (
-    <section
-      className="relative space-y-4 border-t border-[var(--border)] pt-5"
-      aria-labelledby={headingId}
-    >
-      {body}
-      {loadError && (
-        <div role="alert" className="space-y-2">
-          <p className="text-[var(--danger)]">{loadError}</p>
-          <button
-            type="button"
-            className={BTN}
-            onClick={() => {
-              setLoadError("");
-              setReload((n) => n + 1);
-            }}
-          >
-            โหลดใหม่
-          </button>
-        </div>
+  const dialogs = (
+    <>
+      {requestInDialog && (
+        <Modal
+          isOpen={!!requestForm}
+          onClose={() => {
+            if (!pending) closeForm();
+          }}
+          title={`บันทึกคำขอยกเลิกแทนลูกค้า ${data?.code ?? ""}`}
+          description="บันทึกตามที่ลูกค้าแจ้งทาง LINE ระบบคำนวณยอดคืนให้เอง"
+          size="standard"
+          guardUnsaved={!pending}
+          closeOnBackdrop={!pending}
+          closeOnEscape={!pending}
+        >
+          {paid > 0 && (
+            <p className="mb-4">
+              ยกเลิกตอนนี้ร้านคืนเงิน <strong>{baht(refundNow)} บาท</strong>
+            </p>
+          )}
+          {requestForm}
+        </Modal>
       )}
       <ConfirmDialog
         isOpen={confirming}
@@ -762,6 +882,58 @@ export default function CustomCancellation({
           </li>
         </ul>
       </ConfirmDialog>
+    </>
+  );
+  const failure = loadError && (
+    <div role="alert" className="space-y-2">
+      <p className="text-[var(--danger)]">{loadError}</p>
+      <button
+        type="button"
+        className={BTN}
+        onClick={() => {
+          setLoadError("");
+          setReload((n) => n + 1);
+        }}
+      >
+        โหลดใหม่
+      </button>
+    </div>
+  );
+
+  if (inSlot && actionSlot) {
+    return (
+      <>
+        {createPortal(
+          <section
+            className="ka-so-card ka-so-act ka-so-noprint"
+            aria-labelledby={headingId}
+          >
+            {head}
+            <div className="ka-so-act__body">
+              {content}
+              {/* A failed reload keeps the last card; it still says so and offers another try (review F9). */}
+              {failure}
+            </div>
+          </section>,
+          actionSlot,
+        )}
+        {dialogs}
+      </>
+    );
+  }
+  return (
+    <section
+      className="relative space-y-4 border-t border-[var(--border)] pt-5"
+      aria-labelledby={headingId}
+    >
+      {inlineForm || (
+        <>
+          {head}
+          {content}
+        </>
+      )}
+      {failure}
+      {dialogs}
     </section>
   );
 }

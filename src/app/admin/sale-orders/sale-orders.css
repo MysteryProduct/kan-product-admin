@@ -46,10 +46,10 @@
   display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px; border: 1px solid var(--border);
   border-radius: var(--radius-card); background: var(--bg-surface); box-shadow: var(--shadow-card); color: var(--ink); text-align: left; font: inherit;
 }
-button.ka-so-kpi, a.ka-so-kpi { cursor: pointer; text-decoration: none; transition: border-color var(--ka-fast) var(--ka-ease), box-shadow var(--ka-base) var(--ka-ease); }
-button.ka-so-kpi:hover, a.ka-so-kpi:hover { border-color: var(--border-control); box-shadow: var(--shadow-raise); }
+button.ka-so-kpi { cursor: pointer; transition: border-color var(--ka-fast) var(--ka-ease), box-shadow var(--ka-base) var(--ka-ease); }
+button.ka-so-kpi:hover { border-color: var(--border-control); box-shadow: var(--shadow-raise); }
 button.ka-so-kpi[aria-pressed="true"] { border-color: var(--action); }
-button.ka-so-kpi:focus-visible, a.ka-so-kpi:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.ka-so-kpi:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ka-so-kpi { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "ic k" "v v" "f f"; align-items: center; column-gap: 10px; }
 .ka-so-kpi__ic { grid-area: ic; width: 36px; height: 36px; border-radius: 10px; }
 .ka-so-kpi__ic svg { width: 20px; height: 20px; }
@@ -59,104 +59,52 @@ button.ka-so-kpi:focus-visible, a.ka-so-kpi:focus-visible { outline: 2px solid v
 .ka-so-kpi__f.ka-so-down { color: var(--danger); }
 .ka-so-kpi__f { grid-area: f; min-height: 20px; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
 
-/* ---------- list: "ต้องจัดการ" row (TASK-0384 R1, R3, R4, R9; canvas 2UQZRwcrSBk6BYxxbjvr7P) ---------- */
-.ka-so-work { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; }
-.ka-so-work[data-one] { grid-template-columns: minmax(0, 1fr); }
-.ka-so-wc { box-shadow: var(--shadow-card); }
-.ka-so-wc__head { gap: 4px 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
-.ka-so-wc__head .ka-so-h2 { font-size: 17px; line-height: 26px; }
-.ka-so-pill--warning { background: var(--warning-soft); color: var(--warning); }
-/* The fold row of a phone; wider screens show the head instead. */
-.ka-so-tg { display: none; }
-.ka-so-tg__ic { width: 36px; height: 36px; border-radius: 10px; }
-.ka-so-tg__ic svg { width: 20px; height: 20px; }
-.ka-so-tg__t { display: flex; flex: 1; flex-direction: column; min-width: 0; text-align: left; }
-.ka-so-tg__name { color: var(--ink); font: 600 16px/24px var(--ka-font); }
-.ka-so-tg__chev { width: 20px; height: 20px; flex: none; color: var(--ink-muted); transition: transform var(--ka-base) var(--ka-ease); }
-.ka-so-wc[data-open] .ka-so-tg__chev { transform: rotate(180deg); }
-.ka-so-cfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 20px; border-top: 1px solid var(--border); }
-.ka-so-cfoot > .ka-so-link { margin-left: auto; }
-
-/* Custom cancellations waiting: the order | what it waits for | the way to it. */
-.ka-so-q { margin: 0; padding: 0; list-style: none; }
-.ka-so-q > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 16px; padding: 12px 20px; }
-.ka-so-q > li + li { border-top: 1px solid var(--border); }
-.ka-so-q__ids { display: flex; flex-direction: column; min-width: 0; }
-.ka-so-q__ids .ka-so-code { align-self: flex-start; overflow-wrap: anywhere; }
-.ka-so-q__ids .ka-so-code:hover { text-decoration: underline; text-underline-offset: 3px; }
-.ka-so-q__ids .ka-so-code:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-.ka-so-q__st { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.ka-so-q__amt { color: var(--ink); font: 600 14px/22px var(--ka-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* Ready-to-sell goods: one line each, picked lines tinted. */
+/* ---------- list: ready-to-sell goods ---------- */
+.ka-so-ready { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
+.ka-so-ready__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .ka-so-ready__hint { color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
-.ka-so-wc__head .ka-so-link { margin-left: auto; }
-.ka-so-ready__body { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 16px; }
-.ka-so-ready__body > :not(.ka-so-rl) { margin-inline: 20px; }
-.ka-so-ready__phonemore { display: none; }
+.ka-so-ready__head .ka-so-link { margin-left: auto; }
 /* The lines card's own heading row: same flow as the ready head, without its edge-to-edge inset. */
 .ka-so-lnhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.ka-so-rl { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0 12px; list-style: none; }
-.ka-so-rl > li { min-width: 0; }
+.ka-so-ready__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ka-so-ready__grid > li { min-width: 0; }
 .ka-so-rc {
-  display: flex; align-items: flex-start; gap: 12px; padding: 10px 8px; border-radius: var(--radius-control);
-  cursor: pointer; transition: background-color var(--ka-fast) var(--ka-ease);
+  display: flex; align-items: flex-start; gap: 12px; height: 100%; padding: 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-surface); cursor: pointer; transition: border-color var(--ka-fast) var(--ka-ease), background-color var(--ka-fast) var(--ka-ease);
 }
-.ka-so-rc:hover { background: var(--bg-subtle); }
-.ka-so-rc[data-checked] { background: var(--brand-soft); }
-.ka-so-rc:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ka-so-rc:hover { border-color: var(--border-control); }
+.ka-so-rc[data-checked] { border-color: var(--action); box-shadow: inset 0 0 0 0.5px var(--action); background: var(--brand-soft); }
+.ka-so-rc:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ka-so-rc .ka-check { flex: none; margin-top: 3px; }
-.ka-so-rc__b { display: flex; flex-direction: column; min-width: 0; }
+.ka-so-rc__b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ka-so-rc__n { color: var(--ink); font: 600 15px/24px var(--ka-font); overflow-wrap: anywhere; }
-.ka-so-rc__m { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); font-variant-numeric: tabular-nums; }
-.ka-so-ready__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.ka-so-ready__body > .ka-so-ready__foot { margin-inline: 0; padding-inline: 20px; }
+.ka-so-rc__m { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 6px; color: var(--ink-muted); font: 400 14px/22px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-so-ready__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 4px; }
 .ka-so-ready__foot > .ka-so-ready__hint strong { color: var(--ink); }
 .ka-so-ready__sp { flex: 1; }
 .ka-so-ready__search { display: flex; gap: 8px; max-width: 480px; }
 .ka-so-ready__search .ka-input { flex: 1; min-width: 0; }
 .ka-so-ready__pager { display: flex; justify-content: center; }
-/* Small: the picked goods' own bottom bar. */
-.ka-so-selbar { display: none; }
-
-/* An open Custom cancellation under a row's status (R7). */
-.ka-so-flag { display: inline-flex; align-items: flex-start; gap: 4px; color: var(--warning); font: 500 13px/20px var(--ka-font); text-decoration: none; overflow-wrap: anywhere; }
-.ka-so-flag svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-a.ka-so-flag:hover { text-decoration: underline; text-underline-offset: 3px; }
-a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+/* Small: a dark link card stands in for the section until it is opened. */
+.ka-so-readylink { display: none; }
 
 /* ---------- list: tabs, filters, table ---------- */
 .ka-so-list { overflow: hidden; box-shadow: var(--shadow-card); }
 .ka-so-list > *, .ka-so > * { min-width: 0; }
 .ka-so-ph__sub--phone { display: none; }
-/* Status tabs (R5): never scroll; what does not fit waits behind "อีก N" (the TASK-0378 P2 pattern). */
-.ka-so-tabs { position: relative; display: flex; align-items: stretch; gap: 4px; min-width: 0; padding: 0 12px; border-bottom: 1px solid var(--border); }
-.ka-so-tabs__list { display: flex; flex: 0 1 auto; gap: 4px; min-width: 0; overflow-x: clip; overflow-y: visible; }
-.ka-so-tabs__measure { position: absolute; top: 0; left: 0; display: flex; gap: 4px; width: 100%; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.ka-so-tabs__measure > * { flex: none; }
-/* Measured at the selected weight, the widest a tab gets, so a tab at the fit boundary moves behind "อีก N" rather than being clipped. */
-.ka-so-tabs__measure > .ka-so-tab { font-weight: 600; }
-.ka-so-tab {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; margin: 0 0 -1px; padding: 14px 10px 12px; border: 0; border-bottom: 2px solid transparent;
-  background: none; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer;
-  transition: color var(--ka-fast) var(--ka-ease), border-color var(--ka-fast) var(--ka-ease);
+.ka-so-tabs { display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.ka-so-tabs > button {
+  display: inline-flex; align-items: center; gap: 8px; flex: none; height: 52px; padding: 0 12px; border: 0; background: none;
+  color: var(--ink-muted); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer;
 }
-.ka-so-tab:hover { color: var(--ink); }
-.ka-so-tab[aria-selected="true"] { border-bottom-color: var(--brand); color: var(--ink); font-weight: 600; }
-.ka-so-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px 6px 0 0; }
-.ka-so-tab__n { padding: 0 7px; border-radius: var(--radius-pill); background: var(--neutral-soft); color: var(--neutral); font: 500 12px/20px var(--ka-font); font-variant-numeric: tabular-nums; }
-.ka-so-tab[aria-selected="true"] .ka-so-tab__n { background: var(--brand-soft); color: var(--brand-ink); }
-.ka-so-tabs__more {
-  display: inline-flex; flex: none; align-self: center; align-items: center; gap: 4px; min-height: var(--touch-target); padding: 0 10px; border: 0; border-radius: var(--radius-control);
-  background: transparent; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer;
+.ka-so-tabs > button:hover { color: var(--ink); }
+.ka-so-tabs > button[aria-selected="true"] { color: var(--brand-ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--brand); }
+.ka-so-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.ka-so-tabs > button > span {
+  min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: var(--radius-pill); background: var(--bg-subtle);
+  color: var(--ink-muted); font: 600 13px/22px var(--ka-font); text-align: center; font-variant-numeric: tabular-nums;
 }
-.ka-so-tabs__more:hover, .ka-so-tabs__more[aria-expanded="true"] { background: var(--bg-subtle); color: var(--ink); }
-.ka-so-tabs__more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ka-so-tabs__more > svg { width: 16px; height: 16px; transition: transform var(--ka-base) var(--ka-ease); }
-.ka-so-tabs__more[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.ka-so-tabs__item { justify-content: space-between; gap: 16px; }
-.ka-so-tabs__item[aria-checked="true"] { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .ka-so-tabs__more > svg, .ka-so-tg__chev { transition: none; } }
+.ka-so-tabs > button[aria-selected="true"] > span { background: var(--action); color: var(--on-action); }
 
 .ka-so-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px; }
 .ka-so-search { position: relative; flex: 0 1 380px; min-width: 0; }
@@ -176,8 +124,6 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-date { display: flex; flex-direction: column; gap: 4px; }
 
 .ka-so-tw { position: relative; overflow-x: auto; }
-/* The list never scrolls sideways (D5): its columns merge as the screen narrows instead. */
-.ka-so-tw--list { overflow-x: visible; }
 .ka-so-lt { width: 100%; border-collapse: collapse; font: 400 15px/24px var(--ka-font); color: var(--ink); }
 .ka-so-lt th { padding: 10px 16px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; white-space: nowrap; }
 .ka-so-lt th.ka-so-r { text-align: right; }
@@ -196,14 +142,10 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-rowlink:focus-visible { outline: none; }
 .ka-so-rowlink:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
 .ka-so-lt__name { display: block; max-width: 440px; color: var(--ink); overflow-wrap: anywhere; }
-.ka-so-lt__sub { display: block; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
-.ka-so-lt__subdate { display: none; }
+.ka-so-lt__sub { display: none; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
 .ka-so-lt__muted { color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
-.ka-so-lt__amt { display: block; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ka-so-lt__cpay { display: none; }
+.ka-so-lt__amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ka-so-lt__pay { width: 190px; }
-.ka-so-lt__st { min-width: 0; }
-.ka-so-lt__st .ka-so-flag { position: relative; z-index: 1; display: flex; max-width: 220px; margin-top: 4px; }
 .ka-so-lt__menu { position: relative; z-index: 1; width: 56px; padding-left: 0 !important; text-align: right; }
 .ka-so-lt__menu .ka-btn--icon, .ka-so-lt__menu button { width: 32px; height: 32px; min-height: 32px; border-radius: var(--radius-sm); }
 .ka-so-meter { display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-muted); }
@@ -236,55 +178,110 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-chip--on { border-color: var(--action); background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
 .ka-so-fab { display: none; }
 
-/* ---------- detail ---------- */
+/* ---------- detail (TASK-0383: one column, the work first; canvas 5nV4H4LCEjhULnoizVoFjH) ---------- */
+.ka-so.ka-so-print { gap: 20px; }
+/* A1: nothing on this page scrolls inside itself. The items table scrolls only sideways; a note grows with its text. */
+.ka-so-print .ka-so-tw { overflow-y: hidden; }
+@supports (field-sizing: content) {
+  .ka-so-print .ka-textarea { field-sizing: content; min-height: 72px; overflow-y: hidden; resize: none; }
+}
+.ka-so-head { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
 .ka-so-dh { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; }
-.ka-so-dh__main { display: flex; flex: 1 1 360px; flex-direction: column; gap: 6px; min-width: 0; }
-.ka-so-dh__id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ka-so-dh__code { color: var(--ink); font: 700 24px/36px var(--ka-font); font-variant-numeric: tabular-nums; }
-.ka-so-dh__id .ka-badge { height: 28px; padding: 0 12px; }
-.ka-so-dh__name { margin: 0; color: var(--ink); font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-so-dh__main { display: flex; flex: 1 1 360px; flex-direction: column; gap: 4px; min-width: 0; }
+.ka-so-dh__id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ka-so-dh__code { color: var(--ink-muted); font: 600 15px/24px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-so-dh__name { margin: 0; color: var(--ink); font: 700 24px/36px var(--ka-font); overflow-wrap: anywhere; }
 .ka-so-dh__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .ka-so-dh__acts .ka-btn--ghost { --btn-edge: transparent; }
+.ka-so-dh__phone { display: none; }
+.ka-so-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.ka-so-facts dt { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-so-facts dd { margin: 0; color: var(--ink); font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-so-facts dd.ka-so-facts__num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ka-so-facts dd.ka-so-ok { color: var(--success); }
 
-/* Steps: across the page on Large, a list beside the balance card below that. */
-.ka-so-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 20px 24px; list-style: none; }
-.ka-so-st { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.ka-so-st__track { display: flex; align-items: center; gap: 10px; }
+/* The Custom blocks portal their work here; the slot itself takes no room in the column. */
+.ka-so-slot { display: contents; }
+
+/* "Waiting for you" card: a decision or a form, with a header strip. */
+.ka-so-act { overflow: hidden; }
+.ka-so-act__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); color: var(--ink); }
+.ka-so-act__head[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
+.ka-so-act__ic { width: 20px; height: 20px; flex: none; }
+.ka-so-act__t { margin: 0; color: inherit; font: 600 16px/26px var(--ka-font); }
+.ka-so-act__hint { flex: 1 1 260px; margin: 0; text-align: right; font: 400 13px/20px var(--ka-font); }
+.ka-so-act__body { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; }
+.ka-so-act__body:has(> .ka-so-cc) { padding: 0; }
+.ka-so-act .ka-so-cpay__form { max-width: 560px; }
+
+/* A cancellation request: the request | what approving returns | the decision. */
+/* Flex, not grid: whatever the width, a column left alone on its line takes the whole line (review F7). */
+.ka-so-cc { display: flex; flex-wrap: wrap; gap: 16px; }
+.ka-so-cc__col { display: flex; flex: 1 1 260px; flex-direction: column; gap: 12px; min-width: 0; }
+.ka-so-cc__k { color: var(--ink); font: 600 13px/20px var(--ka-font); }
+.ka-so-cc__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ka-so-cc__acts > .ka-btn { flex: 1 1 140px; }
+.ka-so-act .ka-so-cc { gap: 1px; background: var(--border); }
+.ka-so-act .ka-so-cc__col { padding: 20px 24px; background: var(--bg-surface); }
+.ka-so-act .ka-so-cc__col--calc { background: var(--bg-subtle); }
+
+/* Key-value lists of the Custom blocks. */
+.ka-so-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; margin: 0; }
+.ka-so-kv > div { display: contents; }
+.ka-so-kv dt { color: var(--ink-muted); font: 400 15px/24px var(--ka-font); }
+.ka-so-kv dd { margin: 0; color: var(--ink); text-align: right; font: 400 15px/24px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-so-kv--stack { display: flex; flex-direction: column; gap: 10px; }
+.ka-so-kv--stack > div { display: block; }
+.ka-so-kv--stack dt { font-size: 13px; line-height: 20px; }
+.ka-so-kv--stack dd { text-align: left; font-size: 16px; line-height: 26px; }
+.ka-so-cpay { display: flex; flex-direction: column; gap: 12px; }
+.ka-so-cpay__form { display: flex; flex-direction: column; gap: 12px; }
+.ka-so-cpay__field { display: flex; flex-direction: column; gap: 6px; font: 500 14px/22px var(--ka-font); }
+.ka-so-cpay__links { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 500 14px/22px var(--ka-font); }
+.ka-so-cpay__links a { color: var(--brand-ink); }
+
+/* An ordinary order's card: what is owed, its four steps and its main button. */
+.ka-so-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: center; gap: 20px 32px; padding: 20px 24px; }
+.ka-so-now--steps { display: block; }
+.ka-so-now__due { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ka-so-now__k { margin: 0; color: var(--ink); font: 600 14px/22px var(--ka-font); }
+.ka-so-now__v { margin: 0; color: var(--ink); font: 700 28px/36px var(--ka-font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ka-so-meter2 { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-so-meter2 > i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.ka-so-meter2[data-tone="full"] > i { background: var(--success); }
+.ka-so-bsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ka-so-bsteps > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ka-so-bsteps__bar { height: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-so-bsteps > li[data-state="done"] .ka-so-bsteps__bar { background: var(--success); }
+.ka-so-bsteps > li[data-state="current"] .ka-so-bsteps__bar { background: var(--action); }
+.ka-so-bsteps__t { color: var(--ink); font: 500 13px/20px var(--ka-font); }
+.ka-so-bsteps > li[data-state="current"] .ka-so-bsteps__t { font-weight: 600; }
+.ka-so-bsteps > li[data-state="todo"] .ka-so-bsteps__t { color: var(--ink-muted); }
+.ka-so-now__go { display: flex; justify-content: flex-end; }
+.ka-so-now__go .ka-btn { flex: 1 1 200px; min-height: var(--touch-target); }
+
+/* Steps (dots) and the five Custom steps (D2). */
 .ka-so-st__dot {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; box-sizing: border-box; border: 2px solid var(--border-control);
-  border-radius: 50%; background: var(--bg-surface); color: var(--ink-muted); font: 700 14px/1 var(--ka-font); font-style: normal;
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; box-sizing: border-box; border: 1px solid var(--border-control);
+  border-radius: 50%; background: var(--bg-surface); color: var(--ink-muted); font: 600 13px/1 var(--ka-font); font-style: normal;
 }
-.ka-so-st[data-state="done"] .ka-so-st__dot { border: 0; background: var(--success); color: var(--on-action); }
-.ka-so-st[data-state="current"] .ka-so-st__dot { border: 0; background: var(--action); color: var(--on-action); }
-.ka-so-st__line { flex: 1; height: 3px; border-radius: 3px; background: var(--border); }
-.ka-so-st[data-state="done"] .ka-so-st__line { background: var(--success); }
-.ka-so-st:last-child .ka-so-st__line { background: transparent; }
 .ka-so-st__text { display: flex; flex-direction: column; min-width: 0; }
-.ka-so-st__t { color: var(--ink); font: 600 15px/24px var(--ka-font); }
-.ka-so-st[data-state="todo"] .ka-so-st__t { color: var(--ink-muted); }
+.ka-so-st__t { color: var(--ink); font: 500 14px/22px var(--ka-font); }
 .ka-so-st__n { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); font-variant-numeric: tabular-nums; }
-.ka-so-vsteps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 16px 20px; list-style: none; }
-.ka-so-vsteps > li { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ka-so-vsteps .ka-so-st__dot { width: 26px; height: 26px; font-size: 13px; }
-.ka-so-vsteps .ka-so-st__t { font-size: 14px; line-height: 22px; }
-.ka-so-vsteps .ka-so-st__n { margin-left: auto; text-align: right; }
-.ka-so-vsteps > li[data-state="done"] .ka-so-st__dot { border: 0; background: var(--success); color: var(--on-action); }
-.ka-so-vsteps > li[data-state="current"] .ka-so-st__dot { border: 0; background: var(--action); color: var(--on-action); }
-.ka-so-vsteps > li[data-state="todo"] .ka-so-st__t { color: var(--ink-muted); }
-.ka-so-top { display: none; }
+.ka-so-st__n[data-tone="warning"] { color: var(--warning); }
+.ka-so-csteps { display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; }
+.ka-so-csteps__sum { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ka-so-csteps__hold { display: block; color: var(--warning); font: 400 13px/20px var(--ka-font); }
+.ka-so-csteps__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ka-so-csteps__list > li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ka-so-csteps__list > li[data-state="done"] .ka-so-st__dot { border: 0; background: var(--success); color: var(--on-action); }
+.ka-so-csteps__list > li[data-state="current"] .ka-so-st__dot { border: 0; background: var(--action); color: var(--on-action); }
+.ka-so-csteps__list > li[data-state="current"] .ka-so-st__t { font-weight: 600; }
+.ka-so-csteps__list > li[data-state="todo"] .ka-so-st__t { color: var(--ink-muted); }
 
+/* Kept for the create/edit form, which still lays out in two columns. */
 .ka-so-grid { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 24px; align-items: start; }
 .ka-so-stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-
-/* Balance card (dark, the same in both themes) */
-.ka-so-due { display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: var(--radius-panel); background: var(--bg-sidebar); color: var(--ink-on-sidebar); }
-.ka-so-due__k { margin: 0; font: 500 14px/22px var(--ka-font); }
-.ka-so-due__v { margin: 0; color: var(--ink-on-dark); font: 700 32px/40px var(--ka-font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ka-so-due__bar { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-sidebar-hover); }
-.ka-so-due__bar > i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
-.ka-so-due__bar[data-tone="full"] > i { background: var(--success); }
-.ka-so-due__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font: 400 13px/20px var(--ka-font); }
-.ka-so-due__row strong { color: var(--ink-on-dark); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Items */
 .ka-so-it { width: 100%; border-collapse: collapse; font: 400 15px/24px var(--ka-font); color: var(--ink); }
@@ -321,12 +318,19 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-rcp__amt[data-refund] { color: var(--danger); }
 .ka-so-note { padding: 14px 24px; border-top: 1px solid var(--border); }
 
-/* Facts and history cards */
-.ka-so-side { padding: 20px 24px; }
-.ka-so-side .ka-so-h2 { margin-bottom: 12px; }
-.ka-so-dl { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.ka-so-dl dt { color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
-.ka-so-dl dd { margin: 0; color: var(--ink); font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+/* Bottom row: cards of one height side by side (R6); each folds on a phone (R7). Flex, so a card left alone on
+   its line takes the whole line at every width instead of leaving part of it empty (review F7). */
+.ka-so-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+.ka-so-row > * { flex: 1 1 300px; min-width: 0; }
+.ka-so-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 20px 24px; list-style: none; cursor: pointer; }
+.ka-so-fold[open] > summary { padding-bottom: 12px; }
+.ka-so-fold > summary::-webkit-details-marker { display: none; }
+.ka-so-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-card); }
+.ka-so-fold__chev { width: 18px; height: 18px; flex: none; margin-left: auto; color: var(--ink-muted); transition: transform var(--ka-base) var(--ka-ease); }
+.ka-so-fold[open] .ka-so-fold__chev { transform: rotate(180deg); }
+.ka-so-fold__body { padding: 0 24px 20px; }
+.ka-so-fold__body--flush { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .ka-so-fold__chev { transition: none; } }
 
 .ka-so-bar { display: none; }
 .ka-so-cancelled { align-items: flex-start; }
@@ -408,17 +412,6 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-pickrow:has(:checked) { border-color: var(--action); background: var(--brand-soft); }
 .ka-so-pickrow .ka-check { margin-top: 3px; }
 
-/* Below 1280px the date joins the name's sub line and the payment sits under the total (R6). */
-@media (min-width: 1280px) {
-  .ka-so-fbar__sort { display: none; }
-}
-@media (max-width: 1279px) {
-  .ka-so-lt__date, .ka-so-lt__pay { display: none; }
-  .ka-so-lt__subdate { display: inline; }
-  .ka-so-lt__cpay { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 120px; margin-top: 6px; }
-  .ka-so-lt__cpay .ka-so-pay { margin-top: 0; text-align: right; }
-}
-
 /* A Large screen next to the sidebar is not wide enough for four figures until about 1280px. */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .ka-so-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -432,10 +425,12 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-kpi { grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "ic k" "ic v" "ic f"; column-gap: 14px; row-gap: 0; padding: 16px 20px; }
   .ka-so-kpi__ic { width: 44px; height: 44px; border-radius: 12px; }
   .ka-so-kpi__v { font-size: 24px; line-height: 32px; }
-  .ka-so-work { grid-template-columns: minmax(0, 1fr); }
-  .ka-so-tabs { padding: 0 8px; }
-  .ka-so-tabs, .ka-so-tabs__list, .ka-so-tabs__measure { gap: 0; }
-  .ka-so-tab { padding-inline: 8px; }
+  .ka-so-ready { padding: 20px 0; gap: 14px; }
+  .ka-so-ready__head, .ka-so-ready__foot, .ka-so-ready__search, .ka-so-ready > .ka-so-cap, .ka-so-ready > .ka-banner { margin: 0 20px; }
+  .ka-so-ready__hint--head { display: none; }
+  .ka-so-ready__grid { display: flex; gap: 12px; padding: 0 20px 4px; overflow-x: auto; scroll-snap-type: x proximity; }
+  .ka-so-ready__grid > li { flex: 0 0 236px; scroll-snap-align: start; }
+  .ka-so-tabs { gap: 2px; padding: 0 8px; }
   .ka-so-search { flex: 1 1 300px; }
   .ka-so-search .ka-input { height: var(--touch-target); font-size: 16px; }
   .ka-so-chip { height: var(--touch-target); }
@@ -445,19 +440,18 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-lt td { padding: 12px; vertical-align: top; }
   .ka-so-lt th { padding: 10px 12px; }
   .ka-so-lt td:first-child, .ka-so-lt th:first-child { padding-left: 16px; }
+  .ka-so-lt__type, .ka-so-lt__date { display: none; }
+  .ka-so-lt__sub { display: block; }
+  .ka-so-lt__pay { width: 130px; }
+  .ka-so-lt__pay .ka-so-meter { margin-top: 9px; }
   .ka-so-lt__menu { width: 52px; }
   .ka-so-lt__menu button { width: 44px; height: 44px; min-height: 44px; }
 
   .ka-so-dh__main { flex-basis: 100%; }
   .ka-so-dh__acts { width: 100%; margin-left: 0; }
   .ka-so-dh__acts .ka-btn { min-height: var(--touch-target); }
-  .ka-so-dh__acts .ka-btn--primary { margin-left: auto; order: 9; }
   .ka-so-dh__print-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ka-so-dh__acts .ka-so-dh__print { width: var(--touch-target); padding: 0; border: 1px solid var(--border-control); background: var(--bg-subtle); }
-  .ka-so-steps--wide, .ka-so-due--aside { display: none; }
-  .ka-so-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .ka-so-top .ka-so-due { padding: 20px; gap: 10px; }
-  .ka-so-top .ka-so-due__v { font-size: 28px; line-height: 36px; }
   .ka-so-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .ka-so-stack { gap: 20px; }
   .ka-so-chd { padding: 16px 20px; }
@@ -468,9 +462,15 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-tot { padding: 14px 20px; }
   .ka-so-tot dl { grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
   .ka-so-rcp { padding: 12px 20px; }
+  .ka-so-head { padding: 16px 20px; }
+  .ka-so-act__head, .ka-so-act__body, .ka-so-act .ka-so-cc__col { padding-inline: 20px; }
+  .ka-so-act__hint { text-align: left; }
+  .ka-so-now { padding: 16px 20px; }
+  .ka-so-csteps { padding: 16px 20px; }
+  .ka-so-row { gap: 20px; }
+  .ka-so-fold > summary { padding: 16px 20px; }
+  .ka-so-fold__body { padding: 0 20px 16px; }
   .ka-so-rcp__ic { width: 36px; height: 36px; }
-  .ka-so-side { padding: 16px 20px; }
-  .ka-so-side--info .ka-so-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
 
   .ka-so-form .ka-so-grid { gap: 20px; }
   /* Create-Tablet/Create-Phone carry the title in the header only; the h1 stays for screen readers. The form
@@ -529,31 +529,22 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-kpi__k { font-size: 13px; line-height: 20px; }
   .ka-so-kpi__v { font-size: 19px; line-height: 28px; }
   .ka-so-kpi__f { display: none; }
-  /* D4: the two work cards are fold rows, closed on load. */
-  .ka-so-work { gap: 12px; }
-  .ka-so-tg {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; border-radius: var(--radius-card);
-    background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  .ka-so-readylink {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 14px 16px; border: 0; border-radius: var(--radius-card);
+    background: var(--bg-sidebar); color: var(--ink-on-dark); text-align: left; font: inherit; cursor: pointer;
   }
-  .ka-so-tg:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .ka-so-wc[data-open] .ka-so-tg { border-bottom: 1px solid var(--border); border-radius: var(--radius-card) var(--radius-card) 0 0; }
-  .ka-so-wc__head { display: none; }
-  .ka-so-wc:not([data-open]) .ka-so-wc__body { display: none; }
-  .ka-so-q > li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; }
-  .ka-so-q__act { grid-column: 1 / -1; }
-  .ka-so-q__act .ka-btn { width: 100%; min-height: var(--touch-target); }
-  .ka-so-cfoot { padding-inline: 16px; }
-  .ka-so-ready__body > :not(.ka-so-rl) { margin-inline: 16px; }
-  .ka-so-rl { padding: 0 8px; }
-  .ka-so-ready__phonemore { display: flex; justify-content: flex-end; }
-  .ka-so-ready__foot { display: none; }
-  .ka-so-selbar {
-    position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 8px; margin: 0 -16px -16px; padding: 10px 16px 16px; border-top: 1px solid var(--border);
-    background: var(--bg-surface); box-shadow: 0 -8px 20px color-mix(in srgb, var(--ink) 6%, transparent);
-  }
-  .ka-so-selbar__t { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-  .ka-so-selbar__t strong { color: var(--ink); font: 700 16px/24px var(--ka-font); }
-  .ka-so-selbar .ka-btn { min-height: 48px; font-size: 16px; }
+  .ka-so-readylink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ka-so-readylink__ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--brand); color: var(--on-action); }
+  .ka-so-readylink__ic svg { width: 20px; height: 20px; }
+  .ka-so-readylink__b { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .ka-so-readylink__t { font: 600 16px/24px var(--ka-font); }
+  .ka-so-readylink__s { color: var(--ink-on-sidebar); font: 400 13px/20px var(--ka-font); }
+  .ka-so-readylink__ch { width: 20px; height: 20px; flex: none; color: var(--ink-on-sidebar-active); transition: transform var(--ka-fast) var(--ka-ease); }
+  .ka-so-readylink[aria-expanded="true"] .ka-so-readylink__ch { transform: rotate(90deg); }
+  .ka-so-readywrap:not([data-open]) { display: none; }
+  .ka-so-ready__grid > li { flex-basis: 220px; }
+  .ka-so-ready__foot .ka-btn { flex: 1 1 auto; }
+  .ka-so-ready__sp { display: none; }
   /* The list loses its card: search, chips and order cards sit on the page. */
   .ka-so-list { overflow: visible; border: 0; background: none; box-shadow: none; display: flex; flex-direction: column; gap: 14px; }
   .ka-so-list > .ka-so-fbar { order: 1; padding: 0; flex-wrap: nowrap; }
@@ -571,9 +562,13 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-ftoggle__n { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: var(--radius-pill); background: var(--action); color: var(--on-action); font: 600 12px/20px var(--ka-font); text-align: center; }
   .ka-so-fpanel { display: flex; flex-wrap: wrap; gap: 8px; }
   .ka-so-fpanel .ka-so-chip { height: var(--touch-target); }
-  .ka-so-tabs { padding: 0; }
-  .ka-so-tab { min-height: var(--touch-target); }
-  .ka-so-tabs__more { min-height: var(--touch-target); }
+  .ka-so-tabs { gap: 8px; margin: 0 -16px; padding: 0 16px; border: 0; }
+  .ka-so-tabs > button {
+    height: var(--touch-target); padding: 0 14px; border: 1px solid var(--border-control); border-radius: var(--radius-pill); background: var(--bg-surface);
+    color: var(--ink); box-shadow: none;
+  }
+  .ka-so-tabs > button[aria-selected="true"] { border-color: var(--action); background: var(--action); color: var(--on-action); box-shadow: none; }
+  .ka-so-tabs > button > span, .ka-so-tabs > button[aria-selected="true"] > span { min-width: 0; height: auto; padding: 0; background: none; color: inherit; font-weight: inherit; }
   .ka-so-tw--list { display: none; }
   .ka-so-mlist { display: flex; }
   .ka-so-pager { padding: 0; border: 0; justify-content: center; }
@@ -585,12 +580,8 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   }
   .ka-so-fab .ka-btn { width: 100%; min-height: 48px; font-size: 16px; }
 
-  .ka-so-dh__code { display: none; }
   .ka-so-dh__id .ka-badge, .ka-so-dh__id .ka-so-tag { height: 26px; padding: 0 10px; line-height: 26px; }
-  .ka-so-dh__name { font: 700 22px/34px var(--ka-font); }
   .ka-so-dh__acts { display: none; }
-  .ka-so-top { grid-template-columns: minmax(0, 1fr); }
-  .ka-so-vsteps { padding: 14px 16px; }
   .ka-so-grid, .ka-so-stack { gap: 16px; }
   .ka-so-chd { padding: 14px 16px; }
   .ka-so-it thead { display: none; }
@@ -604,8 +595,42 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-tot { padding: 12px 16px; }
   .ka-so-tot dl { row-gap: 4px; }
   .ka-so-rcp { padding: 12px 16px; gap: 12px; }
-  .ka-so-side { padding: 14px 16px; }
-  .ka-so-side--info .ka-so-dl { display: flex; }
+  /* Phone artboard: the code sits in the page header; the card keeps badges, name, facts and its ⋯ (Q3). */
+  .ka-so.ka-so-print { gap: 16px; }
+  .ka-so-head { gap: 12px; padding: 16px; }
+  .ka-so-dh { position: relative; }
+  .ka-so-dh__code { display: none; }
+  .ka-so-dh__id { padding-right: 52px; }
+  .ka-so-dh__name { font-size: 22px; line-height: 32px; }
+  .ka-so-dh__phone { position: absolute; top: -4px; right: -4px; display: block; }
+  .ka-so-dh__phone .ka-btn { width: var(--touch-target); min-height: var(--touch-target); }
+  .ka-so-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding-top: 12px; }
+  .ka-so-facts__wide { grid-column: 1 / -1; }
+  .ka-so-act__head { padding: 12px 16px; }
+  .ka-so-act__hint { flex-basis: 100%; }
+  .ka-so-act__body, .ka-so-act .ka-so-cc__col { padding: 16px; }
+  .ka-so-cc__acts { flex-direction: column; }
+  .ka-so-cc__acts > .ka-btn, .ka-so-cpay__go { flex: none; width: 100%; min-height: var(--touch-target); }
+  .ka-so-now { padding: 16px; gap: 16px; }
+  .ka-so-now__go { display: none; }
+  /* Five steps as bars under "ขั้นที่ n จาก 5". */
+  .ka-so-csteps { gap: 10px; padding: 14px 16px; }
+  .ka-so-csteps__sum { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; color: var(--ink); font: 600 15px/24px var(--ka-font); }
+  .ka-so-csteps__hold { display: inline; }
+  .ka-so-csteps__list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .ka-so-csteps__list > li { flex-direction: column; align-items: stretch; gap: 4px; }
+  .ka-so-csteps__list > li::before { content: ""; height: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+  .ka-so-csteps__list > li[data-state="done"]::before { background: var(--success); }
+  .ka-so-csteps__list > li[data-state="current"]::before { background: var(--action); }
+  .ka-so-csteps .ka-so-st__dot, .ka-so-csteps .ka-so-st__n { display: none; }
+  .ka-so-csteps .ka-so-st__t { font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+  .ka-so-row { gap: 16px; }
+  .ka-so-row > * { flex-basis: 100%; }
+  /* Phone artboard: card headings and fold titles are 17/26 on the detail page. */
+  .ka-so-print .ka-so-h2 { font-size: 17px; line-height: 26px; }
+  .ka-so-fold > summary { min-height: 52px; padding: 0 16px; }
+  .ka-so-fold__body { padding: 0 16px 16px; }
+  .ka-so-fold__body--flush { padding: 0; }
   .ka-so-bar {
     position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; margin: 0 -16px -16px; padding: 12px 16px 20px; border-top: 1px solid var(--border);
     background: var(--bg-surface); box-shadow: 0 -8px 20px color-mix(in srgb, var(--ink) 6%, transparent);
@@ -651,10 +676,8 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   html:has(.ka-so-print), body:has(.ka-so-print), body:has(.ka-so-print) .h-screen, body:has(.ka-so-print) main, body:has(.ka-so-print) .overflow-hidden { height: auto !important; overflow: visible !important; }
   body:has(.ka-so-print), body:has(.ka-so-print) main, body:has(.ka-so-print) .h-screen { background: var(--bg-surface) !important; }
   body:has(.ka-so-print) main { padding: 0 !important; }
-  .ka-so-print { gap: 12px; }
+  .ka-so.ka-so-print { gap: 12px; }
   .ka-so-print .ka-so-card { break-inside: avoid; box-shadow: none; }
   .ka-so-print .ka-so-grid { grid-template-columns: minmax(0, 1fr); }
-  .ka-so-print .ka-so-due { border: 1px solid var(--border); background: var(--bg-surface); color: var(--ink); }
-  .ka-so-print .ka-so-due__v, .ka-so-print .ka-so-due__row strong { color: var(--ink); }
 }
 }
