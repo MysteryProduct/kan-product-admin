@@ -15,7 +15,7 @@ import JobOrderModel from '@/models/job-order';
 import ColorModel from '@/models/color';
 import SizeModel from '@/models/size';
 import type { Material } from '@/types/material';
-import type { CreateJobOrderDto, JobOrderType } from '@/types/job-order';
+import type { CreateJobOrderDto, JobOrder, JobOrderType } from '@/types/job-order';
 import type { Product } from '@/types/product';
 import type { Color } from '@/types/color';
 import type { Size } from '@/types/size';
@@ -45,7 +45,8 @@ interface VariantChoice {
 interface CreateJobOrderDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  /** Gets the saved job as the API returned it. */
+  onSuccess: (created: JobOrder | undefined) => void;
   /** A job to copy from, or a target date chosen on the calendar. */
   initialData?: Partial<CreateJobOrderDto> | null;
 }
@@ -313,7 +314,7 @@ export default function CreateJobOrderDrawer({ isOpen, onClose, onSuccess, initi
       const created = await jobOrderModel.createJobOrder(payload);
       setDirty(false);
       toast({ message: `สร้างงานผลิต ${created?.job_order_code ?? ''} แล้ว อยู่ในคอลัมน์ “รอดำเนินการ”`.replace('  ', ' ') });
-      onSuccess();
+      onSuccess(created);
       onClose();
     } catch (error) {
       setSaveError(`บันทึกไม่สำเร็จ ${error instanceof Error && error.message ? error.message : ''} ข้อมูลที่กรอกยังอยู่ ลองอีกครั้ง`);

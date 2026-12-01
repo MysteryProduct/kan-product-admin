@@ -22,7 +22,7 @@ export default function ListView({ isLoading, jobs, statusTab, canEdit, actions 
 		.filter((group) => statusTab === 'all' || group.jobs.length > 0);
 
 	return (
-		<section className={`ka-card ka-jo-list ka-motion-state ${isLoading ? 'opacity-60' : ''}`} aria-label="รายการงานผลิต">
+		<section className="ka-card ka-jo-list" aria-label="รายการงานผลิต" aria-busy={isLoading || undefined}>
 			<div className="ka-jo-row ka-jo-row--head" aria-hidden="true">
 				<span>งาน</span>
 				<span className="ka-jo-row__type">ประเภท</span>

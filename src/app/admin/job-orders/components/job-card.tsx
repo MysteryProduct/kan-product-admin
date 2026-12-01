@@ -3,7 +3,10 @@
 import { memo } from 'react';
 import RowMenu from '@/components/RowMenu';
 import type { JobOrder } from '@/types/job-order';
-import { ALLOWED_TRANSITIONS, count, getAssigneeName, getDueInfo, getVariantLabel, initial, mapStatusToLabel, normalizeStatus, TYPE_LABEL, type BoardStatus } from '../board-model';
+import { ALLOWED_TRANSITIONS, count, getAssigneeName, getDueInfo, getVariantLabel, initial, normalizeStatus, TYPE_LABEL, type BoardStatus } from '../board-model';
+import type { JobActionKey } from '../job-helpers';
+import { useJobMoveState } from '../move-state';
+import { jobMenuItems } from './job-menu';
 
 export interface JobCardActions {
 	onView: (job: JobOrder) => void;
@@ -11,6 +14,8 @@ export interface JobCardActions {
 	onEdit: (job: JobOrder) => void;
 	onDelete: (job: JobOrder) => void;
 	onMove: (job: JobOrder, status: BoardStatus) => void;
+	/** A command of the M1 menu. */
+	onAction: (key: JobActionKey, job: JobOrder) => void;
 	onDragStart: (jobId: string) => void;
 	onDragEnd: () => void;
 }
@@ -24,15 +29,37 @@ export const nextStep = (job: JobOrder, canEdit: boolean): { status: BoardStatus
 	return null;
 };
 
-/** "เริ่มผลิต →" / "ผลิตเสร็จ →": the same move as dragging to the next column, so completion still asks for the quantities. */
+/**
+ * "เริ่มผลิต →" / "ผลิตเสร็จ →": the same move as dragging to the next column, so completion still asks
+ * for the quantities. While the move saves it reads "กำลังบันทึก…" and cannot be pressed again (S1);
+ * a refused move shows why, with "ลองอีกครั้ง" (S2).
+ */
 export function NextStepButton({ job, canEdit, onMove }: { job: JobOrder; canEdit: boolean; onMove: JobCardActions['onMove'] }) {
+	const { saving, error } = useJobMoveState(job.job_order_id);
 	const step = nextStep(job, canEdit);
-	if (!step) return null;
+	if (saving) {
+		return (
+			<span className="ka-jo-saving" role="status" aria-busy="true">
+				<span className="ka-jo-spin" aria-hidden="true" />
+				กำลังบันทึก…
+			</span>
+		);
+	}
 	return (
-		<button type="button" className="ka-jo-next" aria-label={`${step.label} ${job.job_order_code}`} onClick={() => onMove(job, step.status)}>
-			{step.label}
-			<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" /></svg>
-		</button>
+		<>
+			{error && (
+				<span role="alert" className="ka-jo-move-err ka-jo-move-err--inline">
+					<span>{error.text}</span>
+					<button type="button" className="ka-btn ka-btn--sm" onClick={error.retry}>ลองอีกครั้ง</button>
+				</span>
+			)}
+			{step && (
+				<button type="button" className="ka-jo-next" aria-label={`${step.label} ${job.job_order_code}`} onClick={() => onMove(job, step.status)}>
+					{step.label}
+					<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" /></svg>
+				</button>
+			)}
+		</>
 	);
 }
 
@@ -57,10 +84,9 @@ const JobCard = memo(function JobCard({
 }) {
 	const assignee = getAssigneeName(job);
 	const hasAssignee = assignee !== '-';
+	const { saving } = useJobMoveState(job.job_order_id);
 	const jobStatus = normalizeStatus(job.job_order_status);
-	const moves = ALLOWED_TRANSITIONS[jobStatus];
-	const canMove = canEdit && moves.length > 0;
-	const isClosed = jobStatus === 'completed' || jobStatus === 'cancelled';
+	const canMove = canEdit && ALLOWED_TRANSITIONS[jobStatus].length > 0 && !saving;
 	const due = getDueInfo(job);
 	const { title, pills } = getVariantLabel(job);
 
@@ -84,6 +110,7 @@ const JobCard = memo(function JobCard({
 			}}
 			className={`ka-kc ka-jo-card ${canMove ? 'ka-kc--grab' : ''} ${isDragging ? 'ka-kc--dragging' : ''} ${due.late ? 'ka-jo-card--late' : ''}`}
 			aria-label={`${job.job_order_code} ${job.job_order_name}`}
+			aria-busy={saving || undefined}
 		>
 			<div className="ka-jo-card__top">
 				<button type="button" className="ka-kc__title" onClick={() => actions.onView(job)}>
@@ -116,18 +143,7 @@ const JobCard = memo(function JobCard({
 				{/* The step button and the menu wrap to the next line together, never the menu alone. */}
 				<span className="ka-jo-card__acts">
 					<NextStepButton job={job} canEdit={canEdit} onMove={actions.onMove} />
-					<RowMenu
-						label={`จัดการ ${job.job_order_code}`}
-						items={[
-							{ label: 'ดูรายละเอียด', icon: 'view', onSelect: () => actions.onView(job) },
-							...(canMove ? moves.filter((status) => status !== 'cancelled').map((status) => ({ label: `เปลี่ยนสถานะ → ${mapStatusToLabel(status)}`, icon: 'status' as const, onSelect: () => actions.onMove(job, status) })) : []),
-							...(canAdd ? [{ label: 'ทำสำเนาเป็นงานใหม่', icon: 'copy' as const, onSelect: () => actions.onCopy(job) }] : []),
-							...(canEdit && !isClosed ? [{ label: 'แก้ไขงาน', icon: 'edit' as const, onSelect: () => actions.onEdit(job) }] : []),
-							// Destructive commands last, under the menu's divider.
-							...(canMove && moves.includes('cancelled') ? [{ label: 'ยกเลิกงาน', icon: 'cancel' as const, tone: 'danger' as const, onSelect: () => actions.onMove(job, 'cancelled') }] : []),
-							...(canDelete && jobStatus !== 'completed' ? [{ label: 'ลบงาน', icon: 'delete' as const, tone: 'danger' as const, onSelect: () => actions.onDelete(job) }] : []),
-						]}
-					/>
+					<RowMenu label={`จัดการ ${job.job_order_code}`} items={jobMenuItems(job, { canAdd, canEdit, canDelete }, actions.onAction, { saving })} />
 				</span>
 			</div>
 		</article>

@@ -1,177 +1,188 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import JobOrderModel from '@/models/job-order';
 import type { JobOrder } from '@/types/job-order';
 import { ALLOWED_TRANSITIONS, normalizeStatus, type BoardStatus } from './board-model';
-
-type ResultDialog = { isOpen: boolean; status: 'success' | 'error'; message: string };
+import { checkCompletion, completionStart, moveFailedText } from './job-helpers';
+import type { MoveError, MoveState } from './move-state';
 
 interface StatusMoveDeps {
 	jobOrderModel: JobOrderModel;
 	jobOrders: JobOrder[];
 	setJobOrders: Dispatch<SetStateAction<JobOrder[]>>;
 	employeeId?: string;
-	setResultDialog: Dispatch<SetStateAction<ResultDialog>>;
-	setSelectedJobOrder: (job: JobOrder | null) => void;
-	setIsDetailOpen: (open: boolean) => void;
-	/** Says where a job went after a move the server accepted. */
-	onMoved: (job: JobOrder, status: BoardStatus) => void;
+	/** Opens the job's drawer; the completion block lives there. */
+	openDetail: (job: JobOrder) => void;
+	/** After the server accepted a move: say so and bring the job up to date (P5). */
+	onSaved: (job: JobOrder, status: BoardStatus, result: unknown, quantities?: { qty: number; defectQty: number }) => void;
 }
 
+export interface CompletionDraft {
+	job: JobOrder;
+	made: string;
+	defect: string;
+	/** A job from a Custom request closes with its own quantity only (S4). */
+	locked: boolean;
+	/** "ยืนยันปิดงาน" was pressed once, so the field messages show. */
+	tried: boolean;
+	busy: boolean;
+	/** Why the server refused, shown in the block with the entered values kept. */
+	serverError: string | null;
+}
+
+const reasonOf = (error: unknown) => (error instanceof Error && error.message ? error.message : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+
 /**
- * Status changes of the job order page: a move to completed opens the quantity dialog, a move to
- * cancelled opens the reason dialog, and any other allowed move is saved at once.
+ * Status changes of the job order page without dialogs (D2, D4): starting moves the job at once and
+ * rolls it back with a message at the job when the server refuses (S1, S2); finishing opens the
+ * completion block in the drawer (S3, S4); cancelling opens the reason dialog (S5). A drop on a
+ * column takes the same paths (S8).
  */
-export function useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employeeId, setResultDialog, setSelectedJobOrder, setIsDetailOpen, onMoved }: StatusMoveDeps) {
+export function useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employeeId, openDetail, onSaved }: StatusMoveDeps) {
 	const [draggingJobId, setDraggingJobId] = useState<string | null>(null);
 	const [dragOverColumn, setDragOverColumn] = useState<BoardStatus | null>(null);
-	const [pendingCompleteJob, setPendingCompleteJob] = useState<JobOrder | null>(null);
-	const [completionQty, setCompletionQty] = useState('');
-	const [completionDefectQty, setCompletionDefectQty] = useState('');
-	const [isConfirmingComplete, setIsConfirmingComplete] = useState(false);
+	const [saving, setSaving] = useState<ReadonlyMap<string, true>>(new Map());
+	const [errors, setErrors] = useState<ReadonlyMap<string, MoveError>>(new Map());
+	const [completion, setCompletion] = useState<CompletionDraft | null>(null);
 	const [pendingCancelJob, setPendingCancelJob] = useState<JobOrder | null>(null);
+	// Read synchronously, so a second click in the same frame cannot send the move twice.
+	const savingIds = useRef(new Set<string>());
+	const latest = useRef({ jobOrders, onSaved, openDetail });
 
-	const updateJobStatus = async (jobId: string, targetStatus: BoardStatus, qty?: number, defectQty?: number, reason?: string): Promise<boolean> => {
-		const previous = [...jobOrders];
-		const moved = previous.find((job) => job.job_order_id === jobId);
+	useEffect(() => {
+		latest.current = { jobOrders, onSaved, openDetail };
+	});
+
+	const withKey = <T,>(map: ReadonlyMap<string, T>, key: string, value: T | null) => {
+		const next = new Map(map);
+		if (value === null) next.delete(key);
+		else next.set(key, value);
+		return next;
+	};
+
+	/** Moves the job on screen, sends the change and puts the job back if the server refuses; resolves to the reason or null. */
+	const save = async (job: JobOrder, target: BoardStatus, quantities?: { qty: number; defectQty: number }): Promise<string | null> => {
+		const id = job.job_order_id;
+		if (savingIds.current.has(id)) return null;
+		savingIds.current.add(id);
+		const original = latest.current.jobOrders.find((item) => item.job_order_id === id) ?? job;
+		setSaving((map) => withKey(map, id, true));
+		setErrors((map) => withKey(map, id, null));
 		setJobOrders((prev) =>
-			prev.map((job) =>
-				job.job_order_id === jobId
+			prev.map((item) =>
+				item.job_order_id === id
 					? {
-							...job,
-							job_order_status: targetStatus,
-							...(typeof qty === 'number' ? { job_order_qty: qty } : {}),
-							...(typeof defectQty === 'number' ? { job_order_defect_qty: defectQty } : {}),
-							...(targetStatus === 'completed' ? { finish_date: new Date().toISOString() } : {}),
+							...item,
+							job_order_status: target,
+							...(quantities ? { job_order_qty: quantities.qty, job_order_defect_qty: quantities.defectQty } : {}),
+							...(target === 'completed' ? { finish_date: new Date().toISOString() } : {}),
 						}
-					: job,
+					: item,
 			),
 		);
-
 		try {
-			await jobOrderModel.updateJobOrderStatus(jobId, targetStatus, employeeId, qty, defectQty, reason);
-			if (moved) onMoved(moved, targetStatus);
-			return true;
+			const result = await jobOrderModel.updateJobOrderStatus(id, target, employeeId, quantities?.qty, quantities?.defectQty);
+			latest.current.onSaved(original, target, result, quantities);
+			return null;
 		} catch (error) {
-			setJobOrders(previous);
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				message: error instanceof Error ? error.message : 'ไม่สามารถอัปเดตสถานะงานได้',
-			});
-			return false;
-		}
-	};
-
-	const closeDetailModal = () => {
-		setIsDetailOpen(false);
-		setSelectedJobOrder(null);
-		setPendingCompleteJob(null);
-		setCompletionQty('');
-		setCompletionDefectQty('');
-	};
-
-	const startComplete = (job: JobOrder) => {
-		setSelectedJobOrder(job);
-		setPendingCompleteJob(job);
-		setCompletionQty(job.job_order_qty && job.job_order_qty > 0 ? String(job.job_order_qty) : '');
-		setCompletionDefectQty(typeof job.job_order_defect_qty === 'number' && job.job_order_defect_qty > 0 ? String(job.job_order_defect_qty) : '0');
-		setIsDetailOpen(true);
-	};
-
-	/** The card button, the row menu and a drop all move a job through here. */
-	const moveJob = (job: JobOrder, status: BoardStatus) => {
-		if (status === 'completed') {
-			startComplete(job);
-		} else if (status === 'cancelled') {
-			setPendingCancelJob(job);
-		} else {
-			void updateJobStatus(job.job_order_id, status);
-		}
-	};
-
-	const handleConfirmComplete = async () => {
-		if (!pendingCompleteJob) {
-			return;
-		}
-
-		// Quantities are stored as whole numbers.
-		const qty = Number(completionQty);
-		if (!Number.isInteger(qty) || qty <= 0) {
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				message: 'กรุณาระบุจำนวนที่ผลิตจริงเป็นจำนวนเต็มที่มากกว่า 0 ก่อนยืนยันปิดงาน',
-			});
-			return;
-		}
-
-		const defectQty = completionDefectQty.trim() === '' ? 0 : Number(completionDefectQty);
-		if (!Number.isInteger(defectQty) || defectQty < 0) {
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				message: 'กรุณาระบุจำนวนสินค้าเสียหายเป็นจำนวนเต็ม 0 ขึ้นไป',
-			});
-			return;
-		}
-
-		if (defectQty > qty) {
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				message: 'จำนวนสินค้าเสียหายต้องไม่มากกว่าจำนวนที่ผลิตจริง',
-			});
-			return;
-		}
-
-		setIsConfirmingComplete(true);
-		try {
-			const succeeded = await updateJobStatus(pendingCompleteJob.job_order_id, 'completed', qty, defectQty);
-			// Keep the dialog and the entered quantities when the server refuses, so they can be corrected.
-			if (succeeded) {
-				closeDetailModal();
-			}
+			setJobOrders((prev) => prev.map((item) => (item.job_order_id === id ? original : item)));
+			return reasonOf(error);
 		} finally {
-			setIsConfirmingComplete(false);
+			savingIds.current.delete(id);
+			setSaving((map) => withKey(map, id, null));
 		}
 	};
 
-	const handleDrop = async (column: BoardStatus) => {
-		if (!draggingJobId) {
+	const start = async (job: JobOrder) => {
+		const from = normalizeStatus(job.job_order_status);
+		const reason = await save(job, 'in_progress');
+		if (reason) {
+			setErrors((map) => withKey(map, job.job_order_id, {
+				text: moveFailedText('in_progress', from, reason),
+				retry: () => {
+					const current = latest.current.jobOrders.find((item) => item.job_order_id === job.job_order_id) ?? job;
+					void start(current);
+				},
+			}));
+		}
+	};
+
+	const openCompletion = (job: JobOrder) => {
+		if (savingIds.current.has(job.job_order_id)) return;
+		const begin = completionStart(job);
+		setCompletion({ job, made: begin.made, defect: begin.defect, locked: begin.locked, tried: false, busy: false, serverError: null });
+		latest.current.openDetail(job);
+	};
+
+	const updateCompletion = (patch: Partial<Pick<CompletionDraft, 'made' | 'defect'>>) => {
+		setCompletion((draft) => (draft && !draft.busy ? { ...draft, ...patch, serverError: null } : draft));
+	};
+
+	const cancelCompletion = () => setCompletion((draft) => (draft?.busy ? draft : null));
+
+	const confirmCompletion = async () => {
+		const draft = completion;
+		if (!draft || draft.busy) return;
+		const made = draft.locked ? String(draft.job.job_order_qty ?? '') : draft.made;
+		const { values } = checkCompletion(made, draft.defect);
+		if (!values) {
+			setCompletion({ ...draft, tried: true });
 			return;
 		}
+		setCompletion({ ...draft, tried: true, busy: true, serverError: null });
+		const job = latest.current.jobOrders.find((item) => item.job_order_id === draft.job.job_order_id) ?? draft.job;
+		const reason = await save(job, 'completed', values);
+		// Refused: the block stays with what was entered, and says why.
+		setCompletion((current) => (current && current.job.job_order_id === draft.job.job_order_id ? (reason ? { ...current, busy: false, serverError: reason } : null) : current));
+	};
 
+	/** The reason dialog's confirm; it throws so the dialog keeps the reason and shows the error. */
+	const cancelJob = async (job: JobOrder, reason: string) => {
+		const result = await jobOrderModel.updateJobOrderStatus(job.job_order_id, 'cancelled', employeeId, undefined, undefined, reason);
+		setErrors((map) => withKey(map, job.job_order_id, null));
+		// A cancelled job cannot be finished: its completion block goes with it.
+		setCompletion((draft) => (draft && draft.job.job_order_id === job.job_order_id ? null : draft));
+		latest.current.onSaved(job, 'cancelled', result);
+	};
+
+	/** The card button, the menus, the drawer and a drop all move a job through here. */
+	const moveJob = (job: JobOrder, status: BoardStatus) => {
+		// A job waits for its pending save before anything else moves it.
+		if (savingIds.current.has(job.job_order_id)) return;
+		if (status === 'completed') openCompletion(job);
+		else if (status === 'cancelled') setPendingCancelJob(job);
+		else if (status === 'in_progress') void start(job);
+	};
+
+	const handleDrop = (column: BoardStatus) => {
+		if (!draggingJobId) return;
 		const current = jobOrders.find((item) => item.job_order_id === draggingJobId);
 		setDraggingJobId(null);
 		setDragOverColumn(null);
-		if (!current) {
-			return;
-		}
-
+		if (!current) return;
 		const currentStatus = normalizeStatus(current.job_order_status);
-		if (currentStatus === column || !ALLOWED_TRANSITIONS[currentStatus].includes(column)) {
-			return;
-		}
-
+		if (currentStatus === column || !ALLOWED_TRANSITIONS[currentStatus].includes(column)) return;
 		moveJob(current, column);
 	};
+
+	const moveState = useMemo<MoveState>(() => ({ saving, errors }), [saving, errors]);
 
 	return {
 		draggingJobId,
 		setDraggingJobId,
 		dragOverColumn,
 		setDragOverColumn,
-		pendingCompleteJob,
-		completionQty,
-		setCompletionQty,
-		completionDefectQty,
-		setCompletionDefectQty,
-		isConfirmingComplete,
+		moveState,
+		isSaving: saving.size > 0,
+		completion,
+		updateCompletion,
+		cancelCompletion,
+		confirmCompletion,
 		pendingCancelJob,
 		setPendingCancelJob,
-		closeDetailModal,
+		cancelJob,
 		moveJob,
-		handleConfirmComplete,
 		handleDrop,
+		/** The job's move is waiting for the server. */
+		isJobSaving: (jobId: string) => savingIds.current.has(jobId),
 	};
 }

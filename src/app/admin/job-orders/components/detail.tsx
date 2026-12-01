@@ -5,213 +5,171 @@ import { JobOrder } from '@/types/job-order';
 import { formatThaiDate } from '@/lib/date-format';
 import DocumentHistoryPanel from '@/components/document-history/DocumentHistoryPanel';
 import Modal from '@/components/Modal';
-import StatusBadge, { type BadgeTone } from '@/components/StatusBadge';
+import StatusBadge from '@/components/StatusBadge';
 import Button from '@/components/Button';
 import ApprovedDesign from './approved-design';
+import { BOARD_COLUMNS, count, getAssigneeName, getDueInfo, getVariantLabel, mapStatusToLabel, normalizeStatus } from '../board-model';
 
-interface JobOrderDetailModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  jobOrder: JobOrder | null;
-  mode?: 'view' | 'complete_confirm';
-  completionQty?: string;
-  completionDefectQty?: string;
-  onCompletionQtyChange?: (value: string) => void;
-  onCompletionDefectQtyChange?: (value: string) => void;
-  onConfirmComplete?: () => void;
-  isConfirming?: boolean;
-  /** Commands in the footer; each is shown only when the caller passes it (permissions, final states). */
-  onCancelJob?: () => void;
-  onCopy?: () => void;
-  onEdit?: () => void;
-}
-
-const STATUS: Record<string, { label: string; tone: BadgeTone; step: number }> = {
-  pending: { label: 'รอดำเนินการ', tone: 'warning', step: 0 },
-  in_progress: { label: 'กำลังผลิต', tone: 'info', step: 1 },
-  completed: { label: 'ผลิตเสร็จแล้ว', tone: 'success', step: 2 },
-  cancelled: { label: 'ยกเลิกการผลิต', tone: 'danger', step: -1 },
-};
 const STEPS = ['รอดำเนินการ', 'กำลังผลิต', 'เสร็จแล้ว'];
-
-const normalize = (status?: string) => {
-  const lower = String(status || '').toLowerCase();
-  if (lower.includes('progress') || lower.includes('กำลัง')) return 'in_progress';
-  if (lower.includes('complete') || lower.includes('เสร็จ')) return 'completed';
-  if (lower.includes('cancel') || lower.includes('ยกเลิก')) return 'cancelled';
-  return 'pending';
-};
+const STEP_INDEX = { pending: 0, in_progress: 1, completed: 3, cancelled: -1 } as const;
 
 const typeLabel = (type?: string) => (type === 'website' ? 'ขายบน Website' : type === 'purchase' ? 'ตามคำสั่งซื้อ' : type === 'custom' ? 'สินค้า Custom' : type || '-');
-const count = (value: number) => new Intl.NumberFormat('th-TH').format(value);
-const baht = (value: number) => `฿${new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
 
-const delay = (job: JobOrder): { label: string; tone: BadgeTone } | null => {
-  const status = normalize(job.job_order_status);
-  if (status === 'cancelled' || !job.target_date) return null;
-  const target = new Date(job.target_date);
-  const compare = status === 'completed' ? new Date((job.finish_date || job.completed_date || job.completed_at || job.finish_at || Date.now()) as string) : new Date();
-  const days = Math.floor((new Date(compare.getFullYear(), compare.getMonth(), compare.getDate()).getTime() - new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()) / 86400000);
-  return days > 0 ? { label: `ล่าช้า ${count(days)} วัน`, tone: 'danger' } : { label: 'ตรงเวลา', tone: 'success' };
-};
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="ka-todo__cap">{label}</dt>
-      <dd className="m-0 font-medium">{children}</dd>
-    </div>
-  );
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<div className="ka-jo-detail__fact">
+			<dt>{label}</dt>
+			<dd className="numeric">{children}</dd>
+		</div>
+	);
 }
 
-/** One job in full: its state as three steps, the facts, the materials, the history, and what can be done next. */
-export default function JobOrderDetailModal({
-  isOpen,
-  onClose,
-  jobOrder,
-  mode = 'view',
-  completionQty = '',
-  completionDefectQty = '',
-  onCompletionQtyChange,
-  onCompletionDefectQtyChange,
-  onConfirmComplete,
-  isConfirming = false,
-  onCancelJob,
-  onCopy,
-  onEdit,
-}: JobOrderDetailModalProps) {
-  if (!isOpen || !jobOrder) return null;
+/**
+ * One job in full (R2): its status, target-day label and progress (or that it was cancelled), the Custom
+ * note, the facts, the approved design of a Custom job, the materials and the history. Each status has
+ * one badge tone everywhere (R4): pending warning, in progress info, completed success, cancelled neutral.
+ * `alert` sits under the progress (a refused move); `after` follows the history (the completion block).
+ */
+export function JobDetailContent({ job, alert, after }: { job: JobOrder; alert?: ReactNode; after?: ReactNode }) {
+	const status = normalizeStatus(job.job_order_status);
+	const tone = BOARD_COLUMNS.find((column) => column.key === status)?.tone ?? 'neutral';
+	const step = STEP_INDEX[status];
+	// Completed: every step is done and the last one is where the job is.
+	const current = status === 'completed' ? STEPS.length - 1 : step;
+	const due = getDueInfo(job);
+	const { pills } = getVariantLabel(job);
+	const assignee = getAssigneeName(job);
+	const materials = job.jobOrderMaterials || job.job_order_materials || [];
+	const qty = job.job_order_qty ?? 0;
+	const defect = job.job_order_defect_qty ?? 0;
 
-  const status = STATUS[normalize(jobOrder.job_order_status)];
-  const isCompleteConfirm = mode === 'complete_confirm';
-  const assignee = jobOrder.employee?.employee_fullname || `${jobOrder.employee?.employee_firstname || ''} ${jobOrder.employee?.employee_lastname || ''}`.trim() || '-';
-  const materials = jobOrder.jobOrderMaterials || jobOrder.job_order_materials || [];
-  const sizeLabel = jobOrder.size?.size_name || jobOrder.productVariant?.size?.size_name || '';
-  const colorLabel = jobOrder.color?.color_name || jobOrder.productVariant?.color?.color_name || '';
-  const productLabel = jobOrder.productVariant?.product?.product_name;
-  const late = delay(jobOrder);
-  const qty = jobOrder.job_order_qty ?? 0;
+	return (
+		<>
+			<section className="ka-jo-detail__sec ka-jo-detail__status" aria-label="สถานะ">
+				<div className="ka-jo-detail__badges">
+					<StatusBadge tone={tone}>{mapStatusToLabel(status)}</StatusBadge>
+					<span className="ka-jo-due numeric" data-tone={due.tone}>{due.text}</span>
+					{pills.length > 0 && <span className="ka-jo-detail__pills">{pills.join(' · ')}</span>}
+				</div>
+				{step >= 0 ? (
+					<ol className="ka-jo-steps" aria-label="ความคืบหน้า">
+						{STEPS.map((label, index) => (
+							<li key={label} data-state={index < step ? 'done' : index === step ? 'now' : 'todo'} aria-current={index === current ? 'step' : undefined}>
+								<i aria-hidden="true" />
+								<span>
+									{label}
+									{index < step && index !== current && <span className="sr-only"> (ผ่านแล้ว)</span>}
+								</span>
+							</li>
+						))}
+					</ol>
+				) : (
+					<p className="ka-jo-detail__cancelled">งานนี้ถูกยกเลิกแล้ว ดูเหตุผลในประวัติด้านล่าง</p>
+				)}
+				{alert}
+			</section>
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={() => {
-        if (!isConfirming) onClose();
-      }}
-      title={jobOrder.job_order_code || 'รายละเอียดงานผลิต'}
-      description={jobOrder.job_order_name}
-      size="wide"
-      closeOnBackdrop={!isConfirming}
-      closeOnEscape={!isConfirming}
-      footer={
-        isCompleteConfirm ? undefined : (
-          <>
-            {onCancelJob && <Button variant="danger" onClick={onCancelJob}>ยกเลิกงาน</Button>}
-            <span className="ka-table-tools__spacer max-sm:hidden" />
-            {onCopy && <Button onClick={onCopy}>ทำสำเนา</Button>}
-            {onEdit && <Button variant="action" onClick={onEdit}>แก้ไขงาน</Button>}
-            {!onEdit && <Button variant="action" onClick={onClose}>ปิด</Button>}
-          </>
-        )
-      }
-    >
-      <div className="grid gap-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-          {late && <StatusBadge tone={late.tone}>{late.label}</StatusBadge>}
-          {(productLabel || sizeLabel || colorLabel) && (
-            <span className="ka-todo__cap">{[productLabel, sizeLabel, colorLabel].filter(Boolean).join(' · ')}</span>
-          )}
-        </div>
+			{job.custom_request && (
+				<div className="ka-jo-detail__sec ka-jo-detail__sec--flush">
+					<p role="note" className="ka-banner m-0">
+						<span><strong>งานจากคำขอ Custom</strong> แก้จำนวนและวัตถุดิบไม่ได้ ปิดงานด้วยจำนวนเดิมเท่านั้น</span>
+					</p>
+				</div>
+			)}
 
-        {status.step >= 0 ? (
-          <ol className="ka-steps" aria-label="ความคืบหน้า">
-            {STEPS.map((label, index) => (
-              <li key={label} data-state={index < status.step ? 'done' : index === status.step ? 'now' : 'todo'}>
-                <i aria-hidden="true" />
-                <span>{label}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="ka-banner ka-banner--danger m-0"><span>งานนี้ถูกยกเลิกแล้ว ดูเหตุผลในประวัติด้านล่าง</span></p>
-        )}
+			<dl className="ka-jo-detail__sec ka-jo-detail__facts">
+				<Fact label="ประเภท">{typeLabel(job.job_order_type)}</Fact>
+				{status === 'completed' ? (
+					<>
+						<Fact label="ผลิตได้">{count(qty)} ชิ้น</Fact>
+						<Fact label="เสียหาย">{count(defect)} ชิ้น</Fact>
+					</>
+				) : (
+					<Fact label="จำนวน">{count(qty)} ชิ้น</Fact>
+				)}
+				<Fact label="วันเป้าหมาย">{job.target_date ? formatThaiDate(job.target_date) : 'ไม่ระบุวัน'}</Fact>
+				<Fact label="ผู้รับผิดชอบ">{assignee === '-' ? 'ยังไม่มอบหมาย' : assignee}</Fact>
+				<Fact label="สร้างเมื่อ">{formatThaiDate(job.create_date)}</Fact>
+				{job.custom_request && (
+					<>
+						<Fact label="คำขอ Custom">{job.custom_request.code}</Fact>
+						<Fact label="ใบสั่งขาย">{job.custom_request.sale_order_code}</Fact>
+					</>
+				)}
+				{job.job_order_description && (
+					<div className="ka-jo-detail__fact ka-jo-detail__fact--wide">
+						<dt>รายละเอียด</dt>
+						<dd className="whitespace-pre-wrap">{job.job_order_description}</dd>
+					</div>
+				)}
+			</dl>
 
-        <dl className="ka-facts">
-          <Field label="ประเภท">{typeLabel(jobOrder.job_order_type)}</Field>
-          <Field label="จำนวน"><span className="numeric">{count(qty)} ชิ้น</span>{typeof jobOrder.job_order_defect_qty === 'number' && jobOrder.job_order_defect_qty > 0 ? <span className="ka-todo__cap"> · เสีย {count(jobOrder.job_order_defect_qty)}</span> : null}</Field>
-          <Field label="วันเป้าหมาย"><span className="numeric">{formatThaiDate(jobOrder.target_date)}</span></Field>
-          <Field label="ผู้รับผิดชอบ">{assignee}</Field>
-          <Field label="ราคาสินค้า"><span className="numeric">{baht(Number(jobOrder.job_order_price ?? 0))}</span></Field>
-          <Field label="สร้างเมื่อ"><span className="numeric">{formatThaiDate(jobOrder.create_date)}</span></Field>
-          {jobOrder.custom_request && (
-            <>
-              <Field label="คำขอ Custom"><span className="numeric">{jobOrder.custom_request.code}</span></Field>
-              <Field label="ใบสั่งขาย"><span className="numeric">{jobOrder.custom_request.sale_order_code}</span></Field>
-            </>
-          )}
-        </dl>
+			{job.custom_request && (
+				<div className="ka-jo-detail__sec">
+					<ApprovedDesign job={job} />
+				</div>
+			)}
 
-        {jobOrder.job_order_description && (
-          <div>
-            <p className="ka-todo__cap">รายละเอียด</p>
-            <p className="m-0 whitespace-pre-wrap">{jobOrder.job_order_description}</p>
-          </div>
-        )}
+			<div className="ka-jo-detail__sec">
+				<h3 className="ka-jo-detail__h">วัตถุดิบที่ใช้</h3>
+				{materials.length === 0 ? (
+					<p className="ka-panel__note m-0">ไม่มีข้อมูลวัตถุดิบ</p>
+				) : (
+					<table className="ka-jo-detail__mats">
+						<thead>
+							<tr>
+								<th scope="col">วัตถุดิบ</th>
+								<th scope="col">ต่อชิ้น</th>
+								<th scope="col" className="numeric">รวม × {count(qty)}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{materials.map((item, index) => (
+								<tr key={item.job_order_material_id || `${item.material_id}-${index}`}>
+									<td>{item.material?.material_name || item.material_id || '-'}</td>
+									<td className="numeric">{count(item.material_qty)}</td>
+									<td className="numeric">{count(item.material_qty * qty)}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				)}
+			</div>
 
-        {jobOrder.custom_request && <ApprovedDesign job={jobOrder} />}
+			<div className="ka-jo-detail__sec">
+				<DocumentHistoryPanel endpoint={`/job-order/${job.job_order_id}/history`} documentLabel={[job.job_order_code, job.job_order_name].filter(Boolean).join(' · ')} />
+			</div>
 
-        <div>
-          <p className="ka-label mb-2">วัตถุดิบที่ใช้</p>
-          {materials.length === 0 ? (
-            <p className="ka-panel__note">ไม่มีข้อมูลวัตถุดิบ</p>
-          ) : (
-            <table className="ka-table w-full">
-              <thead>
-                <tr>
-                  <th>วัตถุดิบ</th>
-                  <th className="text-right">ต่อชิ้น</th>
-                  <th className="text-right">รวม × {count(qty)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {materials.map((item, index) => (
-                  <tr key={item.job_order_material_id || `${item.material_id}-${index}`}>
-                    <td>{item.material?.material_name || item.material_id || '-'}</td>
-                    <td className="numeric text-right">{count(item.material_qty)}</td>
-                    <td className="numeric text-right font-semibold">{count(item.material_qty * qty)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+			{after && <div className="ka-jo-detail__sec">{after}</div>}
+		</>
+	);
+}
 
-        {isCompleteConfirm && (
-          <div className="ka-banner ka-banner--success grid gap-3">
-            <div>
-              <strong>ยืนยันปิดงานผลิต</strong>
-              <div className="text-[14px]">หลังยืนยัน งานจะเป็น “ผลิตเสร็จแล้ว” และย้ายไปสถานะอื่นไม่ได้</div>
-            </div>
-            <div className="ka-editor__g2">
-              <div className="ka-field">
-                <label htmlFor="jo-done-qty" className="ka-label">จำนวนที่ผลิตจริง</label>
-                <input id="jo-done-qty" type="number" min={1} step={1} inputMode="numeric" className="ka-input numeric" value={completionQty} onChange={(event) => onCompletionQtyChange?.(event.target.value)} />
-              </div>
-              <div className="ka-field">
-                <label htmlFor="jo-defect-qty" className="ka-label">จำนวนสินค้าเสียหาย</label>
-                <input id="jo-defect-qty" type="number" min={0} step={1} inputMode="numeric" className="ka-input numeric" value={completionDefectQty} onChange={(event) => onCompletionDefectQtyChange?.(event.target.value)} />
-              </div>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" onClick={onClose} disabled={isConfirming}>ยกเลิก</Button>
-              <Button variant="action" loading={isConfirming} onClick={onConfirmComplete}>ยืนยันปิดงาน</Button>
-            </div>
-          </div>
-        )}
+interface JobOrderDetailModalProps {
+	isOpen: boolean;
+	onClose: () => void;
+	jobOrder: JobOrder | null;
+	/** Read-only; kept so the dashboard's caller compiles unchanged. */
+	mode?: 'view';
+}
 
-        <DocumentHistoryPanel endpoint={`/job-order/${jobOrder.job_order_id}/history`} documentLabel={[jobOrder.job_order_code, jobOrder.job_order_name].filter(Boolean).join(' · ')} />
-      </div>
-    </Modal>
-  );
+/**
+ * The job read-only in a centred dialog, as the dashboard opens it. The job order page shows the same
+ * content in its drawer (`detail-drawer.tsx`), with the commands.
+ */
+export default function JobOrderDetailModal({ isOpen, onClose, jobOrder }: JobOrderDetailModalProps) {
+	if (!isOpen || !jobOrder) return null;
+	return (
+		<Modal
+			isOpen={isOpen}
+			onClose={onClose}
+			title={jobOrder.job_order_name || 'รายละเอียดงานผลิต'}
+			eyebrow={<p className="ka-jo-detail__code numeric">{jobOrder.job_order_code}</p>}
+			size="wide"
+			className="ka-jo-detail"
+			footer={<Button variant="action" onClick={onClose}>ปิด</Button>}
+		>
+			<JobDetailContent job={jobOrder} />
+		</Modal>
+	);
 }

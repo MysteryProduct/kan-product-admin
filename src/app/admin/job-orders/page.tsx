@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import ActionResultDialog from '@/components/ActionResultDialog';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import CancellationDialog from '@/components/CancellationDialog';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -10,11 +9,11 @@ import LoadErrorBanner from '@/components/LoadErrorBanner';
 import JobOrderModel from '@/models/job-order';
 import CreateJobOrderDrawer from './components/create-drawer';
 import UpdateJobOrderForm from './components/update';
-import JobOrderDetailModal from './components/detail';
+import JobDetailDrawer from './components/detail-drawer';
 import { CreateJobOrderDto, JobOrder } from '@/types/job-order';
-import { ALLOWED_TRANSITIONS, count, DEFAULT_VISIBLE, getUserFromCookie, mapStatusToLabel, normalizeStatus, PAGE_SIZE, STATUS_META, type BoardStatus, type StatusTab } from './board-model';
+import { count, DEFAULT_VISIBLE, getUserFromCookie, mapStatusToLabel, PAGE_SIZE, STATUS_META, type BoardStatus, type StatusTab } from './board-model';
 import BoardView from './components/board-view';
-import FilterBar, { type JobType } from './components/filter-bar';
+import FilterBar, { type JobType, TYPE_FILTER_OPTIONS } from './components/filter-bar';
 import StatusTabs from './components/status-tabs';
 import OverdueBanner from './components/overdue-banner';
 import { useViewMode } from './use-view-mode';
@@ -24,13 +23,23 @@ import ListView from './components/list-view';
 import type { JobCardActions } from './components/job-card';
 import ViewSwitch from './components/view-switch';
 import { useStatusMoves } from './use-status-moves';
-import { useJobOrders } from './use-job-orders';
+import { JOB_LIMIT, useJobOrders } from './use-job-orders';
 import { useCalendarState } from './use-calendar-state';
 import { usePageLinks } from './use-page-links';
-import { NoJobsState, NoMatchState, ViewSkeleton } from './components/view-states';
-import { TYPE_FILTER_OPTIONS } from './components/filter-bar';
+import { useAutoRefresh } from './use-auto-refresh';
+import { MoveStateContext } from './move-state';
+import { clockText, completionToast, hasCardFields, removeJob, upsertJob, type JobActionKey } from './job-helpers';
+import { LoadBar, NoJobsState, NoMatchState, TruncatedNotice, ViewSkeleton } from './components/view-states';
 
 const jobOrderModel = new JobOrderModel();
+
+interface DeleteState {
+	job: JobOrder;
+	busy: boolean;
+	error: string | null;
+}
+
+const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 export default function JobOrdersPage() {
 	const { can } = usePermissions();
@@ -39,22 +48,28 @@ export default function JobOrdersPage() {
 	const canAdd = can('job_orders', 'add');
 	const canEdit = can('job_orders', 'edit');
 	const canDelete = can('job_orders', 'delete');
+	const perms = useMemo(() => ({ canAdd, canEdit, canDelete }), [canAdd, canEdit, canDelete]);
 
 	const user = useMemo(() => getUserFromCookie(), []);
 	const toast = useToast();
-	const toastMoved = (job: JobOrder, status: BoardStatus) => toast({ message: `ย้าย ${job.job_order_code} ไป ${mapStatusToLabel(status)} แล้ว` });
 
 	const [isInsertOpen, setIsInsertOpen] = useState(false);
-	const [isUpdateOpen, setIsUpdateOpen] = useState(false);
-	const [isDetailOpen, setIsDetailOpen] = useState(false);
-	const [selectedJobOrder, setSelectedJobOrder] = useState<JobOrder | null>(null);
+	const [editJob, setEditJob] = useState<JobOrder | null>(null);
+	// The job whose drawer is open; the list's copy is shown when it holds the job, so saves show at once.
+	const [detailJob, setDetailJob] = useState<JobOrder | null>(null);
 	const [copySeed, setCopySeed] = useState<Partial<CreateJobOrderDto> | null>(null);
 	const [searchText, setSearchText] = useState('');
 	const [selectedAssignee, setSelectedAssignee] = useState('all');
 	const [selectedType, setSelectedType] = useState<JobType>('all');
 	const [statusTab, setStatusTab] = useState<StatusTab>('all');
 	const [searchOpen, setSearchOpen] = useState(false);
-	const [viewMode, setViewMode] = useViewMode();
+	const [rangeOpen, setRangeOpen] = useState(false);
+	const [linkError, setLinkError] = useState<string | null>(null);
+	const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
+	// What opened the drawer, focused again after it closes: Modal restores focus too, but a click on the
+	// scrim lets the browser move focus to the page after that.
+	const detailOpener = useRef<HTMLElement | null>(null);
+	const [viewMode, setViewMode, viewReady] = useViewMode();
 	const [dateStart, setDateStart] = useState(() => {
 		const now = new Date();
 		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -71,47 +86,68 @@ export default function JobOrdersPage() {
 	const filterKey = [deferredSearchText, selectedAssignee, selectedType, sortDirection, dateStart, dateEnd].join('|');
 	const [visibleByFilter, setVisibleByFilter] = useState({ key: filterKey, counts: DEFAULT_VISIBLE });
 	const columnVisible = visibleByFilter.key === filterKey ? visibleByFilter.counts : DEFAULT_VISIBLE;
-	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-	const [jobOrderToDelete, setJobOrderToDelete] = useState<JobOrder | null>(null);
-	const [resultDialog, setResultDialog] = useState<{
-		isOpen: boolean;
-		status: 'success' | 'error';
-		message: string;
-	}>({
-		isOpen: false,
-		status: 'success',
-		message: '',
-	});
 	const calendar = useCalendarState();
 
 	// The board and list show the chosen target-date range; the calendar shows its month. Whichever view
 	// is open decides what is loaded, so switching back to the board reloads the board's range.
 	const boardRange = useMemo(() => ({ start: dateStart, end: dateEnd }), [dateStart, dateEnd]);
 	const activeRange = viewMode === 'calendar' ? calendar.monthRange : boardRange;
+	const rangeRef = useRef(activeRange);
+	useEffect(() => {
+		rangeRef.current = activeRange;
+	});
 
-	const { jobOrders, setJobOrders, isLoading, hasLoaded, loadError, fetchJobOrders } = useJobOrders(jobOrderModel, activeRange, sortDirection);
+	// Nothing loads until the view is known, so a page opening on a remembered calendar asks once (P6).
+	const { jobOrders, setJobOrders, truncated, isLoading, hasLoaded, loadError, loadedAt, fetchJobOrders, fetchQuietly, apply } = useJobOrders(jobOrderModel, activeRange, sortDirection, viewReady);
 
 	const { assigneeOptions, filteredJobOrders, grouped, tabCounts, tabJobs } = useBoardFilters(jobOrders, deferredSearchText, selectedAssignee, selectedType, sortDirection, statusTab);
 
-	const {
-		draggingJobId, setDraggingJobId, dragOverColumn, setDragOverColumn, pendingCompleteJob, completionQty, setCompletionQty,
-		completionDefectQty, setCompletionDefectQty, isConfirmingComplete, pendingCancelJob, setPendingCancelJob,
-		closeDetailModal, moveJob, handleConfirmComplete, handleDrop,
-	} = useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employeeId: user?.employee_id, setResultDialog, setSelectedJobOrder, setIsDetailOpen, onMoved: toastMoved });
-	// Cards are memoised with one actions object; the ref hands them the move of the latest render,
-	// so a failed move rolls back to the current jobs instead of those of the first render.
-	const moveJobRef = useRef(moveJob);
-	useEffect(() => {
-		moveJobRef.current = moveJob;
-	});
+	/**
+	 * P5: after a save the job is brought up to date on its own. A response that carries what the views
+	 * read is used as it is; otherwise the job is read again by id; the whole range is reloaded only when
+	 * that read fails.
+	 */
+	const refreshJob = useCallback(async (jobId: string, result?: unknown) => {
+		const put = (job: JobOrder) => {
+			setJobOrders((list) => upsertJob(list, job, rangeRef.current));
+			setDetailJob((open) => (open && open.job_order_id === jobId ? job : open));
+		};
+		if (hasCardFields(result)) {
+			put(result);
+			return;
+		}
+		try {
+			put(await jobOrderModel.getJobOrderById(jobId));
+		} catch (error) {
+			console.error('Reading the saved job failed; reloading the range:', error);
+			void fetchJobOrders();
+		}
+	}, [setJobOrders, fetchJobOrders]);
 
-	// Only state setters are used here, so the functions stay the same between renders and memoised cards can skip.
-	const handleCardCopy = useCallback((jobOrder: JobOrder) => {
+	const onSaved = (job: JobOrder, status: BoardStatus, result: unknown, quantities?: { qty: number; defectQty: number }) => {
+		toast({ message: status === 'completed' && quantities ? completionToast(job.job_order_code, quantities.qty, quantities.defectQty) : `ย้าย ${job.job_order_code} ไป ${mapStatusToLabel(status)} แล้ว` });
+		if (status === 'cancelled') setDetailJob((open) => (open && open.job_order_id === job.job_order_id ? null : open));
+		void refreshJob(job.job_order_id, result);
+	};
+
+	const moves = useStatusMoves({
+		jobOrderModel,
+		jobOrders,
+		setJobOrders,
+		employeeId: user?.employee_id,
+		openDetail: (job) => setDetailJob(job),
+		onSaved,
+	});
+	const { draggingJobId, setDraggingJobId, dragOverColumn, setDragOverColumn, moveState, completion, pendingCancelJob, setPendingCancelJob } = moves;
+
+	const drawerJob = detailJob ? jobOrders.find((job) => job.job_order_id === detailJob.job_order_id) ?? detailJob : null;
+
+	const handleCopy = (jobOrder: JobOrder) => {
 		const materials = (jobOrder.jobOrderMaterials || jobOrder.job_order_materials || []).map((item) => ({
 			material_id: item.material_id,
 			material_qty: item.material_qty,
 		}));
-
+		// A copy starts without a price (the price is set per job).
 		setCopySeed({
 			job_order_name: `${jobOrder.job_order_name} (copy)`,
 			job_order_description: jobOrder.job_order_description || '',
@@ -125,56 +161,98 @@ export default function JobOrdersPage() {
 			job_order_status: 'pending',
 		});
 		setIsInsertOpen(true);
-	}, []);
+	};
+
+	// From a "⋯" menu the item disappears, so the menu's button is what focus returns to.
+	const rememberOpener = () => {
+		if (detailJob) return;
+		const active = document.activeElement as HTMLElement | null;
+		detailOpener.current = active?.closest('[role="menu"]') ? document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]') : active;
+	};
+	// "ผลิตเสร็จ" opens the drawer with its completion block; closing it returns focus to that button.
+	const finishJob = (job: JobOrder) => {
+		rememberOpener();
+		moves.moveJob(job, 'completed');
+	};
+
+	/** Every command of the M1 menu, the drawer footer and the card buttons comes through here. */
+	const onAction = (key: JobActionKey, job: JobOrder) => {
+		if (key === 'view') {
+			rememberOpener();
+			moves.cancelCompletion();
+			setDetailJob(job);
+		}
+		else if (key === 'start') moves.moveJob(job, 'in_progress');
+		else if (key === 'finish') finishJob(job);
+		else if (key !== 'copy' && moves.isJobSaving(job.job_order_id)) return;
+		else if (key === 'cancel') setPendingCancelJob(job);
+		else if (key === 'delete') setDeleteState({ job, busy: false, error: null });
+		else if (key === 'copy' || key === 'edit') {
+			// A completion block that is saving keeps its drawer, so a refusal still shows there; the copy
+			// form opens over it. Otherwise the drawer closes and its block with it, so nothing is left
+			// holding auto refresh or reappearing when the job is opened again.
+			const savingBlock = completion?.busy && completion.job.job_order_id === job.job_order_id;
+			if (!savingBlock) {
+				moves.cancelCompletion();
+				setDetailJob(null);
+			}
+			if (key === 'copy') handleCopy(job);
+			else setEditJob(job);
+		}
+	};
+	// Cards are memoised with one actions object; the ref hands them the commands of the latest render.
+	const onActionRef = useRef(onAction);
+	const moveJobRef = useRef(moves.moveJob);
+	const finishJobRef = useRef(finishJob);
+	useEffect(() => {
+		onActionRef.current = onAction;
+		moveJobRef.current = moves.moveJob;
+		finishJobRef.current = finishJob;
+	});
 
 	const cardActions = useMemo<JobCardActions>(
 		() => ({
-			onView: (job) => {
-				setSelectedJobOrder(job);
-				setIsDetailOpen(true);
-			},
-			onCopy: handleCardCopy,
-			onEdit: (job) => {
-				setSelectedJobOrder(job);
-				setIsUpdateOpen(true);
-			},
-			onDelete: (job) => {
-				setJobOrderToDelete(job);
-				setIsDeleteDialogOpen(true);
-			},
-			onMove: (job, status) => moveJobRef.current(job, status),
+			onView: (job) => onActionRef.current('view', job),
+			onCopy: (job) => onActionRef.current('copy', job),
+			onEdit: (job) => onActionRef.current('edit', job),
+			onDelete: (job) => onActionRef.current('delete', job),
+			onMove: (job, status) => (status === 'completed' ? finishJobRef.current(job) : moveJobRef.current(job, status)),
+			onAction: (key, job) => onActionRef.current(key, job),
 			onDragStart: (jobId) => setDraggingJobId(jobId),
 			onDragEnd: () => {
 				setDraggingJobId(null);
 				setDragOverColumn(null);
 			},
 		}),
-		[handleCardCopy, setDraggingJobId, setDragOverColumn],
+		[setDraggingJobId, setDragOverColumn],
 	);
 
-	const handleDeleteJobOrder = async () => {
-		if (!jobOrderToDelete) {
-			return;
-		}
-
+	const confirmDelete = async () => {
+		const state = deleteState;
+		if (!state || state.busy) return;
+		setDeleteState({ ...state, busy: true, error: null });
 		try {
-			await jobOrderModel.deleteJobOrder(jobOrderToDelete.job_order_id);
-			await fetchJobOrders();
-			setResultDialog({
-				isOpen: true,
-				status: 'success',
-				message: 'ลบงานผลิตสำเร็จ',
-			});
+			await jobOrderModel.deleteJobOrder(state.job.job_order_id);
+			setJobOrders((list) => removeJob(list, state.job.job_order_id));
+			setDetailJob((open) => (open && open.job_order_id === state.job.job_order_id ? null : open));
+			if (completion?.job.job_order_id === state.job.job_order_id) moves.cancelCompletion();
+			setDeleteState(null);
+			toast({ message: `ลบงาน ${state.job.job_order_code} แล้ว`, tone: 'info' });
 		} catch (error) {
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				message: error instanceof Error ? error.message : 'ไม่สามารถลบงานผลิตได้',
-			});
-		} finally {
-			setJobOrderToDelete(null);
+			// Refused (a sale order or Custom request still points at it): the dialog stays and says why.
+			setDeleteState({ ...state, busy: false, error: errorText(error, 'ไม่สามารถลบงานผลิตได้') });
 		}
 	};
+
+	const formOpen = isInsertOpen || editJob !== null;
+	const refresh = useAutoRefresh({
+		active: hasLoaded,
+		blocked: moves.isSaving || (completion !== null && (completion.busy || drawerJob?.job_order_id === completion.job.job_order_id)) || formOpen || pendingCancelJob !== null || deleteState !== null,
+		jobs: jobOrders,
+		loadedAt,
+		fetchQuietly,
+		apply,
+	});
 
 	const totalCards = filteredJobOrders.length;
 	const overdueCards = tabCounts.late;
@@ -202,191 +280,208 @@ export default function JobOrdersPage() {
 	usePageLinks(jobOrderModel, {
 		canView,
 		canAdd,
-		openJob: (job) => {
-			setSelectedJobOrder(job);
-			setIsDetailOpen(true);
-		},
+		openJob: (job) => setDetailJob(job),
 		openCreate: (productVariantId) => openCreate(productVariantId ? { product_variant_id: productVariantId } : null),
-		onError: (message) => setResultDialog({ isOpen: true, status: 'error', message }),
+		onError: (message) => setLinkError(`เปิดงานผลิตจากลิงก์ไม่สำเร็จ: ${message}`),
 	});
 
+	const createButton = (className: string) =>
+		canAdd && (
+			<button type="button" onClick={() => openCreate(null)} className={`ka-btn ka-btn--primary ${className}`}>
+				<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>
+				สร้างงานผลิต
+			</button>
+		);
+
+	const refreshControls = (
+		<>
+			<span role="status" className="ka-jo-fresh">
+				{refresh.pending && (
+					<button type="button" className="ka-btn ka-jo-fresh__btn numeric" onClick={refresh.show}>{refresh.pending.label}</button>
+				)}
+			</span>
+			{refresh.status && (
+				<span className="ka-jo-fbar__time numeric" data-failed={refresh.status.failed || undefined}>
+					{refresh.status.failed ? 'อัปเดตไม่สำเร็จ' : 'อัปเดตล่าสุด'} {clockText(refresh.status.at)}
+				</span>
+			)}
+			<button type="button" className="ka-btn ka-btn--ghost" aria-pressed={refresh.paused} onClick={() => refresh.setPaused(!refresh.paused)}>
+				{refresh.paused ? 'อัปเดตอัตโนมัติต่อ' : 'หยุดอัปเดตอัตโนมัติ'}
+			</button>
+		</>
+	);
+
 	return (
-		<div className="ka-page-body ka-jo">
-			<div className="ka-ph">
-				<div>
-					<h1 className="ka-ph__title">งานผลิต</h1>
-					<p className="ka-ph__lead">{hasLoaded ? lead : 'กำลังโหลด…'}</p>
-				</div>
-				<div className="ka-jo__acts">
-					<button type="button" className="ka-btn ka-btn--ghost ka-btn--icon ka-jo-search-toggle" aria-label="ค้นหางานผลิต" aria-expanded={searchOpen} aria-controls="jo-search"
-						onClick={() => {
-							setSearchOpen((open) => !open);
-							requestAnimationFrame(() => document.getElementById('jo-search')?.focus());
-						}}
-					>
-						<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-					</button>
-					<ViewSwitch viewMode={viewMode} onChange={setViewMode} />
-					{canAdd && (
-						<button type="button" onClick={() => openCreate(null)} className="ka-btn ka-btn--primary ka-jo-create">
-							<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>
-							สร้างงานผลิต
+		<MoveStateContext.Provider value={moveState}>
+			<div className="ka-page-body ka-jo">
+				<div className="ka-ph">
+					<div>
+						<h1 className="ka-ph__title">งานผลิต</h1>
+						<p className="ka-ph__lead numeric">{hasLoaded ? lead : 'กำลังโหลด…'}</p>
+					</div>
+					<div className="ka-jo__acts">
+						<button type="button" className="ka-btn ka-btn--ghost ka-btn--icon ka-jo-search-toggle" aria-label="ค้นหางานผลิต" aria-expanded={searchOpen} aria-controls="jo-search"
+							onClick={() => {
+								setSearchOpen((open) => !open);
+								requestAnimationFrame(() => document.getElementById('jo-search')?.focus());
+							}}
+						>
+							<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
 						</button>
-					)}
+						<ViewSwitch viewMode={viewMode} onChange={setViewMode} />
+						{createButton('ka-jo-create')}
+					</div>
 				</div>
-			</div>
 
-			<OverdueBanner
-				overdue={overdueCards}
-				onShow={() => {
-					setStatusTab('late');
-					if (viewMode === 'board') setViewMode('list');
-				}}
-			/>
+				<LoadErrorBanner message={linkError} />
 
-			<StatusTabs value={statusTab} counts={tabCounts} onChange={setStatusTab} />
-
-			<FilterBar
-				isLoading={isLoading}
-				hasLoaded={hasLoaded}
-				viewMode={viewMode}
-				searchOpen={searchOpen}
-				searchText={searchText}
-				setSearchText={setSearchText}
-				dateStart={dateStart}
-				dateEnd={dateEnd}
-				setDateStart={setDateStart}
-				setDateEnd={setDateEnd}
-				assigneeOptions={assigneeOptions}
-				selectedAssignee={selectedAssignee}
-				setSelectedAssignee={setSelectedAssignee}
-				selectedType={selectedType}
-				setSelectedType={setSelectedType}
-				sortDirection={sortDirection}
-				setSortDirection={setSortDirection}
-			/>
-
-			<LoadErrorBanner message={loadError} onRetry={() => void fetchJobOrders()} />
-
-			{isLoading && !hasLoaded ? (
-				<ViewSkeleton viewMode={viewMode} />
-			) : viewMode !== 'calendar' && hasLoaded && jobOrders.length === 0 ? (
-				<NoJobsState canAdd={canAdd} onCreate={() => openCreate(null)} />
-			) : viewMode !== 'calendar' && visibleCount === 0 && jobOrders.length > 0 ? (
-				<NoMatchState filters={activeFilters} onClear={clearFilters} />
-			) : viewMode === 'board' ? (
-				<BoardView
-					isLoading={isLoading}
-					grouped={grouped}
-					columnVisible={columnVisible}
-					dragOverColumn={dragOverColumn}
-					setDragOverColumn={setDragOverColumn}
-					draggingJobId={draggingJobId}
-					onDrop={(column) => void handleDrop(column)}
-					onLoadMore={(column) => setVisibleByFilter({ key: filterKey, counts: { ...columnVisible, [column]: columnVisible[column] + PAGE_SIZE } })}
-					canAdd={canAdd}
-					canEdit={canEdit}
-					canDelete={canDelete}
-					actions={cardActions}
+				<OverdueBanner
+					overdue={overdueCards}
+					onShow={() => {
+						setStatusTab('late');
+						if (viewMode === 'board') setViewMode('list');
+					}}
 				/>
-			) : viewMode === 'list' ? (
-				<ListView isLoading={isLoading} jobs={tabJobs} statusTab={statusTab} canEdit={canEdit} actions={cardActions} />
-			) : (
-				<CalendarView
-					isLoading={isLoading}
-					monthDate={calendar.monthDate}
-					jobs={tabJobs}
-					todayKey={calendar.todayKey}
-					selectedDay={calendar.selectedDay}
-					onSelectDay={calendar.selectDay}
-					onMoveMonth={calendar.moveMonth}
-					onToday={calendar.goToday}
-					onCreate={(targetDate) => openCreate({ target_date: targetDate })}
-					canAdd={canAdd}
-					canEdit={canEdit}
-					actions={cardActions}
-				/>
-			)}
 
-			{isInsertOpen && (
-				<CreateJobOrderDrawer
-					isOpen={isInsertOpen}
+				<StatusTabs value={statusTab} counts={tabCounts} onChange={setStatusTab} />
+
+				<FilterBar
+					isLoading={isLoading}
+					hasLoaded={hasLoaded}
+					viewMode={viewMode}
+					searchOpen={searchOpen}
+					searchText={searchText}
+					setSearchText={setSearchText}
+					dateStart={dateStart}
+					dateEnd={dateEnd}
+					setDateStart={setDateStart}
+					setDateEnd={setDateEnd}
+					rangeOpen={rangeOpen}
+					setRangeOpen={setRangeOpen}
+					assigneeOptions={assigneeOptions}
+					selectedAssignee={selectedAssignee}
+					setSelectedAssignee={setSelectedAssignee}
+					selectedType={selectedType}
+					setSelectedType={setSelectedType}
+					sortDirection={sortDirection}
+					setSortDirection={setSortDirection}
+					refresh={hasLoaded ? refreshControls : null}
+				/>
+
+				<LoadErrorBanner message={loadError} onRetry={() => void fetchJobOrders()} />
+
+				{truncated && <TruncatedNotice limit={JOB_LIMIT} onPickRange={viewMode !== 'calendar' ? () => setRangeOpen(true) : undefined} />}
+
+				<LoadBar active={isLoading && hasLoaded} />
+
+				{!hasLoaded && loadError ? null : !hasLoaded ? (
+					<ViewSkeleton viewMode={viewMode} />
+				) : viewMode !== 'calendar' && jobOrders.length === 0 ? (
+					<NoJobsState canAdd={canAdd} onCreate={() => openCreate(null)} />
+				) : viewMode !== 'calendar' && visibleCount === 0 && jobOrders.length > 0 ? (
+					<NoMatchState filters={activeFilters} onClear={clearFilters} />
+				) : viewMode === 'board' ? (
+					<BoardView
+						isLoading={isLoading}
+						grouped={grouped}
+						columnVisible={columnVisible}
+						dragOverColumn={dragOverColumn}
+						setDragOverColumn={setDragOverColumn}
+						draggingJobId={draggingJobId}
+						onDrop={(column) => moves.handleDrop(column)}
+						onLoadMore={(column) => setVisibleByFilter({ key: filterKey, counts: { ...columnVisible, [column]: columnVisible[column] + PAGE_SIZE } })}
+						canAdd={canAdd}
+						canEdit={canEdit}
+						canDelete={canDelete}
+						actions={cardActions}
+					/>
+				) : viewMode === 'list' ? (
+					<ListView isLoading={isLoading} jobs={tabJobs} statusTab={statusTab} canEdit={canEdit} actions={cardActions} />
+				) : (
+					<CalendarView
+						isLoading={isLoading}
+						monthDate={calendar.monthDate}
+						jobs={tabJobs}
+						todayKey={calendar.todayKey}
+						selectedDay={calendar.selectedDay}
+						onSelectDay={calendar.selectDay}
+						onMoveMonth={calendar.moveMonth}
+						onToday={calendar.goToday}
+						onCreate={(targetDate) => openCreate({ target_date: targetDate })}
+						canAdd={canAdd}
+						canEdit={canEdit}
+						actions={cardActions}
+					/>
+				)}
+
+				{canAdd && <div className="ka-jo-createbar">{createButton('ka-jo-createbar__btn')}</div>}
+
+				{isInsertOpen && (
+					<CreateJobOrderDrawer
+						isOpen={isInsertOpen}
+						onClose={() => {
+							setIsInsertOpen(false);
+							setCopySeed(null);
+						}}
+						onSuccess={(created) => {
+							setCopySeed(null);
+							// A job made here has no Custom request (those come from the request page), so the
+							// response carries every field the views read.
+							if (created?.job_order_id) void refreshJob(created.job_order_id, { custom_request: null, ...created });
+							else void fetchJobOrders();
+						}}
+						initialData={copySeed}
+					/>
+				)}
+
+				<UpdateJobOrderForm
+					isOpen={editJob !== null}
+					onClose={() => setEditJob(null)}
+					onSuccess={(jobId) => void refreshJob(jobId)}
+					jobOrder={editJob}
+				/>
+
+				<JobDetailDrawer
+					job={drawerJob}
 					onClose={() => {
-						setIsInsertOpen(false);
-						setCopySeed(null);
+						moves.cancelCompletion();
+						setDetailJob(null);
+						const opener = detailOpener.current;
+						detailOpener.current = null;
+						window.setTimeout(() => {
+							if (opener?.isConnected && (document.activeElement === document.body || document.activeElement === null)) opener.focus();
+						}, 0);
 					}}
-					onSuccess={() => {
-						void fetchJobOrders();
-						setCopySeed(null);
-					}}
-					initialData={copySeed}
+					perms={perms}
+					completion={completion}
+					onCompletionChange={moves.updateCompletion}
+					onCompletionConfirm={() => void moves.confirmCompletion()}
+					onCompletionCancel={moves.cancelCompletion}
+					onAction={onAction}
 				/>
-			)}
 
-			<UpdateJobOrderForm
-				isOpen={isUpdateOpen}
-				onClose={() => {
-					setIsUpdateOpen(false);
-					setSelectedJobOrder(null);
-				}}
-				onSuccess={() => {
-					void fetchJobOrders();
-					setSelectedJobOrder(null);
-				}}
-				jobOrder={selectedJobOrder}
-			/>
+				{pendingCancelJob && (
+					<CancellationDialog
+						title={`ยกเลิกงาน ${pendingCancelJob.job_order_code}?`}
+						presets={['ลูกค้ายกเลิกคำสั่งซื้อ', 'วัตถุดิบไม่พอ', 'สร้างงานซ้ำ']}
+						onClose={() => setPendingCancelJob(null)}
+						onConfirm={(reason) => moves.cancelJob(pendingCancelJob, reason)}
+					/>
+				)}
 
-			<JobOrderDetailModal
-				isOpen={isDetailOpen}
-				onClose={closeDetailModal}
-				jobOrder={selectedJobOrder}
-				mode={pendingCompleteJob ? 'complete_confirm' : 'view'}
-				completionQty={completionQty}
-				completionDefectQty={completionDefectQty}
-				onCompletionQtyChange={setCompletionQty}
-				onCompletionDefectQtyChange={setCompletionDefectQty}
-				onConfirmComplete={handleConfirmComplete}
-				isConfirming={isConfirmingComplete}
-				onCancelJob={selectedJobOrder && canEdit && ALLOWED_TRANSITIONS[normalizeStatus(selectedJobOrder.job_order_status)].includes('cancelled') ? () => setPendingCancelJob(selectedJobOrder) : undefined}
-				onCopy={selectedJobOrder && canAdd ? () => { const job = selectedJobOrder; closeDetailModal(); handleCardCopy(job); } : undefined}
-				onEdit={selectedJobOrder && canEdit && !['completed', 'cancelled'].includes(normalizeStatus(selectedJobOrder.job_order_status)) ? () => { const job = selectedJobOrder; closeDetailModal(); setSelectedJobOrder(job); setIsUpdateOpen(true); } : undefined}
-			/>
-
-			{pendingCancelJob && (
-				<CancellationDialog
-					title={`ยกเลิกงาน ${pendingCancelJob.job_order_code}?`}
-					presets={['ลูกค้ายกเลิกคำสั่งซื้อ', 'วัตถุดิบไม่พอ', 'สร้างงานซ้ำ']}
-					onClose={() => setPendingCancelJob(null)}
-					onConfirm={async (reason) => {
-						await jobOrderModel.updateJobOrderStatus(pendingCancelJob.job_order_id, 'cancelled', user?.employee_id, undefined, undefined, reason);
-						toastMoved(pendingCancelJob, 'cancelled');
-						closeDetailModal();
-						await fetchJobOrders();
-					}}
+				<ConfirmDialog
+					isOpen={deleteState !== null}
+					title={`ลบงาน ${deleteState?.job.job_order_code || ''}?`}
+					message={`“${deleteState?.job.job_order_name || ''}” จะถูกลบและย้อนกลับไม่ได้`}
+					confirmLabel="ลบงานผลิต"
+					closeOnConfirm={false}
+					busy={deleteState?.busy}
+					busyLabel="กำลังลบ…"
+					error={deleteState?.error}
+					onCancel={() => setDeleteState(null)}
+					onConfirm={() => void confirmDelete()}
 				/>
-			)}
-
-			<ConfirmDialog
-				isOpen={isDeleteDialogOpen}
-				title={`ลบงาน ${jobOrderToDelete?.job_order_code || ''}?`}
-				message={`“${jobOrderToDelete?.job_order_name || ''}” จะถูกลบและย้อนกลับไม่ได้`}
-				confirmLabel="ลบงานผลิต"
-				onCancel={() => {
-					setIsDeleteDialogOpen(false);
-					setJobOrderToDelete(null);
-				}}
-				onConfirm={() => {
-					void handleDeleteJobOrder();
-				}}
-			/>
-
-			<ActionResultDialog
-				isOpen={resultDialog.isOpen}
-				status={resultDialog.status}
-				action="update"
-				message={resultDialog.message}
-				onClose={() => setResultDialog((prev) => ({ ...prev, isOpen: false }))}
-			/>
-		</div>
+			</div>
+		</MoveStateContext.Provider>
 	);
 }

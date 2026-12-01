@@ -23,6 +23,16 @@ interface ConfirmDialogProps {
   className?: string;
   /** A status icon before the title, for a dialog that draws no icon beside its message. */
   icon?: ReactNode;
+  /**
+   * `false` keeps the dialog open after the confirm button, for a caller that saves and closes it
+   * itself on success; by default the dialog closes at once, as before.
+   */
+  closeOnConfirm?: boolean;
+  /** While the confirmed command runs: the buttons wait, the dialog cannot close, the confirm button reads `busyLabel`. */
+  busy?: boolean;
+  busyLabel?: string;
+  /** Why the command failed, shown in the dialog so it can be tried again. */
+  error?: string | null;
 }
 
 export default function ConfirmDialog({
@@ -41,11 +51,21 @@ export default function ConfirmDialog({
   placement,
   className,
   icon,
+  closeOnConfirm = true,
+  busy = false,
+  busyLabel = 'กำลังดำเนินการ…',
+  error = null,
 }: ConfirmDialogProps) {
+  // × calls onClose regardless of closeOnEscape, so a busy dialog ignores it here.
+  const cancel = () => {
+    if (!busy) onCancel();
+  };
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onCancel}
+      onClose={cancel}
+      closeOnBackdrop={!busy}
+      closeOnEscape={!busy}
       title={title}
       description={description}
       size={size}
@@ -55,18 +75,19 @@ export default function ConfirmDialog({
       iconTone="danger"
       footer={
         <>
-          <button type="button" onClick={onCancel} className="ka-btn min-h-11">
+          <button type="button" onClick={cancel} disabled={busy} className="ka-btn min-h-11">
             {cancelLabel}
           </button>
           <button
             type="button"
+            disabled={busy}
             onClick={() => {
               onConfirm();
-              onCancel();
+              if (closeOnConfirm) onCancel();
             }}
             className={`${bottom_className || `ka-btn ${tone === 'danger' ? 'ka-btn--danger' : 'ka-btn--primary'}`} min-h-11`}
           >
-            {confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </>
       }
@@ -80,6 +101,7 @@ export default function ConfirmDialog({
         <p className="break-words pt-2 text-[var(--ink-muted)]">{message}</p>
       </div>
       {children}
+      {error && <p role="alert" className="ka-banner ka-banner--danger mt-3 break-words">{error}</p>}
     </Modal>
   );
 }

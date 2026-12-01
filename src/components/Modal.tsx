@@ -38,6 +38,8 @@ interface ModalProps {
   eyebrow?: ReactNode;
   /** Extra classes on the dialog panel, for a family of modals that shares one look. */
   className?: string;
+  /** Buttons in the header before ×, such as a record's "⋯" menu; none by default. */
+  headerActions?: ReactNode;
 }
 
 const sizeClasses: Record<ModalSize, string> = {
@@ -86,6 +88,7 @@ export default function Modal({
   media,
   eyebrow,
   className = '',
+  headerActions,
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -201,6 +204,7 @@ export default function Modal({
             <h2 id={titleId} className="ka-modal__title">{title}</h2>
             {description && <p id={descriptionId} className="ka-modal__desc">{description}</p>}
           </div>
+          {headerActions}
           <button type="button" onClick={requestClose} aria-label={closeLabel} className="ka-btn ka-btn--icon shrink-0">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />

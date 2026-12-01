@@ -29,7 +29,7 @@ export default function BoardView({ isLoading, grouped, columnVisible, dragOverC
 
 	return (
 		<>
-			<div className={`ka-board ka-motion-state ${isLoading ? 'opacity-60' : ''}`} aria-label="บอร์ดงานผลิต">
+			<div className="ka-board" aria-label="บอร์ดงานผลิต" aria-busy={isLoading || undefined}>
 				{BOARD_COLUMNS.map((column) => {
 					const cards = grouped[column.key] || [];
 					const visibleCount = columnVisible[column.key];

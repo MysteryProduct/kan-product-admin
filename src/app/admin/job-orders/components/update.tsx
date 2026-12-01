@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Cookies from 'js-cookie';
 import Modal from '@/components/Modal';
-import ActionResultDialog, { ActionResultDialogAction } from '@/components/ActionResultDialog';
+import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/CustomSelect';
 import MaterialModel from '@/models/material';
 import ProductModel from '@/models/product';
@@ -19,7 +19,8 @@ import { Size } from '@/types/size';
 interface UpdateJobOrderFormProps {
 	isOpen: boolean;
 	onClose: () => void;
-	onSuccess: () => void;
+	/** Gets the id of the saved job, so the page can read it again. */
+	onSuccess: (jobId: string) => void;
 	jobOrder: JobOrder | null;
 }
 
@@ -104,17 +105,9 @@ export default function UpdateJobOrderForm({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [loadError, setLoadError] = useState('');
-	const [resultDialog, setResultDialog] = useState<{
-		isOpen: boolean;
-		status: 'success' | 'error';
-		action: ActionResultDialogAction;
-		message: string;
-	}>({
-		isOpen: false,
-		status: 'success',
-		action: 'update',
-		message: '',
-	});
+	// Shown in the form when saving fails; what was typed stays (TASK-0378 S7: no result dialog).
+	const [saveError, setSaveError] = useState<string | null>(null);
+	const toast = useToast();
 
 	const user = useMemo(() => getUserFromCookie(), []);
 
@@ -200,6 +193,7 @@ export default function UpdateJobOrderForm({
 			setColorId(jobOrder.color_id ? String(jobOrder.color_id) : '');
 			setMaterials(mapJobMaterials(jobOrder.jobOrderMaterials || jobOrder.job_order_materials));
 			setErrors({});
+			setSaveError(null);
 		}
 	}
 
@@ -331,6 +325,7 @@ export default function UpdateJobOrderForm({
 		}
 
 		setIsSubmitting(true);
+		setSaveError(null);
 		try {
 			await jobOrderModel.updateJobOrder({
 				job_order_id: jobOrder.job_order_id,
@@ -353,32 +348,14 @@ export default function UpdateJobOrderForm({
 					})),
 			});
 
-			setResultDialog({
-				isOpen: true,
-				status: 'success',
-				action: 'update',
-				message: 'อัปเดตงานผลิตสำเร็จ',
-			});
+			toast({ message: `บันทึกการแก้ไข ${jobOrder.job_order_code} แล้ว` });
+			onSuccess(jobOrder.job_order_id);
+			onClose();
 		} catch (error) {
 			console.error('Failed to update job order:', error);
-			setResultDialog({
-				isOpen: true,
-				status: 'error',
-				action: 'update',
-				message: error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการอัปเดตงานผลิต',
-			});
+			setSaveError(`บันทึกไม่สำเร็จ ${error instanceof Error && error.message ? error.message : ''} ข้อมูลที่กรอกยังอยู่ ลองอีกครั้ง`.replace(/\s+/g, ' '));
 		} finally {
 			setIsSubmitting(false);
-		}
-	};
-
-	const handleResultDialogClose = () => {
-		const isSuccess = resultDialog.status === 'success';
-		setResultDialog((prev) => ({ ...prev, isOpen: false }));
-
-		if (isSuccess) {
-			onSuccess();
-			onClose();
 		}
 	};
 
@@ -394,8 +371,8 @@ export default function UpdateJobOrderForm({
 				title="แก้ไขงานผลิต"
 				description={`เลขที่งานผลิต ${jobOrder.job_order_code}`}
 				size="xl"
-				closeOnBackdrop={!isSubmitting && !resultDialog.isOpen}
-				closeOnEscape={!isSubmitting && !resultDialog.isOpen}
+				closeOnBackdrop={!isSubmitting}
+				closeOnEscape={!isSubmitting}
 				footer={
 					<>
 						<button
@@ -418,6 +395,7 @@ export default function UpdateJobOrderForm({
 				}
 			>
 				<form id="job-orders-update-form" onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
+					{saveError && <p role="alert" className="ka-banner ka-banner--danger m-0 break-words">{saveError}</p>}
 					{loadError && (
 						<div role="alert" className="ka-banner ka-banner--danger">
 							{loadError}
@@ -607,14 +585,6 @@ export default function UpdateJobOrderForm({
 					</div>
 				</form>
 			</Modal>
-
-			<ActionResultDialog
-				isOpen={resultDialog.isOpen}
-				status={resultDialog.status}
-				action={resultDialog.action}
-				message={resultDialog.message}
-				onClose={handleResultDialogClose}
-			/>
 		</>
 	);
 }

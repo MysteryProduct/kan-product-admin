@@ -64,7 +64,7 @@ export default function CalendarView({ isLoading, monthDate, jobs, todayKey, sel
 	const tabStop = cells.some((cell) => cell.dateKey === selectedDay) ? selectedDay : cells.find((cell) => cell.inCurrentMonth)?.dateKey;
 
 	return (
-		<div className={`ka-cal ka-jo-cal ka-motion-state ${isLoading ? 'opacity-60' : ''}`}>
+		<div className="ka-cal ka-jo-cal" aria-busy={isLoading || undefined}>
 			<section className="ka-card ka-cal__grid" aria-label={`ปฏิทิน${MONTH_TITLE.format(monthDate)}`}>
 				<div className="ka-cal__head">
 					<button type="button" className="ka-btn ka-btn--icon ka-btn--sm" aria-label="เดือนก่อน" onClick={() => onMoveMonth(-1)}>

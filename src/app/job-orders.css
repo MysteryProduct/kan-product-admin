@@ -101,35 +101,63 @@
   .ka-jo .ka-jo__acts .ka-jo-views { display: flex; grid-column: 1; grid-row: 1; width: 100%; }
   .ka-jo .ka-jo__acts .ka-jo-views > button { flex: 1; justify-content: center; padding-inline: 6px; }
   .ka-jo-search-toggle { display: inline-flex; grid-column: 2; grid-row: 1; }
-  .ka-jo .ka-jo-create { grid-column: 1 / -1; width: 100%; }
+  .ka-jo .ka-jo-create { display: none; }
 }
 
-.ka-jo-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 10px 12px 10px 16px; border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-card); background: var(--danger-soft); color: var(--danger); font: 400 15px/24px var(--ka-font); }
-.ka-jo-alert > svg { flex: none; width: 20px; height: 20px; }
+/* P1: below 640px "สร้างงานผลิต" is one 48px button fixed to the bottom; the page keeps room for it. */
+.ka-jo-createbar { display: none; }
+@media (max-width: 639px) {
+  .ka-jo { padding-bottom: 88px; }
+  .ka-jo-createbar { display: block; position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg-surface); }
+  .ka-jo-createbar__btn { width: 100%; min-height: 48px; font-size: 16px; }
+}
+
+.ka-jo-alert { flex-wrap: wrap; align-items: center; }
+.ka-jo-alert > svg { margin-top: 0; }
 .ka-jo-alert__text { flex: 1 1 240px; min-width: 0; }
 .ka-jo-alert__text b { color: var(--ink); font-weight: 600; }
 
-.ka-jo-tabs { display: flex; gap: var(--space-2); padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; }
-.ka-jo-tab { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--ink); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer; transition: border-color var(--ka-fast) var(--ka-ease), background-color var(--ka-fast) var(--ka-ease); }
-.ka-jo-tab:hover { border-color: var(--border-control); }
-.ka-jo-tab__n { padding: 0 7px; border-radius: var(--radius-pill); background: var(--neutral-soft); color: var(--ink-muted); font: 600 12px/20px var(--ka-font); }
-.ka-jo-tab[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg-surface); }
-.ka-jo-tab[aria-selected="true"] .ka-jo-tab__n { background: var(--brand); color: var(--on-brand); }
-@media (max-width: 767px) { .ka-jo-tab { height: 40px; } }
+.ka-jo-tabs { position: relative; display: flex; align-items: stretch; gap: 4px; min-width: 0; border-bottom: 1px solid var(--border); }
+.ka-jo-tabs__list { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; overflow: hidden; }
+/* A hidden copy of every tab at its natural width, read to decide how many fit. */
+.ka-jo-tabs__measure { position: absolute; top: 0; left: 0; display: flex; gap: 4px; width: 100%; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.ka-jo-tabs__measure > * { flex: none; }
+.ka-jo-tab { display: inline-flex; flex: none; align-items: center; gap: 6px; margin: 0; padding: 12px 10px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer; transition: color var(--ka-motion-control) var(--ka-ease), border-color var(--ka-motion-control) var(--ka-ease); }
+.ka-jo-tab:hover { color: var(--ink); }
+.ka-jo-tab:focus-visible { outline-offset: -2px; }
+.ka-jo-tab[aria-selected="true"] { border-bottom-color: var(--brand); color: var(--ink); font-weight: 600; }
+.ka-jo-tab__dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.ka-jo-tab__n { padding: 0 7px; border-radius: var(--radius-pill); background: var(--neutral-soft); color: var(--neutral); font: 500 12px/20px var(--ka-font); }
+.ka-jo-tab[aria-selected="true"] .ka-jo-tab__n { background: var(--brand-soft); color: var(--brand-ink); }
+.ka-jo-tabs__more { display: inline-flex; flex: none; align-self: center; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer; }
+.ka-jo-tabs__more:hover, .ka-jo-tabs__more[aria-expanded="true"] { background: var(--bg-subtle); }
+.ka-jo-tabs__more > svg { width: 16px; height: 16px; }
+.ka-jo-tabs__more[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ka-jo-tabs__item .ka-jo-tab__n { margin-left: auto; }
+.ka-jo-tabs__item[aria-checked="true"] { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+@media (max-width: 1023px) { .ka-jo-tab { padding-inline: 8px; } .ka-jo-tabs, .ka-jo-tabs__list { gap: 0; } }
+@media (max-width: 767px) { .ka-jo-tabs__more { min-height: var(--touch-target); } }
 
 .ka-jo-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .ka-jo-fbar__search { flex: 0 1 300px; min-width: 260px; }
 .ka-jo-fbar__chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.ka-jo-fbar__spacer { flex: 1; }
 .ka-jo-sort.ka-chip { border-style: solid; border-radius: var(--radius-control); }
+.ka-jo-fbar__refresh { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; margin-left: auto; }
+.ka-jo-fbar__time { color: var(--ink-subtle); font: 400 13px/20px var(--ka-font); white-space: nowrap; }
+.ka-jo-fbar__time[data-failed] { color: var(--danger); font-weight: 500; }
+.ka-jo-fresh:empty { display: none; }
+.ka-jo-fresh__btn { border-color: var(--action); --btn-bg: var(--brand-soft); --btn-ink: var(--brand-ink); --btn-edge: var(--action); }
 @media (max-width: 767px) { .ka-jo-fbar__search { flex-basis: 100%; min-width: 0; } .ka-jo-fbar__search .ka-input { min-height: var(--touch-target); } }
 @media (max-width: 639px) {
   .ka-jo-fbar__search { display: none; }
   .ka-jo-fbar__search[data-open] { display: block; }
-  .ka-jo-fbar__chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-  .ka-jo-fbar__chips > * { flex: none; }
-  .ka-jo-fbar__spacer { display: none; }
+  .ka-jo-fbar__refresh { margin-left: 0; justify-content: flex-start; }
 }
+/* The phone sheet "ตัวกรองและการเรียง" (portalled, so not under .ka-jo). */
+.ka-jo-fsheet { display: grid; gap: var(--space-3); }
+.ka-jo-fsheet__group { display: grid; gap: 4px; min-width: 0; }
+.ka-jo-fsheet__label { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-fsheet__group > .ka-chip { justify-content: space-between; width: 100%; white-space: normal; text-align: left; }
 
 /* ---------- Calendar (K) ---------- */
 @media (min-width: 1024px) { .ka-jo .ka-jo-cal { grid-template-columns: minmax(0, 1fr) 340px; } }
@@ -166,6 +194,86 @@
 @media (prefers-reduced-motion: reduce) {
   .ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within, .ka-jo .ka-kc--grab:hover { transform: none; }
 }
-/* Scrolling rows clip an outside outline, so their controls draw focus inside or get room for it. */
+/* Clipping rows hide an outside outline, so their controls draw focus inside or get room for it. */
 .ka-jo-views > button:focus-visible { outline-offset: -2px; }
-.ka-jo-tabs, .ka-jo-fbar__chips { padding: 3px; margin: -3px; }
+.ka-jo-fbar__chips { padding: 3px; margin: -3px; }
+
+/* ---------- Reload bar, 300-job notice, saving and refused moves (TASK-0378 P4, P7, S1, S2) ---------- */
+/* A reload keeps the jobs as they are and runs a thin bar above the view; it holds its 3px when idle. */
+.ka-jo-loadbar { position: relative; height: 3px; margin: -6px 0; overflow: hidden; border-radius: var(--radius-pill); }
+.ka-jo-loadbar[data-active] { background: var(--bg-muted); }
+.ka-jo-loadbar > span { display: none; width: 40%; height: 100%; border-radius: inherit; background: var(--action); }
+.ka-jo-loadbar[data-active] > span { display: block; animation: ka-jo-run 1.1s var(--ka-ease) infinite; }
+@keyframes ka-jo-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .ka-jo-loadbar[data-active] > span { width: 100%; } }
+.ka-jo-notice { flex-wrap: wrap; align-items: center; }
+.ka-jo-notice__text { flex: 1 1 240px; min-width: 0; }
+.ka-jo-notice__text strong { color: var(--ink); font-weight: 600; }
+
+.ka-jo-saving { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); white-space: nowrap; }
+.ka-jo-spin { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ka-spin 0.7s linear infinite; }
+.ka-jo-move-err { flex-wrap: wrap; align-items: center; }
+.ka-jo-move-err > span { flex: 1 1 200px; min-width: 0; }
+.ka-jo-move-err--inline { display: flex; flex-basis: 100%; gap: 6px; padding: 6px 8px; border: 1px solid var(--danger); border-radius: var(--radius-control); background: var(--danger-soft); color: var(--danger); font: 500 13px/20px var(--ka-font); white-space: normal; }
+.ka-jo-move-err--inline > span { color: var(--danger); }
+.ka-jo-card__acts { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 767px) { .ka-jo-saving { min-height: var(--touch-target); } }
+
+/* ---------- Job detail: drawer on this page, dialog on the dashboard (TASK-0378 R1-R4) ----------
+   Portalled to <body>, so not under .ka-jo. */
+.ka-jo-detail .ka-modal__body { padding: 0; }
+.ka-jo-detail__code { margin: 0 0 2px; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
+.ka-jo-detail__sec { min-width: 0; padding: var(--space-4) 20px; border-bottom: 1px solid var(--border); }
+.ka-jo-detail__sec:last-child { border-bottom: 0; }
+.ka-jo-detail__sec--flush { padding-bottom: 0; border-bottom: 0; }
+.ka-jo-detail__status { display: flex; flex-direction: column; gap: 10px; }
+.ka-jo-detail__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ka-jo-detail__pills { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.ka-jo-steps > li { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-steps > li > i { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-jo-steps > li[data-state="done"] > i { background: var(--success); }
+.ka-jo-steps > li[data-state="now"] > i { background: var(--action); }
+.ka-jo-steps > li[data-state="now"] { color: var(--ink); font-weight: 600; }
+.ka-jo-detail__cancelled { margin: 4px 0 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--neutral-soft); color: var(--neutral); font: 500 14px/22px var(--ka-font); }
+.ka-jo-detail__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.ka-jo-detail__fact { min-width: 0; }
+.ka-jo-detail__fact dt { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-detail__fact dd { margin: 0; color: var(--ink); font: 400 15px/24px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-detail__fact--wide { grid-column: 1 / -1; }
+.ka-jo-detail__h { margin: 0 0 var(--space-2); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
+.ka-jo-detail__mats { width: 100%; border-collapse: collapse; font: 400 14px/22px var(--ka-font); }
+.ka-jo-detail__mats th { padding: 4px 0; color: var(--ink-muted); font-weight: 500; text-align: left; }
+.ka-jo-detail__mats td { padding: 6px 8px 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.ka-jo-detail__mats th:not(:first-child), .ka-jo-detail__mats td:not(:first-child) { text-align: right; }
+.ka-jo-detail__mats td:last-child { padding-right: 0; font-weight: 600; }
+.ka-jo-detail--drawer .ka-modal__foot { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--space-2); }
+.ka-jo-detail__spacer { flex: 1 1 0; }
+@media (max-width: 639px) {
+  /* Below 640px the drawer is a full-screen sheet (R1). */
+  .ka-jo-detail--drawer { height: 100dvh; max-height: none; border-radius: 0; }
+  .ka-jo-detail--drawer .ka-modal__grab { display: none; }
+  .ka-jo-detail__sec { padding-inline: 16px; }
+}
+/* With the drawer open the toasts move left of it where a full-width toast still fits (1024px and up: at least 456px beside the 520px drawer); narrower screens keep the usual corner. */
+@media (min-width: 1024px) {
+  body:has(.ka-jo-detail--drawer) .ka-toasts { right: auto; left: var(--space-6); width: 420px; }
+}
+
+/* Completion block "ยืนยันปิดงานผลิต" (S3, S4); the board card shows it with data-compact (TASK-0379). */
+.ka-jo-done { display: flex; flex-direction: column; gap: var(--space-2); padding: 12px; border-radius: var(--radius-control); background: var(--success-soft); }
+.ka-jo-done[data-compact] { padding: 10px; }
+.ka-jo-done__title { color: var(--success); font: 600 14px/22px var(--ka-font); }
+.ka-jo-done__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.ka-jo-done__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink); font: 500 13px/20px var(--ka-font); }
+.ka-jo-done__field .ka-input { width: 100%; font-size: 16px; }
+.ka-jo-done__field .ka-input[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-jo-done__field .ka-input:disabled { background: var(--bg-muted); color: var(--ink-muted); opacity: 1; }
+.ka-jo-done__errors { display: flex; flex-direction: column; gap: 2px; color: var(--danger); font: 500 13px/20px var(--ka-font); }
+.ka-jo-done__errors > span { display: flex; gap: 4px; }
+.ka-jo-done__errors svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.ka-jo-done__note { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-done__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+/* G2: below 768px a job title that opens the drawer is a 44px target; the drawer's header and footer line up with its 20px sections. */
+@media (max-width: 767px) { .ka-jo-row__title { min-height: var(--touch-target); } }
+@media (min-width: 640px) { .ka-jo-detail--drawer .ka-modal__head, .ka-jo-detail--drawer .ka-modal__foot { padding-inline: 20px; } }

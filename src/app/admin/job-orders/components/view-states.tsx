@@ -61,3 +61,22 @@ export function NoMatchState({ filters, onClear }: { filters: string[]; onClear:
 		</div>
 	);
 }
+
+/** P4: a reload keeps the jobs on screen as they are and runs a thin bar above the view instead. */
+export function LoadBar({ active }: { active: boolean }) {
+	return (
+		<div className="ka-jo-loadbar" data-active={active || undefined} role="progressbar" aria-label="กำลังโหลดงานผลิต" aria-hidden={!active}>
+			<span />
+		</div>
+	);
+}
+
+/** P7: the range holds more jobs than the page shows. */
+export function TruncatedNotice({ limit, onPickRange }: { limit: number; onPickRange?: () => void }) {
+	return (
+		<div className="ka-banner ka-jo-notice" role="status">
+			<span className="ka-jo-notice__text numeric"><strong>แสดง {limit} งานแรกของช่วงนี้</strong> มีงานมากกว่านั้น เลือกช่วงวันเป้าหมายให้สั้นลงเพื่อดูครบ</span>
+			{onPickRange && <button type="button" className="ka-btn ka-btn--sm" onClick={onPickRange}>เลือกช่วงวัน</button>}
+		</div>
+	);
+}
