@@ -272,7 +272,7 @@ const openForm = async (orderId) => {
 const saveAndOpen = async () => {
   await saveButton().click();
   await page.waitForURL(/\/admin\/purchase-receipt\/[0-9a-f-]{36}$/, { timeout: 60000 });
-  await page.waitForSelector('.ka-po-big', { timeout: 60000 });
+  await page.waitForSelector('.ka-pr-d-head', { timeout: 60000 });
   await settle(800);
   return page.url().split('/').pop();
 };
@@ -363,17 +363,17 @@ const stepA = await record('บันทึกรับ 120 (pending)', receiptA
 const codeA = (await receiptState(receiptA)).purchase_receipt_code;
 check('120 saved: pending, balance 80, order partial, stock unchanged', stepA.receipt === 'pending' && stepA.balance === 80 && stepA.status === 'partial' && stepA.stock === stock0, JSON.stringify(stepA));
 check('120 saved: toast names the receipt', (await toastText()).includes(`บันทึกใบรับสินค้า ${codeA} แล้ว`), (await toastText()).trim());
-check('120 saved: detail total = form total', money(await page.locator('.ka-po-aside .ka-po-big').innerText()) === formTotal120);
+check('120 saved: detail total = form total', money(await page.locator('.ka-po-tot__g dd').innerText()) === formTotal120);
 for (const width of WIDTHS) {
   await page.setViewportSize({ width, height: width < 640 ? 844 : width < 1024 ? 1112 : 1000 });
   await page.reload();
-  await waitForPage('.ka-po-big');
+  await waitForPage('.ka-pr-d-head');
   await settle(800);
   await shot(`detail-pending-${width}`);
   check(`detail pending ${width}: no page side-scroll`, await noSideScroll());
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
-check('detail pending: stock card says it adds on approval', (await page.locator('[aria-labelledby=pr-stock]').innerText()).includes('จะเพิ่มเมื่ออนุมัติ'));
+check('detail pending: the stock column says it adds on approval', (await page.locator('td.ka-pr-d-it__fx').first().innerText()).includes('เมื่ออนุมัติ'));
 
 // 2) Approve: stock +120.
 await page.getByRole('button', { name: 'อนุมัติ', exact: true }).click();
@@ -382,11 +382,11 @@ await page.waitForTimeout(1500);
 await settle(800);
 const stepApprove = await record('อนุมัติใบ 120', receiptA);
 check('approve: stock +120, receipt approved', stepApprove.receipt === 'approved' && stepApprove.stock === stock0 + 120, JSON.stringify(stepApprove));
-check('approve: toast and page reloaded in place', (await toastText()).includes(`อนุมัติใบรับสินค้า ${codeA} แล้ว`) && (await page.locator('.ka-po-idrow').innerText()).includes('อนุมัติแล้ว'));
+check('approve: toast and page reloaded in place', (await toastText()).includes(`อนุมัติใบรับสินค้า ${codeA} แล้ว`) && (await page.locator('.ka-pr-d-dh__id').innerText()).includes('อนุมัติแล้ว'));
 for (const width of WIDTHS) {
   await page.setViewportSize({ width, height: width < 640 ? 844 : width < 1024 ? 1112 : 1000 });
   await page.reload();
-  await waitForPage('.ka-po-big');
+  await waitForPage('.ka-pr-d-head');
   await settle(800);
   await shot(`detail-approved-${width}`);
 }
@@ -441,7 +441,7 @@ check('cancel pending: banner on the page', (await page.locator('.ka-po-cancelle
 for (const width of WIDTHS) {
   await page.setViewportSize({ width, height: width < 640 ? 844 : width < 1024 ? 1112 : 1000 });
   await page.reload();
-  await waitForPage('.ka-po-big');
+  await waitForPage('.ka-pr-d-head');
   await settle(800);
   await shot(`detail-rejected-${width}`);
 }
@@ -449,7 +449,7 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 
 // 6) Cancel the approved receipt: balance back and the stock comes out.
 await page.goto(`${base}${LIST}/${receiptA}`);
-await waitForPage('.ka-po-big');
+await waitForPage('.ka-pr-d-head');
 await settle(800);
 const approvedTitle = await cancelReceipt(`${TAG} ยกเลิกใบ approved`);
 const stepCancelApproved = await record('ยกเลิกใบ approved', receiptA);
@@ -484,7 +484,7 @@ for (const vat of ['none', 'include', 'exclude']) {
   const id = await saveAndOpen();
   vatReceipts[vat] = id;
   const body = bodies.slice(before).find((entry) => entry.method === 'POST')?.body;
-  const detailTotal = money(await page.locator('.ka-po-aside .ka-po-big').innerText());
+  const detailTotal = money(await page.locator('.ka-po-tot__g dd').innerText());
   const detailSub = money((await page.locator('.ka-po-tot > div').nth(0).locator('dd').innerText()));
   const saved = await receiptState(id);
   await page.goto(`${base}${LIST}?q=${encodeURIComponent(saved.purchase_receipt_code)}`);
@@ -509,7 +509,7 @@ for (const vat of ['none', 'include', 'exclude']) {
   const id = await saveAndOpen();
   vatReceipts.noVatOrder = id;
   const saved = await receiptState(id);
-  const detailTotal = money(await page.locator('.ka-po-aside .ka-po-big').innerText());
+  const detailTotal = money(await page.locator('.ka-po-tot__g dd').innerText());
   notes.f1_create = { formTotal, detailTotal, stored: { total: Number(saved.purchase_receipt_total), vat: Number(saved.purchase_receipt_vat_amount), vat_type: saved.vat_type, vat_rate: saved.vat_rate }, hint };
   check('F1 create: order saved without VAT, "แยก VAT" picked: form = detail = saved (rate 0)', formTotal === 123.45 && detailTotal === 123.45 && Number(saved.purchase_receipt_vat_amount) === 0 && saved.vat_type === 'exclude', JSON.stringify(notes.f1_create));
   check('F1 create: the form says the order keeps VAT 0%', hint.includes('VAT 0%'), hint);
@@ -523,7 +523,7 @@ for (const vat of ['none', 'include', 'exclude']) {
   const editTotal = money(await page.locator('.ka-po-sum .ka-po-big').innerText());
   await saveAndOpen();
   const edited = await receiptState(vatReceipts.none);
-  const editDetail = money(await page.locator('.ka-po-aside .ka-po-big').innerText());
+  const editDetail = money(await page.locator('.ka-po-tot__g dd').innerText());
   const expected = oldVatSummary(LINE_PRICE, 'exclude');
   notes.f1_edit = { editTotal, editDetail, expected, stored: { vat: Number(edited.purchase_receipt_vat_amount), vat_rate: edited.vat_rate } };
   check('F1 edit: receipt saved without VAT switched to แยก VAT: form = detail = 7% of the order', editTotal === expected.total && editDetail === expected.total && Number(edited.purchase_receipt_vat_amount) === expected.vat, JSON.stringify(notes.f1_edit));
@@ -730,7 +730,7 @@ await page.setViewportSize({ width: 320, height: 720 });
 for (const [label, path, selector] of [
   ['list', LIST, '#pr-list-title'],
   ['form', `${LIST}/new?po=${vatOrder}`, '.ka-pr-step input'],
-  ['detail', `${LIST}/${vatReceipts.exclude}`, '.ka-po-big'],
+  ['detail', `${LIST}/${vatReceipts.exclude}`, '.ka-pr-d-head'],
 ]) {
   await page.goto(`${base}${path}`);
   await waitForPage(selector);

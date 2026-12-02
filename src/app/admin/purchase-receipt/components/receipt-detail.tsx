@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Cookies from 'js-cookie';
@@ -8,6 +8,7 @@ import axiosInstance from '@/lib/axios';
 import PurchaseReceiptModel from '@/models/purchase-receipt';
 import type { PurchaseOrder } from '@/types/purchase-order';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import useVatRate from '@/hooks/useVatRate';
 import { usePageCrumb } from '@/lib/page-crumb';
 import { formatThaiDate } from '@/lib/date-format';
@@ -19,9 +20,14 @@ import RowMenu, { RowMenuItem } from '@/components/RowMenu';
 import StatusBadge from '@/components/StatusBadge';
 import { useToast } from '@/components/Toast';
 import DocumentHistoryPanel, { DocumentHistoryEntry } from '@/components/document-history/DocumentHistoryPanel';
+import { actionStyle } from '@/components/document-history/history-entry';
 import { formatBaht, formatMoney, orderLines, statusLabel } from '../../purchase-orders/lib/po-display';
+import { revealAndFocus } from '../../sale-orders/lib/so-display';
 import {
+  approvalEntry,
+  canReceiveMore,
   orderProgress,
+  progressPercent,
   Receipt,
   receiptLines,
   receiptLineTotal,
@@ -30,6 +36,8 @@ import {
   receiptStatusTone,
   receiptVatRate,
   receiptVatSummary,
+  receiptWork,
+  stockEffect,
   vatTypeText,
 } from '../lib/pr-display';
 
@@ -45,6 +53,9 @@ interface Props {
   onChanged: () => void;
 }
 
+/** Where focus goes once the page has the result of an action (R9). */
+type FocusNext = 'approved' | 'rejected' | 'approve-failed' | null;
+
 const PrintIcon = () => (
   <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
     <path strokeLinecap="round" strokeLinejoin="round" d="M7 9V3h10v6M7 17H5v-6h14v6h-2M7 14h10v7H7z" />
@@ -56,11 +67,13 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
   const params = useSearchParams();
   const toast = useToast();
   const settingsRate = useVatRate();
+  const phone = useIsPhone();
   const { can } = usePermissions();
   const canApprove = can('purchase_receipt', 'approve');
   const canEdit = can('purchase_receipt', 'edit');
   const canDelete = can('purchase_receipt', 'delete');
   const canReject = can('purchase_receipt', 'reject');
+  const canAdd = can('purchase_receipt', 'add');
 
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -69,10 +82,17 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
   const [history, setHistory] = useState<DocumentHistoryEntry[]>([]);
   const [historyKey, setHistoryKey] = useState(0);
 
+  const workHeading = useRef<HTMLHeadingElement>(null);
+  const cancelNote = useRef<HTMLDivElement>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<FocusNext>(null);
+
   const id = receipt.purchase_receipt_id;
   const code = receipt.purchase_receipt_code ?? '';
   const status = receipt.purchase_receipt_status;
   const poCode = receipt.purchaseOrder?.purchase_order_code ?? order?.purchase_order_code ?? '';
+  const poName = poCode ? `ใบสั่งซื้อ ${poCode}` : 'ใบสั่งซื้อ';
+  const poHref = receipt.purchase_order_id ? `/admin/purchase-orders/${receipt.purchase_order_id}` : null;
   usePageCrumb({ back: { label: 'ใบรับสินค้า', href: BASE }, current: code || 'ใบรับสินค้า' });
 
   const lines = receiptLines(receipt);
@@ -82,6 +102,10 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
   const qtyText = receiptQuantityText(receipt, NO_UNITS);
   const progress = order ? orderProgress(orderLines(order), NO_UNITS) : null;
   const cancelEntry = history.find((entry) => entry.action === 'rejected' || entry.action === 'cancelled');
+  const approval = approvalEntry(history);
+  const latestAction = history[0] ? actionStyle(history[0].action).label : null;
+  const work = receiptWork(status, { approve: canApprove, edit: canEdit });
+  const receiveMore = canReceiveMore(status, order?.purchase_order_status, canAdd);
 
   // Print on paper colours: the dark theme is lifted while the browser prints (button or Ctrl+P).
   useEffect(() => {
@@ -123,6 +147,22 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
     router.replace(`${BASE}/${id}`, { scroll: false });
   }, [params, router, id]);
 
+  // R9: once the reloaded receipt shows the result, focus lands on it, never on the body. The work card's
+  // heading may sit in a closed fold on a phone, so the fold opens first (TASK-0383 F3).
+  useEffect(() => {
+    const next = focusNext.current;
+    if (next === 'approved' && status === 'approved') {
+      focusNext.current = null;
+      revealAndFocus(workHeading.current);
+    } else if (next === 'rejected' && status === 'rejected') {
+      focusNext.current = null;
+      revealAndFocus(cancelNote.current);
+    } else if (next === 'approve-failed' && busy === null) {
+      focusNext.current = null;
+      approveButton.current?.focus();
+    }
+  }, [status, busy]);
+
   const changed = () => {
     setHistoryKey((key) => key + 1);
     onChanged();
@@ -136,9 +176,11 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
       if (!user) throw new Error('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่');
       await purchaseReceiptModel.approvePurchaseReceipt(id, user.employee_id);
       toast({ message: `อนุมัติใบรับสินค้า ${code} แล้ว สต็อกเพิ่ม ${qtyText}`, tone: 'success' });
+      focusNext.current = 'approved';
       changed();
     } catch (error) {
       toast({ message: `อนุมัติ ${code} ไม่สำเร็จ ${getApiErrorMessage(error)}`, tone: 'danger' });
+      focusNext.current = 'approve-failed';
     } finally {
       setBusy(null);
     }
@@ -172,49 +214,129 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
       ? `คืนยอดคงเหลือ ${qtyText} ให้ใบสั่งซื้อ ${poCode} และดึงสต็อกที่เพิ่มไว้คืน`
       : `คืนยอดคงเหลือ ${qtyText} ให้ใบสั่งซื้อ ${poCode}`;
 
+  // The work card's buttons, in the order a wide screen reads them; a phone stacks the main one first (R8).
+  const buttons: ReactNode[] = [];
+  if (work === 'pending') {
+    if (canEdit) {
+      buttons.push(
+        <Link key="edit" href={`${BASE}/${id}/edit`} className="ka-btn">
+          แก้ไข
+        </Link>,
+      );
+    }
+    if (canApprove) {
+      buttons.push(
+        <button
+          key="approve"
+          ref={approveButton}
+          type="button"
+          className="ka-btn ka-btn--primary ka-pr-d-now__main-btn"
+          onClick={() => setConfirmApprove(true)}
+          disabled={busy !== null}
+          aria-busy={busy === 'approve' || undefined}
+        >
+          <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+          </svg>
+          {busy === 'approve' ? 'กำลังอนุมัติ…' : 'อนุมัติ'}
+        </button>,
+      );
+    }
+  } else if (work === 'approved') {
+    buttons.push(
+      <button key="print" type="button" className="ka-btn" onClick={print}>
+        <PrintIcon />
+        พิมพ์ / PDF
+      </button>,
+    );
+    if (poHref) {
+      buttons.push(
+        <Link key="po" href={poHref} className="ka-btn">
+          เปิดใบสั่งซื้อ
+        </Link>,
+      );
+    }
+    if (receiveMore) {
+      buttons.push(
+        <Link key="more" href={`${BASE}/new?po=${encodeURIComponent(receipt.purchase_order_id)}`} className="ka-btn ka-btn--primary ka-pr-d-now__main-btn">
+          <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          รับสินค้าเพิ่มจาก {poCode || 'ใบสั่งซื้อ'}
+        </Link>,
+      );
+    }
+  }
+  if (phone) buttons.reverse();
+
+  // No `ka-pr` on the root: payment-receipts.css styles `.ka-pr` and `.ka-pr h2` and stays loaded once that page was opened.
   return (
-    <div className="ka-page-body ka-po ka-pr ka-po-print">
-      <div className="ka-po-ph">
-        <div className="ka-po-ph__main">
-          <div className="ka-po-idrow">
-            <span className="ka-po-code ka-po-code--muted"><DocumentCode code={code} /></span>
-            {receipt.legacy_code && <span className="ka-po-cap">เลขเดิม {receipt.legacy_code}</span>}
-            <StatusBadge tone={receiptStatusTone(status)}>{receiptStatusLabel(status)}</StatusBadge>
+    <div className="ka-page-body ka-po ka-pr-d ka-po-print">
+      <section className="ka-card ka-pr-d-head" aria-labelledby="pr-title">
+        <div className="ka-pr-d-dh">
+          <div className="ka-pr-d-dh__main">
+            <div className="ka-pr-d-dh__id">
+              <span className="ka-pr-d-dh__code">
+                <DocumentCode code={code} />
+              </span>
+              <StatusBadge tone={receiptStatusTone(status)}>{receiptStatusLabel(status)}</StatusBadge>
+              {receipt.legacy_code && <span className="ka-po-cap">เลขเดิม {receipt.legacy_code}</span>}
+            </div>
+            <h1 id="pr-title" className="ka-pr-d-dh__name">{title}</h1>
+            <p className="ka-po-cap ka-pr-d-dh__sub numeric">
+              {supplierName} · รับเมื่อ {formatThaiDate(receipt.entry_date)}
+            </p>
           </div>
-          <h1 className="ka-ph__title ka-po-title">{title}</h1>
-          <p className="ka-po-cap numeric">
-            {supplierName} · รับเมื่อ {formatThaiDate(receipt.entry_date)}
-          </p>
+          {(status === 'rejected' || more.length > 0) && (
+            <div className="ka-pr-d-dh__acts ka-po-noprint">
+              {status === 'rejected' && (
+                <button type="button" className="ka-btn" onClick={print}>
+                  <PrintIcon />
+                  พิมพ์ / PDF
+                </button>
+              )}
+              {more.length > 0 && <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={more} triggerClassName="ka-btn ka-btn--icon ka-po-more" />}
+            </div>
+          )}
         </div>
-        <div className="ka-po-ph__acts ka-po-noprint">
-          {status === 'pending' && canApprove && (
-            <button
-              type="button"
-              className="ka-btn ka-btn--primary"
-              onClick={() => setConfirmApprove(true)}
-              disabled={busy !== null}
-              aria-busy={busy === 'approve' || undefined}
-            >
-              {busy === 'approve' ? 'กำลังอนุมัติ…' : 'อนุมัติ'}
-            </button>
-          )}
-          {status === 'pending' && canEdit && (
-            <Link href={`${BASE}/${id}/edit`} className="ka-btn">
-              แก้ไข
-            </Link>
-          )}
-          {status !== 'pending' && (
-            <button type="button" className="ka-btn" onClick={print}>
-              <PrintIcon />
-              พิมพ์ / PDF
-            </button>
-          )}
-          {more.length > 0 && <RowMenu label={`ตัวเลือกเพิ่มเติมของ ${code}`} items={more} triggerClassName="ka-btn ka-btn--icon ka-po-more" />}
-        </div>
-      </div>
+        <dl className="ka-pr-d-facts">
+          <div>
+            <dt>อ้างอิงใบสั่งซื้อ</dt>
+            <dd>
+              {poCode && poHref ? (
+                <Link href={poHref} className="ka-pr-d-facts__link">
+                  {poCode} →<span className="sr-only"> เปิดใบสั่งซื้อ</span>
+                </Link>
+              ) : (
+                '-'
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>วันที่รับ</dt>
+            <dd className="numeric">{formatThaiDate(receipt.entry_date)}</dd>
+          </div>
+          <div className="ka-pr-d-facts__sup">
+            <dt>ผู้จำหน่าย</dt>
+            <dd className="ka-pr-d-facts__strong">{supplierName}</dd>
+          </div>
+          <div className="ka-pr-d-facts__vat">
+            <dt>รูปแบบ VAT</dt>
+            <dd>{vatTypeText(receipt.vat_type, vatRate)}</dd>
+          </div>
+          <div>
+            <dt>ยอดรวมทั้งสิ้น</dt>
+            <dd className="ka-pr-d-facts__strong numeric">{formatBaht(vat.total)}</dd>
+          </div>
+          <div className="ka-pr-d-facts__wide">
+            <dt>หมายเหตุ</dt>
+            <dd className="ka-po-pre">{receipt.purchase_receipt_detail?.trim() || '-'}</dd>
+          </div>
+        </dl>
+      </section>
 
       {status === 'rejected' && (
-        <div className="ka-banner ka-pr-outcome--neutral ka-po-cancelled" role="note">
+        <div ref={cancelNote} tabIndex={-1} className="ka-banner ka-pr-outcome--neutral ka-po-cancelled" role="note">
           <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12" />
           </svg>
@@ -231,164 +353,138 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
         </div>
       )}
 
-      <div className="ka-po-grid">
-        <div className="ka-po-stack">
-          <section className="ka-card" aria-labelledby="pr-doc">
-            <div className="ka-po-chd">
-              <h2 id="pr-doc" className="ka-po-h2">ข้อมูลเอกสาร</h2>
-            </div>
-            <div className="ka-po-cp">
-              <dl className="ka-po-dl">
-                <div>
-                  <dt>อ้างอิงใบสั่งซื้อ</dt>
-                  <dd>
-                    {poCode ? (
-                      <Link href={`/admin/purchase-orders/${receipt.purchase_order_id}`} className="ka-pr-pochip">
-                        {poCode} →<span className="sr-only"> เปิดใบสั่งซื้อ</span>
-                      </Link>
-                    ) : (
-                      '-'
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>วันที่รับ</dt>
-                  <dd className="numeric">{formatThaiDate(receipt.entry_date)}</dd>
-                </div>
-                <div>
-                  <dt>รูปแบบ VAT</dt>
-                  <dd>{vatTypeText(receipt.vat_type, vatRate)}</dd>
-                </div>
-                <div>
-                  <dt>ผู้จำหน่าย</dt>
-                  <dd className="ka-po-strong">{supplierName}</dd>
-                </div>
-                <div className="ka-pr-dl__wide">
-                  <dt>หมายเหตุ</dt>
-                  <dd className="ka-po-pre">{receipt.purchase_receipt_detail?.trim() || '-'}</dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-
-          <section className="ka-card ka-po-clip" aria-labelledby="pr-items">
-            <div className="ka-po-chd">
-              <h2 id="pr-items" className="ka-po-h2">รายการที่รับ</h2>
-              <span className="ka-po-cap numeric">{lines.length.toLocaleString('th-TH')} รายการ</span>
-            </div>
-            {lines.length === 0 ? (
-              <p className="ka-po-cp ka-po-cap">ไม่มีรายการที่รับ</p>
+      {work && (
+        <section className="ka-card ka-pr-d-now ka-po-noprint" aria-labelledby="pr-now">
+          <div className="ka-pr-d-now__main">
+            <h2 id="pr-now" ref={workHeading} tabIndex={-1} className="ka-pr-d-now__k">
+              {work === 'pending' ? 'รออนุมัติ · อนุมัติแล้วสต็อกจะเพิ่ม' : 'เพิ่มเข้าสต็อกแล้ว'}
+            </h2>
+            <p className={`ka-pr-d-now__v numeric${work === 'approved' ? ' ka-pr-d-now__v--ok' : ''}`}>
+              {lines.length.toLocaleString('th-TH')} รายการ
+            </p>
+            {work === 'pending' ? (
+              <p className="ka-po-cap ka-pr-d-now__note">หลังอนุมัติจะแก้ไขใบนี้ไม่ได้</p>
             ) : (
-              <div className="ka-po-tw">
-                <table className="ka-po-it ka-pr-it">
-                  <caption className="sr-only">รายการที่รับใน {code}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">วัตถุดิบ</th>
-                      <th scope="col" className="ka-po-r">จำนวนรับ</th>
-                      <th scope="col" className="ka-po-r ka-po-it__price">ราคา/หน่วย</th>
-                      <th scope="col" className="ka-po-r">รวม (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.map((line, index) => {
-                      const unit = line.productUnit?.product_unit_name ?? '';
-                      const name = line.material?.material_name ?? line.purchaseOrderList?.material?.material_name ?? '-';
-                      return (
-                        <tr key={line.purchase_receipt_list_id ?? `${line.purchase_order_list_id}-${index}`}>
-                          <th scope="row" className="ka-po-it__name">{name}</th>
-                          <td className="ka-po-r numeric ka-po-it__qty">
-                            {Number(line.purchase_receipt_list_qty).toLocaleString('th-TH')} {unit}{' '}
-                            <span className="ka-po-cap">× {formatBaht(Number(line.purchase_receipt_list_price))}</span>
-                          </td>
-                          <td className="ka-po-r numeric ka-po-it__price">{formatMoney(Number(line.purchase_receipt_list_price))}</td>
-                          <td className="ka-po-r numeric ka-po-it__sum ka-po-strong">{formatMoney(receiptLineTotal(line))}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <dl className="ka-po-tot">
-              <div>
-                <dt>ยอดก่อน VAT</dt>
-                <dd className="numeric">{formatBaht(vat.subtotal)}</dd>
-              </div>
-              <div>
-                <dt>{receipt.vat_type === 'include' ? `VAT ${vatRate}% (รวมในราคาแล้ว)` : receipt.vat_type === 'exclude' ? `VAT ${vatRate}%` : 'VAT'}</dt>
-                <dd className="numeric">{receipt.vat_type === 'include' || receipt.vat_type === 'exclude' ? formatBaht(vat.vatAmount) : 'ไม่คิด'}</dd>
-              </div>
-              <div className="ka-po-tot__g">
-                <dt>ยอดรวมทั้งสิ้น</dt>
-                <dd className="numeric">{formatBaht(vat.total)}</dd>
-              </div>
-            </dl>
-          </section>
-        </div>
-
-        <aside className="ka-po-aside" aria-label="สรุป ผลต่อสต็อก และประวัติ">
-          <section className="ka-card ka-po-cp" aria-labelledby="pr-total-label">
-            <p id="pr-total-label" className="ka-po-cap ka-po-strong">ยอดรวมทั้งสิ้น</p>
-            <p className="ka-po-big numeric">{formatBaht(vat.total)}</p>
-            <p className="ka-po-cap numeric">ก่อน VAT {formatBaht(vat.subtotal)}</p>
-            {order && (
-              <div className="ka-po-progress ka-pr-split">
-                {progress && (
-                  <>
-                    <div className="ka-po-progress__row">
-                      <span className="ka-po-cap">ใบสั่งซื้อนี้รับแล้ว</span>
-                      <b className="numeric">
-                        {progress.received.toLocaleString('th-TH')} / {progress.ordered.toLocaleString('th-TH')} {progress.unit}
-                      </b>
-                    </div>
-                    <div
-                      className={`ka-po-meter${progress.received < progress.ordered ? ' ka-pr-meter--partial' : ''}`}
-                      role="progressbar"
-                      aria-label="ใบสั่งซื้อนี้รับแล้ว"
-                      aria-valuemin={0}
-                      aria-valuemax={progress.ordered}
-                      aria-valuenow={progress.received}
-                      aria-valuetext={`${progress.received} จาก ${progress.ordered} ${progress.unit}`}
-                    >
-                      <i style={{ width: `${progress.ordered ? Math.min(100, (progress.received / progress.ordered) * 100) : 0}%` }} />
-                    </div>
-                  </>
-                )}
-                <p className="ka-po-cap ka-pr-postatus">
-                  สถานะใบสั่งซื้อตอนนี้: <b>{statusLabel(order.purchase_order_status)}</b>
+              approval && (
+                <p className="ka-po-cap ka-pr-d-now__note numeric">
+                  อนุมัติเมื่อ {formatThaiDate(approval.at)}
+                  {approval.by ? ` โดย ${approval.by}` : ''}
                 </p>
-              </div>
+              )
             )}
-          </section>
+          </div>
+          {order && (
+            <div className="ka-pr-d-now__po">
+              {progress && (
+                <>
+                  <div className="ka-pr-d-now__pol">
+                    <p className="ka-po-cap">
+                      {poName} รับแล้ว{work === 'pending' ? ' (รวมใบนี้)' : ''}
+                    </p>
+                    <p className="ka-pr-d-now__fig numeric">
+                      {progress.received.toLocaleString('th-TH')} / {progress.ordered.toLocaleString('th-TH')} {progress.unit}
+                    </p>
+                  </div>
+                  <div
+                    className="ka-pr-d-meter"
+                    role="progressbar"
+                    aria-label={`${poName} รับแล้ว`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressPercent(progress)}
+                    aria-valuetext={`${progress.received.toLocaleString('th-TH')} จาก ${progress.ordered.toLocaleString('th-TH')} ${progress.unit}`}
+                  >
+                    <i style={{ width: `${progressPercent(progress)}%` }} />
+                  </div>
+                </>
+              )}
+              <p className="ka-po-cap ka-pr-d-now__st">
+                สถานะใบสั่งซื้อตอนนี้: <b>{statusLabel(order.purchase_order_status)}</b>
+              </p>
+            </div>
+          )}
+          {buttons.length > 0 && <div className="ka-pr-d-now__go">{buttons}</div>}
+        </section>
+      )}
 
-          <section className="ka-card ka-po-cp" aria-labelledby="pr-stock">
-            <h2 id="pr-stock" className="ka-po-h2 ka-po-h2--gap">ผลต่อสต็อก</h2>
-            {status === 'rejected' ? (
-              <p className="ka-po-cap">ไม่มีผลต่อสต็อก ใบรับนี้ถูกยกเลิกแล้ว</p>
-            ) : (
-              <>
-                <ul className="ka-pr-stock">
-                  {lines.map((line, index) => (
-                    <li key={line.purchase_receipt_list_id ?? `${line.purchase_order_list_id}-${index}`}>
-                      <span>{line.material?.material_name ?? line.purchaseOrderList?.material?.material_name ?? '-'}</span>
-                      <b className={`numeric ${status === 'approved' ? 'ka-pr-stock--in' : 'ka-pr-stock--wait'}`}>
-                        +{Number(line.purchase_receipt_list_qty).toLocaleString('th-TH')} {line.productUnit?.product_unit_name ?? ''}
-                      </b>
-                    </li>
-                  ))}
-                </ul>
-                <p className="ka-po-cap">{status === 'approved' ? 'เพิ่มเข้าสต็อกแล้วเมื่ออนุมัติ' : 'จะเพิ่มเมื่ออนุมัติ'}</p>
-              </>
-            )}
-          </section>
+      <section className="ka-card ka-po-clip ka-pr-d-items" aria-labelledby="pr-items">
+        <div className="ka-pr-d-chd">
+          <h2 id="pr-items" className="ka-pr-d-h2">รายการที่รับ</h2>
+          <span className="ka-po-cap numeric">{lines.length.toLocaleString('th-TH')} รายการ</span>
+        </div>
+        {lines.length === 0 ? (
+          <p className="ka-po-cp ka-po-cap">ไม่มีรายการที่รับ</p>
+        ) : (
+          <div className="ka-pr-d-tw">
+            <table className="ka-po-it ka-pr-d-it">
+              <caption className="sr-only">รายการที่รับและผลต่อสต็อกใน {code}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">วัตถุดิบ</th>
+                  <th scope="col" className="ka-po-r">จำนวนรับ</th>
+                  <th scope="col" className="ka-po-r ka-pr-d-it__price">ราคา/หน่วย</th>
+                  <th scope="col" className="ka-po-r">รวม (บาท)</th>
+                  <th scope="col" className="ka-po-r ka-pr-d-it__fx">ผลต่อสต็อก</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line, index) => {
+                  const unit = line.productUnit?.product_unit_name ?? '';
+                  const name = line.material?.material_name ?? line.purchaseOrderList?.material?.material_name ?? '-';
+                  const qty = Number(line.purchase_receipt_list_qty);
+                  const price = Number(line.purchase_receipt_list_price);
+                  const effect = stockEffect(status, qty, unit);
+                  return (
+                    <tr key={line.purchase_receipt_list_id ?? `${line.purchase_order_list_id}-${index}`}>
+                      <th scope="row" className="ka-po-it__name ka-pr-d-it__name">{name}</th>
+                      <td className="ka-po-r numeric ka-po-it__qty">
+                        {qty.toLocaleString('th-TH')} {unit}
+                        <span className="ka-pr-d-it__qp"> × {formatBaht(price)}</span>
+                        <span className="ka-pr-d-it__fxs">
+                          {' · '}
+                          <b className={`ka-pr-d-fx ka-pr-d-fx--${effect.tone}`}>{effect.short}</b>
+                        </span>
+                      </td>
+                      <td className="ka-po-r numeric ka-pr-d-it__price">{formatMoney(price)}</td>
+                      <td className="ka-po-r numeric ka-po-it__sum ka-po-strong">{formatMoney(receiptLineTotal(line))}</td>
+                      <td className={`ka-po-r numeric ka-pr-d-it__fx ka-pr-d-fx ka-pr-d-fx--${effect.tone}`}>{effect.text}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <dl className="ka-po-tot">
+          <div>
+            <dt>ยอดก่อน VAT</dt>
+            <dd className="numeric">{formatBaht(vat.subtotal)}</dd>
+          </div>
+          <div>
+            <dt>{receipt.vat_type === 'include' ? `VAT ${vatRate}% (รวมในราคาแล้ว)` : receipt.vat_type === 'exclude' ? `VAT ${vatRate}%` : 'VAT'}</dt>
+            <dd className="numeric">{receipt.vat_type === 'include' || receipt.vat_type === 'exclude' ? formatBaht(vat.vatAmount) : 'ไม่คิด'}</dd>
+          </div>
+          <div className="ka-po-tot__g">
+            <dt>ยอดรวมทั้งสิ้น</dt>
+            <dd className="numeric">{formatBaht(vat.total)}</dd>
+          </div>
+        </dl>
+      </section>
 
-          <section className="ka-card ka-po-cp ka-po-noprint" aria-labelledby="pr-history">
-            <h2 id="pr-history" className="ka-po-h2 ka-po-h2--gap">ประวัติ</h2>
-            <DocumentHistoryPanel key={historyKey} endpoint={`/purchase-receipt/${id}/history`} variant="timeline" onEntries={setHistory} documentLabel={receipt.purchase_receipt_code || undefined} />
-          </section>
-        </aside>
-      </div>
+      {/* One panel at every width (R7): a phone folds it, so the history loads once per visit. */}
+      <details className="ka-card ka-pr-d-fold ka-po-noprint" open={!phone}>
+        <summary>
+          <h2 id="pr-history" className="ka-pr-d-h2">ประวัติเอกสาร</h2>
+          {/* R8 "ประวัติเอกสาร · ล่าสุด: …" (owner, 2026-12-02 D7); the space before "·" keeps it apart for screen readers. */}
+          {latestAction && <span className="ka-po-cap"> · ล่าสุด: {latestAction}</span>}
+          <svg className="ka-pr-d-fold__chev" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+        <div className="ka-pr-d-fold__body ka-pr-d-hist">
+          <DocumentHistoryPanel key={historyKey} endpoint={`/purchase-receipt/${id}/history`} variant="timeline" limit={3} onEntries={setHistory} documentLabel={receipt.purchase_receipt_code || undefined} />
+        </div>
+      </details>
 
       <ConfirmDialog
         isOpen={confirmApprove}
@@ -418,6 +514,7 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
             // The same call as DocumentCancellationAction: POST /purchase-receipt/{id}/reject.
             await axiosInstance.post(`/purchase-receipt/${id}/reject`, { reason });
             toast({ message: `ยกเลิกใบรับสินค้า ${code} แล้ว`, tone: 'success' });
+            focusNext.current = 'rejected';
             changed();
           }}
         />

@@ -93,17 +93,128 @@ input.ka-pr-price__in { width: 84px; min-height: 32px; height: 32px; padding: 0 
 /* Unit names come from master data and can be long; quantities wrap instead of pushing out. */
 .ka-pr .ka-po-progress__row > b, .ka-pr .ka-po-sum__l > span:last-child { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 
-/* Detail */
+/* Kept: payment-receipts/components/receipt-detail.tsx still uses this class (R11). */
 .ka-pr-dl__wide { grid-column: span 2; }
-.ka-pr-split { padding-top: 14px; border-top: 1px solid var(--border); }
-.ka-pr-postatus { margin-top: 6px; }
-.ka-pr-postatus b { color: var(--ink); font-weight: 600; }
-.ka-pr-stock { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
-.ka-pr-stock > li { display: flex; justify-content: space-between; gap: 12px; font: 400 15px/24px var(--ka-font); color: var(--ink); }
-.ka-pr-stock > li > span { min-width: 0; overflow-wrap: anywhere; }
-.ka-pr-stock > li > b { flex: 0 1 auto; min-width: 0; max-width: 60%; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-.ka-pr-stock--in { color: var(--success); }
-.ka-pr-stock--wait { color: var(--ink-muted); }
+
+/* ---------- Detail (TASK-0386: one column; canvas 5nV4H4LCEjhULnoizVoFjH row 3, RcPending / RcApproved / RcPhone).
+   Its classes are ka-pr-d-*: payment-receipts.css also styles ka-pr-* (ka-pr-facts, -meter, -chd, -tw), and both
+   stylesheets stay loaded once both pages were opened (so the page root has no `ka-pr` either). Nothing here sticks or
+   scrolls inside itself (R1). ---------- */
+.ka-po.ka-pr-d { box-sizing: border-box; width: 100%; max-width: 1180px; margin-inline: auto; gap: 20px; }
+.ka-pr-d-h2 { margin: 0; color: var(--ink); font: 600 19px/28px var(--ka-font); }
+
+/* Header card: code, status, title and the facts row (R2). */
+.ka-pr-d-head { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
+.ka-pr-d-dh { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ka-pr-d-dh__main { display: flex; flex: 1 1 320px; flex-direction: column; gap: 4px; min-width: 0; }
+.ka-pr-d-dh__id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ka-pr-d-dh__code { color: var(--ink-muted); font: 600 15px/24px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-pr-d-dh__name { margin: 0; color: var(--ink); font: 700 24px/36px var(--ka-font); overflow-wrap: anywhere; }
+.ka-pr-d-dh__sub { overflow-wrap: anywhere; }
+.ka-pr-d-dh__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ka-pr-d-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.ka-pr-d-facts dt { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-pr-d-facts dd { margin: 0; color: var(--ink); font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-pr-d-facts dd.ka-pr-d-facts__strong { font-weight: 600; }
+.ka-pr-d-facts__wide { grid-column: 1 / -1; }
+.ka-pr-d-facts__link { color: var(--brand-ink); font-weight: 600; text-decoration: none; border-radius: var(--radius-sm); }
+.ka-pr-d-facts__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ka-pr-d-facts__link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-pr-d .ka-po-cancelled:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Work card: what the receipt does to stock | the order's progress | the buttons (R3, R4). */
+/* Flex, not an auto-fit grid: the buttons that wrap onto their own row (card under 904px inside: 834-1280 with the sidebar) sit at its right end,
+   one artboard track wide, instead of alone in the left half (owner, TASK-0386 D9). */
+.ka-pr-d-now { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; padding: 20px 24px; }
+.ka-pr-d-now > * { flex: 1 1 280px; min-width: 0; }
+.ka-pr-d-now > .ka-pr-d-now__go { max-width: 345px; margin-left: auto; }
+.ka-pr-d-now__main, .ka-pr-d-now__po { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ka-pr-d-now__k { margin: 0; color: var(--ink); font: 600 13px/20px var(--ka-font); border-radius: var(--radius-sm); }
+.ka-pr-d-now__k:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-pr-d-now__v { margin: 0; color: var(--ink); font: 700 28px/36px var(--ka-font); }
+.ka-pr-d-now__v--ok { color: var(--success); }
+.ka-pr-d-now__pol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ka-pr-d-now__pol > p { overflow-wrap: anywhere; }
+.ka-pr-d-now__fig { margin: 0; color: var(--ink); font: 600 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-pr-d-now__st b { color: var(--ink); font-weight: 600; }
+.ka-pr-d-meter { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-pr-d-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.ka-pr-d-now__go { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ka-pr-d-now__go .ka-btn { flex: 0 1 auto; height: auto; min-height: var(--touch-target); white-space: normal; text-align: center; }
+.ka-pr-d-now__go .ka-pr-d-now__main-btn { flex: 1 1 160px; }
+
+/* Lines: the stock effect is a column of the table (R6). The table never scrolls sideways (D4): below 1024 the
+   price joins the quantity, below 640 each line becomes a row of text (the shared ka-po-it rules). */
+.ka-pr-d-chd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; padding: 16px 24px; }
+.ka-pr-d-tw { position: relative; }
+.ka-po-it.ka-pr-d-it { min-width: 0; }
+.ka-pr-d-it th, .ka-pr-d-it td { padding: 12px 16px; vertical-align: top; }
+.ka-pr-d-it th:first-child, .ka-pr-d-it td:first-child { padding-left: 24px; }
+.ka-pr-d-it th:last-child, .ka-pr-d-it td:last-child { padding-right: 24px; }
+.ka-pr-d-it thead th { padding-top: 12px; padding-bottom: 12px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
+.ka-pr-d-it tbody th.ka-pr-d-it__name { font-weight: 600; }
+.ka-pr-d-it__qp, .ka-pr-d-it__fxs { display: none; }
+/* Scoped to the table: the shared `.ka-po-it td` font shorthand would otherwise reset the weight. */
+.ka-pr-d-it .ka-pr-d-fx--warning { color: var(--warning); font-weight: 600; }
+.ka-pr-d-it .ka-pr-d-fx--success { color: var(--success); font-weight: 600; }
+.ka-pr-d-it .ka-pr-d-fx--muted { color: var(--ink-muted); }
+/* Room for "ไม่มีผลต่อสต็อก" on one line: the browser splits that word badly when it has to wrap. */
+.ka-pr-d-it td.ka-pr-d-it__fx { min-width: 150px; }
+
+/* History: one panel at every width, folded on a phone (R7, R8). */
+.ka-pr-d-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 20px 24px; list-style: none; cursor: pointer; }
+.ka-pr-d-fold[open] > summary { padding-bottom: 12px; }
+.ka-pr-d-fold > summary::-webkit-details-marker { display: none; }
+.ka-pr-d-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-card); }
+.ka-pr-d-fold__chev { width: 18px; height: 18px; flex: none; margin-left: auto; color: var(--ink-muted); transition: transform var(--ka-base) var(--ka-ease); }
+.ka-pr-d-fold[open] .ka-pr-d-fold__chev { transform: rotate(180deg); }
+.ka-pr-d-fold__body { padding: 0 24px 20px; }
+.ka-pr-d-hist .ka-tl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+@media (prefers-reduced-motion: reduce) { .ka-pr-d-fold__chev { transition: none; } }
+
+@media (max-width: 1023px) {
+  .ka-pr-d-it .ka-pr-d-it__price { display: none; }
+  .ka-pr-d-it__qp { display: inline; }
+  /* A long unit name wraps inside the quantity cell instead of squeezing the material name. */
+  .ka-pr-d-it tbody th.ka-pr-d-it__name { min-width: 180px; }
+}
+@media (max-width: 639px) {
+  .ka-po.ka-pr-d { gap: 16px; }
+  .ka-pr-d-head { gap: 12px; padding: 16px; }
+  /* The ⋯ button keeps its place beside the title; a labelled print button (rejected) drops below it. */
+  .ka-pr-d-dh { gap: 12px; }
+  .ka-pr-d-dh__main { flex-basis: 200px; gap: 12px; }
+  .ka-pr-d-dh__code, .ka-pr-d-dh__sub { display: none; }
+  .ka-pr-d-dh__name { font-size: 22px; line-height: 32px; }
+  .ka-pr-d-dh__acts { flex: none; }
+  .ka-pr-d-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding-top: 12px; }
+  .ka-pr-d-facts__sup { grid-column: 1 / -1; order: -1; }
+  .ka-pr-d-facts__vat { display: none; }
+  /* The card's parts stack in RcPhone's order: heading, count, the order's line and bar, the note, buttons. */
+  .ka-pr-d-now { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; padding: 16px; }
+  .ka-pr-d-now__main, .ka-pr-d-now__po { display: contents; }
+  .ka-pr-d-now__k { order: 1; }
+  .ka-pr-d-now__v { order: 2; margin-top: -6px; font-size: 24px; line-height: 32px; }
+  .ka-pr-d-now__pol { order: 3; display: block; }
+  .ka-pr-d-now__pol > p { display: inline; }
+  .ka-pr-d-now__fig { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+  .ka-pr-d-now__fig::before { content: " "; }
+  .ka-pr-d-meter { order: 4; }
+  .ka-pr-d-now__note { order: 5; }
+  .ka-pr-d-now__st { display: none; }
+  .ka-pr-d-now > .ka-pr-d-now__go { order: 6; flex: none; flex-direction: column; max-width: none; margin-left: 0; }
+  .ka-pr-d-now__go .ka-btn, .ka-pr-d-now__go .ka-pr-d-now__main-btn { flex: none; width: 100%; }
+  .ka-pr-d-chd { padding: 14px 16px; }
+  .ka-pr-d-it tbody tr { border-top: 1px solid var(--border); border-bottom: 0; }
+  .ka-pr-d-it th:first-child, .ka-pr-d-it td:first-child, .ka-pr-d-it th:last-child, .ka-pr-d-it td:last-child { padding: 0; }
+  .ka-pr-d-it .ka-pr-d-it__fx { display: none; }
+  .ka-pr-d-it__fxs { display: inline; }
+  .ka-pr-d-it tbody th.ka-pr-d-it__name { min-width: 0; }
+  .ka-pr-d-fold > summary { min-height: 52px; padding: 0 16px; }
+  .ka-pr-d-fold[open] > summary { padding-bottom: 0; }
+  .ka-pr-d-fold__body { padding: 0 16px 16px; }
+  .ka-pr-d-hist .ka-tl { display: flex; gap: 10px; }
+}
 
 @media (max-width: 1023px) {
   .ka-pr-rh { display: none; }

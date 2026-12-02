@@ -133,3 +133,60 @@ export function vatShortText(vatType: string | undefined): string {
   if (vatType === 'exclude') return 'แยก VAT';
   return 'ไม่คิด VAT';
 }
+
+// ---------- detail page (TASK-0386: one column, the stock effect in the table) ----------
+
+/** Which work card the detail shows: none for a cancelled receipt, or for a pending one nobody here may act on (D5). */
+export type ReceiptWork = 'pending' | 'approved' | null;
+
+export function receiptWork(status: string | undefined, may: { approve: boolean; edit: boolean }): ReceiptWork {
+  if (status === 'pending') return may.approve || may.edit ? 'pending' : null;
+  if (status === 'approved') return 'approved';
+  return null;
+}
+
+export interface StockEffect {
+  /** The table's "ผลต่อสต็อก" cell. */
+  text: string;
+  /** The shorter phone line. */
+  short: string;
+  tone: 'warning' | 'success' | 'muted';
+}
+
+/** What a receipt line does to stock: added on approval, added already, or nothing once cancelled. */
+export function stockEffect(status: string | undefined, qty: number, unit: string): StockEffect {
+  const amount = `+${qty.toLocaleString('th-TH')}${unit ? ` ${unit}` : ''}`;
+  if (status === 'approved') return { text: `${amount} เพิ่มแล้ว`, short: 'เพิ่มสต็อกแล้ว', tone: 'success' };
+  if (status === 'pending') return { text: `${amount} เมื่ออนุมัติ`, short: '+สต็อกเมื่ออนุมัติ', tone: 'warning' };
+  return { text: 'ไม่มีผลต่อสต็อก', short: 'ไม่มีผลต่อสต็อก', tone: 'muted' };
+}
+
+/**
+ * "รับสินค้าเพิ่มจาก …" (D2): an approved receipt whose order still takes goods, for someone who may receive.
+ * Without the order's status (it did not load) the button stays away rather than lead to a refusal.
+ */
+export function canReceiveMore(receiptStatus: string | undefined, orderStatus: string | undefined, mayAdd: boolean): boolean {
+  return receiptStatus === 'approved' && mayAdd && (orderStatus === 'active' || orderStatus === 'partial');
+}
+
+/** The share of the order received, rounded, for the progress bar. */
+export function progressPercent(progress: Progress): number {
+  if (!progress.ordered) return 0;
+  return Math.round(Math.min(100, Math.max(0, (progress.received / progress.ordered) * 100)));
+}
+
+interface HistoryLine {
+  action: string;
+  created_at: string;
+  actor_name?: string | null;
+}
+
+const ID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** When and by whom the receipt was approved, from its history (newest first); null when it is not there. */
+export function approvalEntry(entries: readonly HistoryLine[]): { at: string; by: string | null } | null {
+  const entry = entries.find((item) => item.action === 'approved');
+  if (!entry) return null;
+  const name = entry.actor_name?.trim();
+  return { at: entry.created_at, by: name && !ID_ONLY.test(name) ? name : null };
+}
