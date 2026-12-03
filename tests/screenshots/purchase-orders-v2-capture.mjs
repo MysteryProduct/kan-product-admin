@@ -194,7 +194,7 @@ for (const vat of ['none', 'include', 'exclude']) {
   const baseAmount = LINES.reduce((sum, line) => sum + line.qty * line.price, 0);
   check(`create ${vat}: saved base and VAT = old calculation`, stored.base === toMoney(baseAmount) && stored.vat === expected.vat && stored.vat_type === vat, JSON.stringify({ stored, expected }));
   check(`create ${vat}: page total = old total`, shown.replace(/[฿,\s]/g, '') === expected.total.toFixed(2), `${shown} vs ${expected.total}`);
-  check(`create ${vat}: detail shows total`, (await page.locator('.ka-po-aside .ka-po-big').innerText()).replace(/[฿,\s]/g, '') === storedSummary.total.toFixed(2));
+  check(`create ${vat}: detail shows total`, (await page.locator('.ka-po-d-now__v').innerText()).replace(/[฿,\s]/g, '') === storedSummary.total.toFixed(2));
   check(`create ${vat}: status pending`, saved.purchase_order_status === 'pending');
   const toast = await page.locator('.ka-toasts').innerText().catch(() => '');
   check(`create ${vat}: toast names the PO`, toast.includes(`สร้างใบสั่งซื้อ ${saved.purchase_order_code} แล้ว`), toast.trim());
@@ -291,7 +291,7 @@ if (completedId) {
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await page.emulateMedia({ media: 'print' });
-  const ink = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark'), color: getComputedStyle(document.querySelector('.ka-po-title')).color }));
+  const ink = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark'), color: getComputedStyle(document.querySelector('.ka-po-d-dh__name')).color }));
   check('print from dark: light theme while printing', !ink.dark, JSON.stringify(ink));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   check('print from dark: theme restored after', await page.evaluate(() => document.documentElement.classList.contains('dark')));
@@ -308,9 +308,9 @@ await page.getByRole('dialog').getByRole('button', { name: 'อนุมัต�
 await settle(1500);
 const approved = (await apiGet(`/purchase-order/${created.exclude.id}`)).data;
 check('approve: status active', approved.purchase_order_status === 'active', approved.purchase_order_status);
-check('approve: stays on the page with the new badge', page.url().endsWith(created.exclude.id) && (await page.locator('.ka-po-idrow').innerText()).includes('อนุมัติแล้ว · รอรับ'));
+check('approve: stays on the page with the new badge', page.url().endsWith(created.exclude.id) && (await page.locator('.ka-po-d-dh__id').innerText()).includes('อนุมัติแล้ว · รอรับ'));
 check('approve: toast', (await page.locator('.ka-toasts').innerText()).includes(`อนุมัติใบสั่งซื้อ ${created.exclude.code} แล้ว`));
-check('approve: step "รับสินค้า" is current', (await page.locator('.ka-po-st[aria-current=step]').innerText()).includes('รับสินค้า'));
+check('approve: step "รับสินค้า" is current', (await page.locator('.ka-po-d-step[aria-current=step]').innerText()).includes('รับสินค้า'));
 await shot('flow-approved-1440');
 
 // ---------- Flow 3: edit the pending include order (quantity 3 → 5 on line 1) ----------
@@ -335,7 +335,7 @@ notes.edit = { expected: editExpected, sent: editBody && { subtotal: editBody.pu
 check('edit: PATCH body totals = old calculation', editBody && editBody.purchase_order_total === editExpected.total && editBody.purchase_order_vat_amount === editExpected.vat, JSON.stringify(notes.edit));
 check('edit: PATCH body keys as before', editBody && JSON.stringify(Object.keys(editBody)) === JSON.stringify(['purchase_order_id', 'purchase_order_name', 'purchase_order_detail', 'supplier_id', 'vat_type', 'purchase_order_subtotal', 'purchase_order_vat_amount', 'update_by', 'purchase_order_total', 'purchaseOrderLists']), JSON.stringify(Object.keys(editBody ?? {})));
 check('edit: saved quantity 5', orderQty(edited) === 5, String(orderQty(edited)));
-check('edit: detail shows the new quantity', (await page.locator('.ka-po-it__qtyonly').allInnerTexts()).includes('5'), (await page.locator('.ka-po-it__qtyonly').allInnerTexts()).join(','));
+check('edit: detail shows the new quantity', (await page.locator('.ka-po-it__qty').allInnerTexts()).includes('5'), (await page.locator('.ka-po-it__qty').allInnerTexts()).join(','));
 // Review F6 was accepted by the owner: the saved order's page replaces the form, so after an edit
 // opened from the detail page one back shows that detail page again; what is checked is where save lands.
 check('edit (opened from detail): save lands on the order', new URL(page.url()).pathname === `/admin/purchase-orders/${created.include.id}`, page.url());
@@ -388,7 +388,7 @@ await settle(1500);
 const rejected = (await apiGet(`/purchase-order/${created.none.id}`)).data;
 check('cancel: status inactive', rejected.purchase_order_status === 'inactive', rejected.purchase_order_status);
 const banner = await page.locator('.ka-po-cancelled').innerText().catch(() => '');
-check('cancel: banner with reason, no steps', banner.includes('ใบสั่งซื้อนี้ถูกยกเลิก') && banner.includes('ทดสอบการยกเลิก') && (await page.locator('.ka-po-steps').count()) === 0, banner.replace(/\s+/g, ' '));
+check('cancel: banner with reason, no steps', banner.includes('ใบสั่งซื้อนี้ถูกยกเลิก') && banner.includes('ทดสอบการยกเลิก') && (await page.locator('.ka-po-d-steps').count()) === 0, banner.replace(/\s+/g, ' '));
 await shot('flow-cancelled-1440');
 
 // ---------- Flow 5: reorder from the completed order ----------

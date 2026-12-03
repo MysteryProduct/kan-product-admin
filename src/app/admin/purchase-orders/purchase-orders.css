@@ -130,25 +130,10 @@
 /* Detail */
 .ka-po-idrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ka-po-code--muted { color: var(--ink-muted); font-weight: 500; }
-.ka-po-title { margin-top: 4px; }
 .ka-po-more { width: var(--control-height); padding: 0; border: 1px solid var(--border-control); }
 .ka-po-cancelled { align-items: flex-start; }
 .ka-po-cancelled > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ka-po-cancelled__why { overflow-wrap: anywhere; color: var(--ink-muted); font-size: 14px; }
-.ka-po-steps { display: flex; margin: 0; padding: 20px 24px; list-style: none; }
-.ka-po-st { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; gap: 6px; min-width: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); text-align: center; }
-.ka-po-st::before { content: ""; position: absolute; top: 13px; left: -50%; right: 50%; height: 2px; background: var(--border); }
-.ka-po-st:first-child::before { display: none; }
-.ka-po-st--done::before, .ka-po-st--current::before { background: var(--success); }
-.ka-po-st > i { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--neutral-soft); color: var(--neutral); font: 600 13px/1 var(--ka-font); font-style: normal; }
-.ka-po-st--done > i { background: var(--success); color: var(--on-action); }
-.ka-po-st--current > i { background: var(--bg-surface); color: var(--action); box-shadow: inset 0 0 0 2px var(--action); }
-.ka-po-st--done, .ka-po-st--current { color: var(--ink); font-weight: 500; }
-.ka-po-st small { color: var(--ink-muted); font-size: 12px; font-weight: 400; }
-.ka-po-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
-.ka-po-dl dt { margin-bottom: 2px; color: var(--ink-muted); font: 500 13px/20px var(--ka-font); }
-.ka-po-dl dd { margin: 0; font: 400 15px/24px var(--ka-font); color: var(--ink); overflow-wrap: anywhere; }
-.ka-po-dl__full { grid-column: 1 / -1; }
 .ka-po-pre { white-space: pre-line; }
 .ka-po-it { width: 100%; min-width: 560px; border-collapse: collapse; }
 .ka-po-it th, .ka-po-it td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--border); font: 400 15px/24px var(--ka-font); color: var(--ink); text-align: left; }
@@ -156,15 +141,143 @@
 .ka-po-it th:first-child, .ka-po-it td:first-child { padding-left: 24px; }
 .ka-po-it .ka-po-r { text-align: right; }
 .ka-po-it__name { font-weight: 400; overflow-wrap: anywhere; }
-.ka-po-it__qp, .ka-po-it__recvlab { display: none; }
 .ka-po-tot { display: flex; flex-direction: column; gap: 6px; width: min(360px, 100%); margin: 0 0 0 auto; padding: 16px 24px 20px; }
 .ka-po-tot > div { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-muted); font: 400 15px/24px var(--ka-font); }
 .ka-po-tot dd { margin: 0; }
 .ka-po-tot > .ka-po-tot__g { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--ink); font-size: 17px; font-weight: 700; }
-.ka-po-progress { margin-top: 16px; }
 .ka-po-progress__row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 14px; }
 .ka-po-meter { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--neutral-soft); }
 .ka-po-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
+
+/* ---------- Detail (TASK-0385: one column; canvas 5nV4H4LCEjhULnoizVoFjH row 2, PoMain / PoPending / PoPhone).
+   Its classes are ka-po-d-*, used by po-detail.tsx alone: the ka-po-* parts above are shared with the form, the
+   receipt and invoice pages (R11). Nothing here sticks or scrolls inside itself (R1). ---------- */
+.ka-po.ka-po-d { box-sizing: border-box; width: 100%; max-width: 1180px; margin-inline: auto; gap: 20px; }
+.ka-po-d-h2 { margin: 0; color: var(--ink); font: 600 19px/28px var(--ka-font); }
+
+/* Header card: code, status, title and the facts row (R2). */
+.ka-po-d-head { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
+.ka-po-d-dh { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ka-po-d-dh__main { display: flex; flex: 1 1 320px; flex-direction: column; gap: 4px; min-width: 0; }
+.ka-po-d-dh__id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ka-po-d-dh__code { color: var(--ink-muted); font: 600 15px/24px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-po-d-dh__name { margin: 0; color: var(--ink); font: 700 24px/36px var(--ka-font); overflow-wrap: anywhere; border-radius: var(--radius-sm); }
+.ka-po-d-dh__name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-po-d-dh__sub { overflow-wrap: anywhere; }
+.ka-po-d-dh__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ka-po-d-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.ka-po-d-facts dt { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-po-d-facts dd { margin: 0; color: var(--ink); font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-po-d-facts dd.ka-po-d-facts__strong { font-weight: 600; }
+.ka-po-d-facts__wide { grid-column: 1 / -1; }
+.ka-po-d .ka-po-cancelled:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Work card: the status figure | the four steps | the buttons (R3, R4, R5, R13). Flex, not PoMain's auto-fit grid:
+   below 904px inside (834-1280 with the sidebar) the buttons wrap to the right end of their own row (D4). */
+.ka-po-d-now { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; padding: 20px 24px; }
+.ka-po-d-now > * { flex: 1 1 280px; min-width: 0; }
+.ka-po-d-now > .ka-po-d-now__go { max-width: 345px; margin-left: auto; }
+.ka-po-d-now__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ka-po-d-now__k { margin: 0; color: var(--ink); font: 600 13px/20px var(--ka-font); border-radius: var(--radius-sm); }
+.ka-po-d-now__k:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-po-d-now__v { margin: 0; color: var(--ink); font: 700 28px/36px var(--ka-font); overflow-wrap: anywhere; }
+.ka-po-d-meter { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-po-d-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.ka-po-d-now__at { display: none; margin: 0; color: var(--ink); font: 600 15px/24px var(--ka-font); }
+.ka-po-d-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ka-po-d-step { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink); font: 500 13px/20px var(--ka-font); }
+.ka-po-d-step--current { font-weight: 600; }
+.ka-po-d-step--todo { color: var(--ink-muted); }
+.ka-po-d-step__bar { height: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.ka-po-d-step--done .ka-po-d-step__bar { background: var(--success); }
+.ka-po-d-step--current .ka-po-d-step__bar { background: var(--action); }
+.ka-po-d-step__name { overflow-wrap: anywhere; }
+.ka-po-d-step__short { display: none; }
+.ka-po-d-now__go { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ka-po-d-now__go .ka-btn { flex: 0 1 auto; height: auto; min-height: var(--touch-target); white-space: normal; text-align: center; }
+.ka-po-d-now__go .ka-po-d-now__main-btn { flex: 1 1 160px; }
+
+/* Lines (R6). The table never scrolls sideways (D3): below 1024 the unit joins the quantity, below 640 each line
+   becomes a row of text (the shared ka-po-it rules) with the price and what came in. */
+.ka-po-d-chd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; padding: 16px 24px; }
+.ka-po-d-tw { position: relative; }
+.ka-po-it.ka-po-d-it { min-width: 0; }
+.ka-po-d-it th, .ka-po-d-it td { padding: 12px 16px; vertical-align: top; }
+.ka-po-d-it th:first-child, .ka-po-d-it td:first-child { padding-left: 24px; }
+.ka-po-d-it th:last-child, .ka-po-d-it td:last-child { padding-right: 24px; }
+.ka-po-d-it thead th { padding-top: 12px; padding-bottom: 12px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
+.ka-po-d-it tbody th.ka-po-d-it__name { font-weight: 600; }
+.ka-po-d-it td.ka-po-it__qty, .ka-po-d-it td.ka-po-d-it__recv { white-space: nowrap; }
+.ka-po-d-it__u, .ka-po-d-it__qp, .ka-po-d-it__rs, .ka-po-d-it__baht { display: none; }
+/* Scoped to the table: the shared `.ka-po-it td` font shorthand would otherwise reset the weight. */
+.ka-po-d-it .ka-po-d-got--success { color: var(--success); font-weight: 600; }
+.ka-po-d-it .ka-po-d-got--warning { color: var(--warning); font-weight: 600; }
+.ka-po-d-it .ka-po-d-got--muted { color: var(--ink-muted); }
+/* PoMain's totals: label and a 140px figure, 4px apart, one rule above the grand total (the shared ka-po-tot is roomier). */
+.ka-po-d-items .ka-po-tot { gap: 4px; width: max-content; max-width: 100%; padding: 14px 24px 18px; }
+.ka-po-d-items .ka-po-tot > div { gap: 32px; }
+.ka-po-d-items .ka-po-tot dd { min-width: 140px; color: var(--ink); text-align: right; }
+.ka-po-d-items .ka-po-tot > .ka-po-tot__g { margin-top: 0; padding-top: 6px; font-size: 15px; }
+.ka-po-d-items .ka-po-tot__g dt { font-weight: 600; }
+
+/* History: one panel at every width, folded on a phone (R7, R8). */
+.ka-po-d-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 20px 24px; list-style: none; cursor: pointer; }
+.ka-po-d-fold[open] > summary { padding-bottom: 12px; }
+.ka-po-d-fold > summary::-webkit-details-marker { display: none; }
+.ka-po-d-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-card); }
+.ka-po-d-fold[open] .ka-po-d-fold__latest { display: none; }
+.ka-po-d-fold__chev { width: 18px; height: 18px; flex: none; margin-left: auto; color: var(--ink-muted); transition: transform var(--ka-base) var(--ka-ease); }
+.ka-po-d-fold[open] .ka-po-d-fold__chev { transform: rotate(180deg); }
+.ka-po-d-fold__body { padding: 0 24px 20px; }
+.ka-po-d-hist .ka-tl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+@media (prefers-reduced-motion: reduce) { .ka-po-d-fold__chev { transition: none; } }
+
+@media (max-width: 1023px) {
+  .ka-po-d-it .ka-po-d-it__unit { display: none; }
+  .ka-po-d-it__u { display: inline; }
+  /* A long unit name wraps inside the quantity cell instead of squeezing the material name. */
+  .ka-po-d-it td.ka-po-it__qty { min-width: 6.5em; white-space: normal; }
+  .ka-po-d-it tbody th.ka-po-d-it__name { min-width: 160px; }
+}
+@media (max-width: 639px) {
+  .ka-po.ka-po-d { gap: 16px; }
+  .ka-po-d-h2 { font-size: 17px; line-height: 26px; }
+  .ka-po-d-head { gap: 12px; padding: 16px; }
+  /* The code is on the shell's top bar (usePageCrumb); ⋯ keeps its place beside the title (R8). */
+  .ka-po-d-dh { gap: 12px; }
+  .ka-po-d-dh__main { flex-basis: 200px; gap: 12px; }
+  .ka-po-d-dh__code, .ka-po-d-dh__sub { display: none; }
+  .ka-po-d-dh__name { font-size: 22px; line-height: 32px; }
+  .ka-po-d-dh__acts { flex: none; }
+  .ka-po-d-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding-top: 12px; }
+  .ka-po-d-facts__sup { grid-column: 1 / -1; }
+  .ka-po-d-facts__vat { display: none; }
+  /* The card's parts stack in PoPhone's order: heading, figure, bar, note, step line, steps, buttons. */
+  .ka-po-d-now { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; padding: 16px; }
+  .ka-po-d-now__main, .ka-po-d-now__steps { display: contents; }
+  .ka-po-d-now__v { margin-top: -6px; font-size: 24px; line-height: 32px; }
+  .ka-po-d-now__at { display: block; margin-top: 4px; }
+  .ka-po-d-steps { gap: 4px; }
+  .ka-po-d-step__long, .ka-po-d-step__date { display: none; }
+  .ka-po-d-step__short { display: inline; }
+  .ka-po-d-now > .ka-po-d-now__go { flex: none; flex-direction: column; max-width: none; margin-left: 0; }
+  .ka-po-d-now__go .ka-btn, .ka-po-d-now__go .ka-po-d-now__main-btn { flex: none; width: 100%; }
+  .ka-po-d-chd { padding: 14px 16px; }
+  .ka-po-d-it tbody tr { border-top: 1px solid var(--border); border-bottom: 0; }
+  .ka-po-d-it th:first-child, .ka-po-d-it td:first-child, .ka-po-d-it th:last-child, .ka-po-d-it td:last-child { padding: 0; }
+  .ka-po-d-it td.ka-po-it__qty { line-height: 22px; }
+  .ka-po-d-it .ka-po-d-it__price, .ka-po-d-it .ka-po-d-it__recv { display: none; }
+  .ka-po-d-it__qp, .ka-po-d-it__rs, .ka-po-d-it__baht { display: inline; }
+  .ka-po-d-it tbody th.ka-po-d-it__name { min-width: 0; }
+  .ka-po-d-items .ka-po-tot { width: auto; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+  .ka-po-d-items .ka-po-tot > div { gap: 12px; }
+  .ka-po-d-items .ka-po-tot dd { min-width: 0; }
+  .ka-po-d-items .ka-po-tot > .ka-po-tot__g { padding-top: 0; border-top: 0; }
+  .ka-po-d-fold > summary { min-height: 52px; padding: 0 16px; }
+  .ka-po-d-fold[open] > summary { padding-bottom: 0; }
+  .ka-po-d-fold__body { padding: 0 16px 16px; }
+  .ka-po-d-hist .ka-tl { display: flex; gap: 10px; }
+}
 
 /* Create / edit form */
 .ka-po-fields { display: flex; flex-direction: column; gap: 16px; }
@@ -209,8 +322,6 @@
 @media (max-width: 1023px) {
   .ka-po-grid { grid-template-columns: minmax(0, 1fr); }
   .ka-po-aside { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ka-po-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ka-po-it__unit { display: none; }
   .ka-po-lh { display: none; }
   .ka-po-ln { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 40px; grid-template-areas: "i m m x" "i q p x" "i u t x"; row-gap: 10px; }
   .ka-po-idx { grid-area: i; }
@@ -229,18 +340,12 @@
 }
 @media (max-width: 639px) {
   .ka-po-aside { grid-template-columns: minmax(0, 1fr); }
-  .ka-po-dl { grid-template-columns: minmax(0, 1fr); }
-  .ka-po-steps { padding: 16px 12px; }
-  .ka-po-st small { display: none; }
   .ka-po-it { min-width: 0; }
   .ka-po-it thead { display: none; }
   .ka-po-it tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .ka-po-it th, .ka-po-it td { padding: 0 !important; border: 0; }
   .ka-po-it .ka-po-it__name { grid-column: 1 / -1; font-weight: 600; }
   .ka-po-it .ka-po-it__qty { text-align: left; color: var(--ink-muted); font-size: 14px; }
-  .ka-po-it__qtyonly, .ka-po-it__price { display: none; }
-  .ka-po-it__qp, .ka-po-it__recvlab { display: inline; }
-  .ka-po-it .ka-po-it__recv { grid-column: 1; text-align: left; color: var(--ink-muted); font-size: 14px; }
   .ka-po-it .ka-po-it__sum { grid-column: 2; grid-row: 2; font-weight: 600; }
   .ka-po-tot { padding: 12px 16px 16px; }
   .ka-po-g2 { grid-template-columns: minmax(0, 1fr); }
