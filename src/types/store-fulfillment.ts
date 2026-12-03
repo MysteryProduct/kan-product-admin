@@ -183,6 +183,15 @@ export interface StoreCancellation {
   // TASK-0037: each shipping payment the cancellation returns.
   shippingRefunds?: StoreRefund[];
   refundAccount?: StoreRefundAccount | null;
+  // TASK-0389: while the request is pending, what approving it would refund
+  // and how; null once decided (the refunds above then carry the figures).
+  refundPreview?: StoreRefundPreview | null;
+}
+
+export interface StoreRefundPreview {
+  order: { amount: number; channel: 'gateway' | 'manual_transfer' };
+  shipping: { amount: number; channel: 'gateway' | 'manual_transfer' }[];
+  total: number;
 }
 
 export interface DecideCancellationDto {
