@@ -84,7 +84,7 @@ export function OrderPicker() {
   }));
 
   return (
-    <div className="ka-page-body ka-po ka-pr">
+    <div className="ka-page-body ka-po ka-prc">
       <div className="ka-po-ph">
         <div className="ka-po-ph__main">
           <h1 className="ka-ph__title">รับสินค้า</h1>
@@ -214,7 +214,7 @@ export default function ReceiptFormPage({ mode, order, receipt }: Props) {
 
   return (
     <form
-      className="ka-page-body ka-po ka-pr ka-pr-form"
+      className="ka-page-body ka-po ka-prc ka-pr-form"
       noValidate
       aria-busy={form.saving || undefined}
       onSubmit={(event) => {
@@ -278,7 +278,7 @@ export default function ReceiptFormPage({ mode, order, receipt }: Props) {
                 </div>
                 <p className="ka-pr-posum__name">{order.purchase_order_name}</p>
               </div>
-              <a href={orderHref} target="_blank" rel="noopener noreferrer" className="ka-pr-link ka-pr-posum__link">
+              <a href={orderHref} target="_blank" rel="noopener noreferrer" className="ka-prc-link ka-pr-posum__link">
                 ดูใบสั่งซื้อ
                 <span className="sr-only"> (เปิดแท็บใหม่)</span>
               </a>
@@ -468,7 +468,7 @@ export default function ReceiptFormPage({ mode, order, receipt }: Props) {
                           ) : (
                             <span />
                           )}
-                          <button type="button" className="ka-pr-fill" onClick={() => form.fillLine(line.key)} aria-label={`ใส่คงเหลือ ${line.remaining} ${unit} ให้ ${line.name}`}>
+                          <button type="button" className="ka-prc-fill" onClick={() => form.fillLine(line.key)} aria-label={`ใส่คงเหลือ ${line.remaining} ${unit} ให้ ${line.name}`}>
                             ใส่คงเหลือ
                           </button>
                         </div>

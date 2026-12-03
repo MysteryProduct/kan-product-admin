@@ -488,9 +488,9 @@ for (const vat of ['none', 'include', 'exclude']) {
   const detailSub = money((await page.locator('.ka-po-tot > div').nth(0).locator('dd').innerText()));
   const saved = await receiptState(id);
   await page.goto(`${base}${LIST}?q=${encodeURIComponent(saved.purchase_receipt_code)}`);
-  await waitForPage('.ka-pr-lt tbody tr .ka-po-amt');
+  await waitForPage('.ka-prc-lt tbody tr .ka-po-amt');
   await settle(600);
-  const listTotal = money(await page.locator('.ka-pr-lt tbody tr', { hasText: saved.purchase_receipt_code }).locator('.ka-po-amt').innerText());
+  const listTotal = money(await page.locator('.ka-prc-lt tbody tr', { hasText: saved.purchase_receipt_code }).locator('.ka-po-amt').innerText());
   notes[`vat_${vat}`] = { expected, formTotal, detailTotal, detailSub, listTotal, sent: { subtotal: body?.purchase_receipt_subtotal, vat: body?.purchase_receipt_vat_amount, total: body?.purchase_receipt_total }, stored: { total: Number(saved.purchase_receipt_total), subtotal: Number(saved.purchase_receipt_subtotal), vat: Number(saved.purchase_receipt_vat_amount), vat_type: saved.vat_type, vat_rate: saved.vat_rate } };
   check(`VAT ${vat}: body totals = old calculation`, body?.purchase_receipt_subtotal === expected.subtotal && body?.purchase_receipt_vat_amount === expected.vat && body?.purchase_receipt_total === expected.total, JSON.stringify(notes[`vat_${vat}`].sent));
   check(`VAT ${vat}: form = detail = list = old total`, formTotal === expected.total && detailTotal === expected.total && listTotal === expected.total, JSON.stringify({ formTotal, detailTotal, listTotal, expected: expected.total }));
@@ -540,7 +540,7 @@ check('F6: a pending order shows a note in Thai, no form', notReceivable.include
 for (const width of WIDTHS) {
   await page.setViewportSize({ width, height: width < 640 ? 844 : width < 1024 ? 1112 : 1000 });
   await page.goto(`${base}${LIST}`);
-  await waitForPage('.ka-pr-qc, .ka-po-empty');
+  await waitForPage('.ka-prc-qc, .ka-po-empty');
   await settle(1000);
   await shot(`list-${width}`);
   check(`list ${width}: no page side-scroll`, await noSideScroll());
@@ -550,10 +550,10 @@ const vatCode = (await orderState(vatOrder)).po;
 await page.locator('.ka-po-search input').fill(vatCode);
 await page.waitForTimeout(1200);
 await settle(600);
-const rowsForOrder = await page.locator('.ka-pr-lt tbody tr').count();
+const rowsForOrder = await page.locator('.ka-prc-lt tbody tr').count();
 check('list: searching an order code finds its receipts', rowsForOrder === 3, String(rowsForOrder));
 check('list: search went into the URL after the pause', page.url().includes(`q=${encodeURIComponent(vatCode)}`) || page.url().includes(`q=${vatCode}`), page.url());
-const queueCard = page.locator('.ka-pr-qc', { hasText: vatCode });
+const queueCard = page.locator('.ka-prc-qc', { hasText: vatCode });
 check('queue: partly received order offers "รับส่วนที่เหลือ"', await page.goto(`${base}${LIST}`).then(() => settle(800)).then(() => queueCard.getByRole('link', { name: /รับส่วนที่เหลือ/ }).count()) === 1);
 check('queue: progress "รับแล้ว 3 / 30"', (await queueCard.innerText()).includes('3 / 30'), (await queueCard.innerText()).replace(/\s+/g, ' '));
 await page.route(/\/purchase-order\/advisePurchaseOrders/, (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, last_page: 0, limit: 6 } } }));
@@ -571,18 +571,19 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 // Review F3: a sort by amount follows the totals on screen.
 await page.goto(`${base}${LIST}?sort=high`);
 await waitForPage('#pr-list-title');
-await page.waitForSelector('.ka-pr-lt tbody tr .ka-po-amt', { timeout: 60000 });
+const amountCells = '.ka-prc-lt tbody tr .ka-po-amt';
+await page.waitForSelector(amountCells, { timeout: 60000 });
 await settle(600);
-const amounts = (await page.locator('.ka-pr-lt tbody tr .ka-po-amt').allInnerTexts()).map(money);
+const amounts = (await page.locator(amountCells).allInnerTexts()).map(money);
 check('F3: "ยอดมากไปน้อย" is in order of the totals shown', amounts.length > 1 && amounts.every((value, index) => index === 0 || amounts[index - 1] >= value), JSON.stringify(amounts));
 
 // Review F7: a search with "เก่าสุดก่อน" lists the oldest receipt first; F8: switching sorts while
 // searching does not load the receipts again.
 await page.goto(`${base}${LIST}?q=PR&sort=oldest`);
 await waitForPage('#pr-list-title');
-await page.waitForSelector('.ka-pr-lt tbody tr', { timeout: 60000 });
+await page.waitForSelector('.ka-prc-lt tbody tr', { timeout: 60000 });
 await settle(600);
-const firstShown = (await page.locator('.ka-pr-lt tbody tr').first().locator('.ka-po-code').innerText()).trim().split(/\s/)[0];
+const firstShown = (await page.locator('.ka-prc-lt tbody tr').first().locator('.ka-po-code').innerText()).trim().split(/\s/)[0];
 // The API's own order for receive date ascending (ties by newest id, as the page keeps them).
 const oldestMatching = ((await apiGet('/purchase-receipt?page=1&limit=500&sortField=entry_date&sortOrder=ASC')).data ?? []).find((row) => (row.purchase_receipt_code ?? '').toLowerCase().includes('pr'));
 check('F7: search + เก่าสุดก่อน starts with the oldest receipt', Boolean(oldestMatching) && firstShown === oldestMatching.purchase_receipt_code, `${firstShown} vs ${oldestMatching?.purchase_receipt_code}`);
@@ -592,7 +593,7 @@ check('F7: search + เก่าสุดก่อน starts with the oldest rec
     if (request.method() === 'GET' && /\/purchase-receipt\?/.test(request.url())) listCalls += 1;
   };
   page.on('request', count);
-  await page.locator('.ka-pr-fbar .ka-po-sortchip').click();
+  await page.locator('.ka-prc-fbar .ka-po-sortchip').click();
   await page.getByRole('menuitem', { name: /^ยอดมากไปน้อย/ }).click();
   await page.waitForTimeout(1500);
   page.off('request', count);
@@ -601,7 +602,7 @@ check('F7: search + เก่าสุดก่อน starts with the oldest rec
 
 // Review F4: the supplier chip lists every supplier.
 const supplierTotal = (await apiGet('/supplier/?page=1&limit=1')).meta?.total ?? 0;
-await page.locator('.ka-pr-fbar .ka-chip', { hasText: 'ผู้จำหน่าย' }).click();
+await page.locator('.ka-prc-fbar .ka-chip', { hasText: 'ผู้จำหน่าย' }).click();
 await page.waitForTimeout(500);
 const supplierOptions = await page.locator('.ka-chip-options .ka-option').count();
 check('F4: supplier chip lists every supplier', supplierOptions === supplierTotal, `${supplierOptions} of ${supplierTotal}`);
@@ -610,7 +611,7 @@ await page.keyboard.press('Escape');
 // Review F5: with a search, paging is done here without loading the receipts again.
 await page.goto(`${base}${LIST}?q=PR`);
 await waitForPage('#pr-list-title');
-await page.waitForSelector('.ka-pr-lt tbody tr', { timeout: 60000 });
+await page.waitForSelector('.ka-prc-lt tbody tr', { timeout: 60000 });
 await settle(800);
 const nextPage = page.locator('.ka-po-pager button', { hasText: /^2$/ }).first();
 if (await nextPage.count()) {
@@ -630,7 +631,7 @@ if (await nextPage.count()) {
 // Review F2: "พิมพ์" in the row menu opens the print dialog once.
 await page.goto(`${base}${LIST}`);
 await waitForPage('#pr-list-title');
-await page.waitForSelector('.ka-pr-lt tbody tr', { timeout: 60000 });
+await page.waitForSelector('.ka-prc-lt tbody tr', { timeout: 60000 });
 await settle(600);
 await page.evaluate(() => {
   window.__prints = 0;
@@ -638,7 +639,7 @@ await page.evaluate(() => {
     window.__prints += 1;
   };
 });
-await page.locator('.ka-pr-lt tbody tr').first().getByRole('button', { name: /ตัวเลือกของ/ }).click();
+await page.locator('.ka-prc-lt tbody tr').first().getByRole('button', { name: /ตัวเลือกของ/ }).click();
 await page.getByRole('menuitem', { name: 'พิมพ์' }).click();
 await page.waitForURL(/\/admin\/purchase-receipt\/[0-9a-f-]{36}$/, { timeout: 60000 });
 await page.waitForTimeout(2000);

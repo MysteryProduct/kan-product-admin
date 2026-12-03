@@ -118,9 +118,9 @@ function ReceiveQueue({ canAdd }: { canAdd: boolean }) {
           <LoadErrorBanner message={error} onRetry={() => setAttempt((value) => value + 1)} />
         </div>
       ) : loading && orders.length === 0 ? (
-        <div className="ka-pr-queue" aria-hidden="true">
+        <div className="ka-prc-queue" aria-hidden="true">
           {Array.from({ length: 2 }, (_, index) => (
-            <div key={index} className="ka-pr-qc">
+            <div key={index} className="ka-prc-qc">
               <span className="ka-skel ka-skel--title" />
               <span className="ka-skel" />
             </div>
@@ -130,30 +130,30 @@ function ReceiveQueue({ canAdd }: { canAdd: boolean }) {
         <div className="ka-po-empty">
           <p className="ka-po-empty__t">ไม่มีใบสั่งซื้อที่รอรับสินค้า</p>
           <p className="ka-po-cap">ใบสั่งซื้อจะมาอยู่ที่นี่เมื่ออนุมัติแล้ว</p>
-          <Link href="/admin/purchase-orders" className="ka-pr-link">ไปหน้าใบสั่งซื้อ →</Link>
+          <Link href="/admin/purchase-orders" className="ka-prc-link">ไปหน้าใบสั่งซื้อ →</Link>
         </div>
       ) : (
         <>
-          <ul className="ka-pr-queue" aria-label="ใบสั่งซื้อที่รอรับสินค้า">
+          <ul className="ka-prc-queue" aria-label="ใบสั่งซื้อที่รอรับสินค้า">
             {orders.map((order) => {
               const progress = orderProgress(orderLines(order), units);
               const pct = progress && progress.ordered > 0 ? Math.min(100, Math.round((progress.received / progress.ordered) * 100)) : 0;
               const partial = order.purchase_order_status === 'partial';
               return (
-                <li key={order.purchase_order_id} className="ka-pr-qc">
-                  <div className="ka-pr-qc__top">
-                    <div className="ka-pr-qc__id">
+                <li key={order.purchase_order_id} className="ka-prc-qc">
+                  <div className="ka-prc-qc__top">
+                    <div className="ka-prc-qc__id">
                       <span className="ka-po-code"><DocumentCode code={order.purchase_order_code} legacyCode={order.legacy_code} /></span>
-                      <span className="ka-pr-qc__name">{order.purchase_order_name}</span>
+                      <span className="ka-prc-qc__name">{order.purchase_order_name}</span>
                     </div>
                     <StatusBadge tone={statusTone(order.purchase_order_status)}>{statusLabel(order.purchase_order_status)}</StatusBadge>
                   </div>
-                  <p className="ka-po-cap ka-pr-qc__meta numeric">
+                  <p className="ka-po-cap ka-prc-qc__meta numeric">
                     {order.supplier?.supplier_name ?? '-'} · สั่ง {formatThaiDate(order.purchase_date)} · {formatBaht(orderVatSummary(order, vatRate).total)}
                   </p>
                   {progress && (
                     <div>
-                      <div className="ka-po-progress__row ka-pr-qc__prog">
+                      <div className="ka-po-progress__row ka-prc-qc__prog">
                         <span className="ka-po-cap">รับแล้ว</span>
                         <b className="numeric">
                           {progress.received.toLocaleString('th-TH')} / {progress.ordered.toLocaleString('th-TH')} {progress.unit}
@@ -173,7 +173,7 @@ function ReceiveQueue({ canAdd }: { canAdd: boolean }) {
                     </div>
                   )}
                   {canAdd && (
-                    <Link href={`${BASE}/new?po=${order.purchase_order_id}`} className="ka-btn ka-btn--primary ka-pr-qc__cta">
+                    <Link href={`${BASE}/new?po=${order.purchase_order_id}`} className="ka-btn ka-btn--primary ka-prc-qc__cta">
                       <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
                       </svg>
@@ -404,7 +404,7 @@ function PurchaseReceiptList() {
   const statusOptions: FilterChipOption[] = STATUS_KEYS.map((key) => ({ value: key, label: RECEIPT_STATUS_LABELS[key] }));
 
   return (
-    <div className="ka-page-body ka-po ka-pr">
+    <div className="ka-page-body ka-po ka-prc">
       <div className="ka-po-ph">
         <div className="ka-po-ph__main">
           <h1 className="ka-ph__title">ใบรับสินค้า</h1>
@@ -422,7 +422,7 @@ function PurchaseReceiptList() {
           </div>
         </div>
 
-        <div className="ka-po-fbar ka-pr-fbar">
+        <div className="ka-po-fbar ka-prc-fbar">
           <div className="ka-po-search">
             <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
@@ -485,7 +485,7 @@ function PurchaseReceiptList() {
           {!listError && (loading || pageRows.length > 0) && (
             <>
               <div className="ka-po-tw ka-po-tw--list">
-                <table className={`ka-po-lt ka-pr-lt${loading ? ' ka-po-lt--loading' : ''}`}>
+                <table className={`ka-po-lt ka-prc-lt${loading ? ' ka-po-lt--loading' : ''}`}>
                   <caption className="sr-only">ใบรับสินค้า หน้า {shownPage}</caption>
                   <thead>
                     <tr>
