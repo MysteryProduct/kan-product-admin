@@ -56,7 +56,6 @@
 .ka-jo-due[data-tone="danger"] { background: var(--danger-soft); color: var(--danger); }
 .ka-jo-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; padding-top: var(--space-2); border-top: 1px solid var(--border); }
 /* The assignee wraps rather than being cut off (C1, replaces TASK-0323 C4). */
-/* The list row (list-view.tsx) shares the assignee class and keeps its one-line look until TASK-0380. */
 .ka-jo-card__who { flex: 1 1 80px; min-width: 0; overflow: hidden; color: var(--ink); font: 400 14px/22px var(--ka-font); white-space: nowrap; text-overflow: ellipsis; }
 .ka-jo-card .ka-jo-card__who { display: flex; align-items: center; gap: var(--space-2); min-width: 80px; overflow: visible; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 .ka-jo-card .ka-jo-card__who > span:last-child { min-width: 0; }
@@ -155,35 +154,112 @@
   .ka-jo .ka-col__list { padding: 10px 0 0; }
 }
 
-/* ---------- List (L) ---------- */
-.ka-jo-list { overflow: hidden; }
-.ka-jo-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 110px 80px 150px minmax(0, 120px) 130px; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); color: var(--ink); font: 400 15px/24px var(--ka-font); cursor: pointer; }
-.ka-jo-row:hover { background: var(--bg-subtle); }
-.ka-jo-row--late { box-shadow: inset 3px 0 0 var(--danger); }
-.ka-jo-row--head { padding-block: 10px; border-top: 0; border-bottom: 1px solid var(--border); color: var(--ink-muted); font: 500 13px/20px var(--ka-font); cursor: default; }
-.ka-jo-row--head:hover { background: none; }
+/* ---------- List (TASK-0380 L1–L7, `ScrList`, sheet 2 "แถวในมุมมองรายการ") ----------
+   One table grouped by status at every width (frontend-checks: never swap markup at a breakpoint). Medium folds the
+   type and assignee columns into the meta line; below 640px CSS lays each row out as a card under its group's
+   heading. Never wider than its card: names wrap, labels do not. */
+.ka-jo-list { position: relative; overflow: hidden; }
+.ka-jo-list--table { container-type: inline-size; }
+.ka-jo-lt { width: 100%; border-collapse: collapse; color: var(--ink); font: 400 15px/24px var(--ka-font); }
+.ka-jo-lt thead tr { background: var(--bg-subtle); }
+.ka-jo-lt thead th { padding: 8px 12px; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; white-space: nowrap; }
+/* The job column takes every pixel the others do not need, so a long assignee name wraps instead of narrowing it. */
+.ka-jo-lt thead th:first-child { width: 50%; }
+.ka-jo-lt th.ka-jo-lt__group { padding: 14px 12px 8px; border-top: 1px solid var(--border); background: var(--bg-surface); text-align: left; }
+.ka-jo-lg__head { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font: 600 15px/24px var(--ka-font); }
+.ka-jo-lg__dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.ka-jo-lg__n { color: var(--ink-muted); font: 500 13px/20px var(--ka-font); }
+.ka-jo-lt__empty { padding: 10px 12px; border-top: 1px solid var(--border); color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
+.ka-jo-lt__row { border-top: 1px solid var(--border); background: var(--bg-surface); cursor: pointer; transition: background-color var(--ka-fast) var(--ka-ease); }
+.ka-jo-lt__row:hover { background: var(--bg-subtle); }
+.ka-jo-lt__row > td { padding: 10px 12px; vertical-align: top; }
+/* L6: the row whose drawer is open. */
+.ka-jo-lt__row[data-selected] { background: var(--brand-soft); }
+.ka-jo-lt__row[data-selected] > td:first-child { box-shadow: inset 3px 0 0 var(--action); }
+.ka-jo-lt__job { position: relative; min-width: 0; }
+.ka-jo-lt__title { display: block; max-width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); font: 600 15px/24px var(--ka-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ka-jo-lt__title:hover { color: var(--brand-ink); }
+.ka-jo-lt__meta { display: block; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-lt__mx { display: none; }
+.ka-jo-lt .ka-jo-type { padding: 0 8px; border: 0; border-radius: 6px; background: var(--neutral-soft); color: var(--neutral); font: 600 13px/20px var(--ka-font); }
+.ka-jo-lt .ka-jo-due { font: 600 13px/20px var(--ka-font); white-space: nowrap; }
+.ka-jo-lt .ka-jo-due[data-tone="neutral"] { background: var(--bg-subtle); color: var(--neutral); }
+.ka-jo-lt__row > td.ka-jo-lt__qty { font-weight: 600; text-align: right; white-space: nowrap; }
+.ka-jo-lt thead th.ka-jo-lt__qty { text-align: right; }
+.ka-jo-lt__sub { display: block; color: var(--ink-muted); font: 500 13px/20px var(--ka-font); }
+.ka-jo-lt__sep, .ka-jo-lt__av { display: none; }
+.ka-jo-lt__row > td.ka-jo-lt__who { color: var(--ink); font: 400 14px/22px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-lt__row > td.ka-jo-lt__who[data-none] { color: var(--ink-muted); }
+.ka-jo-lt__row > td.ka-jo-lt__acts { padding-block: 8px; text-align: right; white-space: nowrap; }
+.ka-jo-lt__btns { display: inline-flex; flex: none; align-items: center; justify-content: flex-end; gap: 4px; }
+/* The forward step is a secondary button as on the board card; the table shows it without the arrow (sheet). */
+.ka-jo-lt .ka-jo-next { gap: 4px; border-color: var(--border-control); border-radius: 8px; background: var(--bg-subtle); color: var(--ink); font: 500 14px/20px var(--ka-font); }
+.ka-jo-lt .ka-jo-next:hover { background: var(--bg-muted); }
+.ka-jo-lt .ka-jo-next > svg { display: none; }
+.ka-jo-lt__err { margin-top: 6px; }
+.ka-jo-lt__row .ka-jo-card__menu[aria-expanded="true"] { background: var(--bg-muted); color: var(--ink); }
+/* L3: Medium hides type and assignee, which move into the meta line. Measured on the list's own width, not the
+   viewport's: with the sidebar open at 1024px the list is 695px and seven columns left the name 47px (TASK-0380 r1 F4). */
+@container (max-width: 879px) {
+  .ka-jo-lt .ka-jo-lt__wide { display: none; }
+  .ka-jo-lt__mx { display: inline; }
+}
+/* 640–767px: the due label may break at its spaces, so the job column keeps room for the name. */
+@media (max-width: 767px) {
+  .ka-jo-lt__title { min-height: var(--touch-target); }
+  .ka-jo-lt .ka-jo-due { display: inline-block; white-space: normal; }
+}
+/* L4: below 640px each row is a card, each group a heading over its cards (`ScrList` vw=375): name and meta, then
+   type · due · status with the quantity at the end, then a footer with the assignee, the next step and "⋯". */
+@media (max-width: 639px) {
+  .ka-jo-list--table.ka-card { overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  :where(.ka-jo-lt, .ka-jo-lt tbody, .ka-jo-lt tr, .ka-jo-lt th, .ka-jo-lt td) { display: block; }
+  .ka-jo-lt thead { display: none; }
+  .ka-jo-lt tbody { display: flex; flex-direction: column; gap: 10px; }
+  .ka-jo-lt tbody + tbody { margin-top: 20px; }
+  .ka-jo-lt th.ka-jo-lt__group { padding: 0; border: 0; background: none; }
+  .ka-jo-lt__empty { padding: 0; border: 0; }
+  .ka-jo-lt__row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; padding: 12px 14px; border: 0; border-radius: 12px; box-shadow: var(--shadow-card); }
+  .ka-jo-lt__row[data-selected] { box-shadow: 0 0 0 2px var(--action); }
+  .ka-jo-lt__row[data-selected] > td:first-child { box-shadow: none; }
+  .ka-jo-lt__row > td { min-width: 0; padding: 0; }
+  .ka-jo-lt__row > td.ka-jo-lt__job { flex: 1 1 100%; margin-bottom: 8px; }
+  /* Every fact keeps 8px below it, so the facts line spaces its own wraps; the break puts the footer on its own line. */
+  .ka-jo-lt__type, .ka-jo-lt__due, .ka-jo-lt__status, .ka-jo-lt__row > td.ka-jo-lt__qty { margin-bottom: 8px; }
+  .ka-jo-lt__row::after { content: ""; order: 4; flex-basis: 100%; }
+  .ka-jo-lt__title { margin: -10px 0; padding: 10px 0; }
+  .ka-jo-lt__meta { margin-top: 8px; }
+  .ka-jo-lt__mx { display: none; }
+  .ka-jo-lt .ka-jo-lt__wide { display: block; }
+  .ka-jo-lt .ka-jo-due { display: inline; white-space: nowrap; }
+  .ka-jo-lt__type { order: 1; margin-right: 6px; }
+  .ka-jo-lt__due { order: 2; margin-right: 6px; }
+  .ka-jo-lt__status { order: 3; }
+  .ka-jo-lt__status .ka-badge { padding-block: 0; }
+  .ka-jo-lt__row > td.ka-jo-lt__qty { order: 4; margin-left: auto; padding-left: 6px; font: 600 14px/22px var(--ka-font); }
+  .ka-jo-lt__sub { display: inline; color: inherit; font: inherit; }
+  .ka-jo-lt__sep { display: inline; }
+  .ka-jo-lt__row > td.ka-jo-lt__who { order: 5; display: flex; flex: 1 1 0; align-items: center; gap: 8px; align-self: stretch; padding: 8px 8px 0 0; border-top: 1px solid var(--border); color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+  .ka-jo-lt__av { display: grid; }
+  .ka-jo-lt__row > td.ka-jo-lt__acts { order: 6; display: flex; align-items: center; align-self: stretch; padding: 8px 0 0; border-top: 1px solid var(--border); }
+  .ka-jo-lt .ka-jo-next { padding-inline: 14px; font-size: 15px; }
+  .ka-jo-lt .ka-jo-next > svg { display: block; }
+}
+
+/* The calendar's day list and the list skeleton (view-states.tsx) keep the TASK-0323 row classes. */
+.ka-jo-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 110px 80px 150px minmax(0, 120px) 130px; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); color: var(--ink); font: 400 15px/24px var(--ka-font); }
 .ka-jo-row > * { min-width: 0; }
-.ka-jo-row__job { display: flex; flex-direction: column; gap: 2px; }
 .ka-jo-row__title { padding: 0; border: 0; background: none; color: var(--ink); font: 600 15px/24px var(--ka-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .ka-jo-row__title:hover { color: var(--brand-ink); }
-.ka-jo-row__own { display: flex; align-items: center; gap: 6px; }
-.ka-jo-row__act { justify-self: end; }
-.ka-jo-group:first-of-type .ka-jo-group__head { border-top: 0; }
-.ka-jo-group__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); background: var(--bg-subtle); color: var(--ink); font: 600 14px/22px var(--ka-font); }
-.ka-jo-group__n { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
-.ka-jo-group__empty { margin: 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
 .ka-jo-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.ka-jo-dot--sq { width: 10px; height: 10px; border-radius: 3px; }
 @media (max-width: 1023px) {
   .ka-jo-row { grid-template-columns: minmax(0, 2fr) 90px 140px auto; }
   .ka-jo-row__qty, .ka-jo-row__own { display: none !important; }
 }
 @media (max-width: 639px) {
-  .ka-jo-row--head { display: none; }
   .ka-jo-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
   .ka-jo-row__type { display: none; }
   .ka-jo-row__due { grid-column: 1; }
-  .ka-jo-row__act { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 }
 
 /* ---------- Header, status tabs, filters (H) ---------- */
@@ -287,8 +363,6 @@
 }
 
 /* ---------- States and motion (E, A) ---------- */
-.ka-jo-row--skel { cursor: default; }
-.ka-jo-row--skel:hover { background: none; }
 .ka-jo .ka-empty { padding: var(--space-8) var(--space-4); }
 @media (prefers-reduced-motion: reduce) {
   .ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within, .ka-jo .ka-kc--grab:hover { transform: none; }

@@ -443,7 +443,16 @@ export default function JobOrdersPage() {
 						searching={deferredSearchText.trim() !== ''}
 					/>
 				) : viewMode === 'list' ? (
-					<ListView isLoading={isLoading} jobs={tabJobs} statusTab={statusTab} canEdit={canEdit} actions={cardActions} />
+					<ListView
+						isLoading={isLoading}
+						jobs={tabJobs}
+						statusTab={statusTab}
+						canAdd={canAdd}
+						canEdit={canEdit}
+						canDelete={canDelete}
+						selectedJobId={drawerJob?.job_order_id ?? null}
+						actions={cardActions}
+					/>
 				) : (
 					<CalendarView
 						isLoading={isLoading}

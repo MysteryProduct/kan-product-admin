@@ -295,3 +295,45 @@ test('columnShown follows the CSS column rules per size; cardDrawn needs a shown
   assert.equal(cardDrawn(grouped, visible, { ...start, mobileCol: 'in_progress' }, 'sm', 'j2'), true);
   assert.equal(cardDrawn(grouped, visible, start, 'lg', 'missing'), false);
 });
+
+// List view (TASK-0380): the status groups and the text of a row. The components it renders are not under test here.
+const { listGroups, listRowText } = sourceLoader({
+  './job-card': { NextStepButton: () => null },
+  './job-menu': { jobMenuItems: () => [] },
+  '@/components/RowMenu': { default: () => null },
+  '@/components/StatusBadge': { default: () => null },
+})('src/app/admin/job-orders/components/list-view.tsx');
+
+test('listGroups: ทั้งหมด keeps all four groups, empty ones too; another tab keeps only groups with jobs (L1)', () => {
+  const jobs = [
+    { job_order_id: 'a', job_order_status: 'pending' },
+    { job_order_id: 'b', job_order_status: 'in_progress' },
+    { job_order_id: 'c', job_order_status: 'pending' },
+  ];
+  const shape = (groups) => plain(groups).map((group) => [group.column.key, group.jobs.map((job) => job.job_order_id).join('')]);
+  assert.deepEqual(shape(listGroups(jobs, 'all')), [['pending', 'ac'], ['in_progress', 'b'], ['completed', ''], ['cancelled', '']]);
+  assert.deepEqual(shape(listGroups(jobs.filter((job) => job.job_order_status === 'pending'), 'pending')), [['pending', 'ac']]);
+  assert.deepEqual(shape(listGroups([jobs[1]], 'late')), [['in_progress', 'b']]);
+  assert.deepEqual(shape(listGroups([], 'cancelled')), []);
+});
+
+test('listRowText: meta line, the Medium extras, unassigned and the Q7 quantity (L2–L4)', () => {
+  const row = (job) => plain(listRowText({ job_order_code: 'JO1', job_order_name: 'แก้ว Size:20 ออนซ์ Color:ดำ', job_order_type: 'custom', job_order_qty: 98, ...job }));
+  const custom = row({ job_order_status: 'pending', custom_request: { code: 'CU1', sale_order_code: 'SO1' }, employee: { employee_id: 'e', employee_firstname: 'วรรณา', employee_lastname: 'ศรีสุข' } });
+  assert.equal(custom.title, 'แก้ว');
+  assert.deepEqual(custom.meta, ['JO1', 'CU1', 'SO1', '20 ออนซ์', 'ดำ']);
+  assert.deepEqual(custom.extra, ['Custom', 'วรรณา ศรีสุข']);
+  assert.equal(custom.assigned, true);
+  assert.equal(custom.qtyMain, '98 ชิ้น');
+  assert.equal(custom.qtySub, null);
+  const done = row({ job_order_status: 'completed', job_order_defect_qty: 2, job_order_type: 'website' });
+  assert.deepEqual(done.meta, ['JO1', '20 ออนซ์', 'ดำ']);
+  assert.deepEqual(done.extra, ['Website', 'ยังไม่มอบหมาย']);
+  assert.equal(done.who, 'ยังไม่มอบหมาย');
+  assert.equal(done.assigned, false);
+  assert.equal(done.qtySub, 'เสีย 2');
+  // The phone card reads the two parts on one line, as the board card's Q7 quantity.
+  assert.equal(`${done.qtyMain} · ${done.qtySub}`, cardQuantity({ job_order_status: 'completed', job_order_qty: 98, job_order_defect_qty: 2 }));
+  assert.equal(row({ job_order_status: 'completed', job_order_defect_qty: 0 }).qtySub, null);
+  assert.equal(row({ job_order_status: 'in_progress', job_order_defect_qty: 3 }).qtySub, null);
+});

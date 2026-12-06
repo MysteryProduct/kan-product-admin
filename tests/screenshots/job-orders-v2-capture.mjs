@@ -197,7 +197,7 @@ const open = async (query = '', ms = 900) => {
   await settle(ms);
 };
 const tabCount = (label) => page.locator('.ka-jo-tab', { hasText: label }).locator('.ka-jo-tab__n').innerText();
-const listRows = () => page.locator('.ka-jo-list .ka-jo-row:not(.ka-jo-row--head)').count();
+const listRows = () => page.locator('.ka-jo-list .ka-jo-lt__row').count();
 
 // Warm up the page once (the dev server compiles it on first visit).
 await open('', 2000);
@@ -229,20 +229,21 @@ for (const width of WIDTHS) {
   await open('?view=list');
   await shot(`list-${width}`);
   check(`list ${width}: no page side-scroll`, await noSideScroll());
-  const groups = await page.locator('.ka-jo-group__head').allInnerTexts();
-  check(`list ${width}: four groups, empty one says so (L1)`, groups.length === 4 && (await page.locator('.ka-jo-group__empty').innerText()) === 'ไม่มีงานในสถานะนี้', groups.join(' | '));
-  const columnsShown = await page.locator('.ka-jo-row:not(.ka-jo-row--head)').first().evaluate((row) => ['type', 'qty', 'due', 'own', 'act'].filter((part) => {
-    const el = row.querySelector(`.ka-jo-row__${part}`);
+  const groups = await page.locator('.ka-jo-lt__group').allInnerTexts();
+  check(`list ${width}: four groups, empty one says so (L1)`, groups.length === 4 && (await page.locator('.ka-jo-lt__empty').innerText()) === 'ไม่มีงานในสถานะนี้', groups.join(' | '));
+  // TASK-0380 L2–L4: Medium folds type and assignee into the meta line; the phone card shows every cell again.
+  const columnsShown = await page.locator('.ka-jo-lt__row').first().evaluate((row) => ['type', 'qty', 'due', 'who', 'acts'].filter((part) => {
+    const el = row.querySelector(`.ka-jo-lt__${part}`);
     return el && getComputedStyle(el).display !== 'none';
   }));
-  const expected = width >= 1024 ? ['type', 'qty', 'due', 'own', 'act'] : width >= 640 ? ['type', 'due', 'act'] : ['due', 'act'];
+  const expected = width >= 1024 || width < 640 ? ['type', 'qty', 'due', 'who', 'acts'] : ['qty', 'due', 'acts'];
   check(`list ${width}: columns shown (L2–L4)`, JSON.stringify(columnsShown) === JSON.stringify(expected), columnsShown.join(','));
-  check(`list ${width}: header row ${width < 640 ? 'hidden' : 'shown'}`, (await page.locator('.ka-jo-row--head').isVisible()) === width >= 640);
+  check(`list ${width}: header row ${width < 640 ? 'hidden' : 'shown'}`, (await page.locator('.ka-jo-lt thead').isVisible()) === width >= 640);
 
   await page.locator('.ka-jo-tab', { hasText: 'เลยกำหนด' }).click();
   await settle(300);
   await shot(`list-overdue-${width}`);
-  check(`list-overdue ${width}: only the overdue job, in its status group (L1)`, (await listRows()) === 1 && (await page.locator('.ka-jo-group__head').allInnerTexts()).join('').includes('กำลังผลิต'));
+  check(`list-overdue ${width}: only the overdue job, in its status group (L1)`, (await listRows()) === 1 && (await page.locator('.ka-jo-lt__group').allInnerTexts()).join('').includes('กำลังผลิต'));
 
   await open('?view=calendar');
   await shot(`calendar-${width}`);
@@ -388,7 +389,7 @@ await page.waitForTimeout(300);
 await page.locator('.ka-jo-tab', { hasText: 'ทั้งหมด' }).click();
 await page.locator('.ka-jo-views [role=tab]', { hasText: 'รายการ' }).click();
 await settle(300);
-await page.locator('.ka-jo-row', { hasText: 'JO202610290001' }).locator('.ka-jo-row__due').click();
+await page.locator('.ka-jo-lt__row', { hasText: 'JO202610290001' }).locator('.ka-jo-lt__due').click();
 await page.waitForTimeout(500);
 check('list row opens the detail (L5)', await page.getByRole('dialog').isVisible());
 await page.keyboard.press('Escape');
@@ -424,7 +425,7 @@ for (let step = 0; step < 24; step += 1) {
   if (info.inPage) walk.push(info);
 }
 notes.keyboardWalk = walk;
-check('keyboard: Tab reaches status tabs, filters, rows and step buttons', walk.some((s) => s.cls.includes('ka-jo-tab')) && walk.some((s) => s.cls.includes('ka-chip')) && walk.some((s) => s.cls.includes('ka-jo-row__title')) && walk.some((s) => s.cls.includes('ka-jo-next')), walk.map((s) => s.cls.split(' ')[0]).join(' → '));
+check('keyboard: Tab reaches status tabs, filters, rows and step buttons', walk.some((s) => s.cls.includes('ka-jo-tab')) && walk.some((s) => s.cls.includes('ka-chip')) && walk.some((s) => s.cls.includes('ka-jo-lt__title') || s.cls.includes('ka-jo-row__title')) && walk.some((s) => s.cls.includes('ka-jo-next')), walk.map((s) => s.cls.split(' ')[0]).join(' → '));
 // Text inputs use the shared .ka-input focus (a --focus border and a ring), recorded apart from the outline check.
 const unfocused = walk.filter((s) => s.tag !== 'INPUT' && !(s.outline.startsWith('solid 2px') && s.outline.endsWith(focusColor)));
 check('keyboard: every button stop shows a 2px --focus outline (A1)', unfocused.length === 0, JSON.stringify(unfocused.slice(0, 4)));
@@ -584,8 +585,9 @@ for (const width of [320, ...WIDTHS]) {
         height: `${document.documentElement.scrollHeight}<=${window.innerHeight}`,
         heightOk: document.documentElement.scrollHeight <= window.innerHeight,
         cards: document.querySelectorAll('.ka-kc').length,
-        rows: document.querySelectorAll('.ka-jo-row:not(.ka-jo-row--head)').length,
-        over: [...over('.ka-kc'), ...over('.ka-jo-row:not(.ka-jo-row--head)'), ...over('.ka-jo-pj'), ...over('.ka-cal__day')],
+        rows: document.querySelectorAll('.ka-jo-lt__row').length,
+        // A <tr> is as wide as its table, so the list card is probed too: it clips a wider table (overflow: hidden).
+        over: [...over('.ka-kc'), ...over('.ka-jo-list--table'), ...over('.ka-jo-lt__row'), ...over('.ka-jo-pj'), ...over('.ka-cal__day')],
         due: [...document.querySelectorAll('.ka-jo-due')].map((el) => el.textContent).filter((text) => text.startsWith('เลย')),
       };
     });
