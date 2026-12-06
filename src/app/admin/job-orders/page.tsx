@@ -11,7 +11,8 @@ import CreateJobOrderDrawer from './components/create-drawer';
 import UpdateJobOrderForm from './components/update';
 import JobDetailDrawer from './components/detail-drawer';
 import { CreateJobOrderDto, JobOrder } from '@/types/job-order';
-import { count, DEFAULT_VISIBLE, getUserFromCookie, mapStatusToLabel, PAGE_SIZE, STATUS_META, type BoardStatus, type StatusTab } from './board-model';
+import { useBoardSize } from './use-board-size';
+import { BOARD_LAYOUT_START, cardDrawn, completionHoldsRefresh, count, DEFAULT_VISIBLE, dropsCardCompletion, getUserFromCookie, layoutAfterTab, mapStatusToLabel, PAGE_SIZE, STATUS_META, toggleCancelledColumn as toggleCancelled, type BoardLayout, type BoardStatus, type StatusTab } from './board-model';
 import BoardView from './components/board-view';
 import FilterBar, { type JobType, TYPE_FILTER_OPTIONS } from './components/filter-bar';
 import StatusTabs from './components/status-tabs';
@@ -62,6 +63,9 @@ export default function JobOrdersPage() {
 	const [selectedAssignee, setSelectedAssignee] = useState('all');
 	const [selectedType, setSelectedType] = useState<JobType>('all');
 	const [statusTab, setStatusTab] = useState<StatusTab>('all');
+	// Which board columns show: the folded cancelled column, the Medium pair and the phone column (B2–B5).
+	const [boardLayout, setBoardLayout] = useState<BoardLayout>(BOARD_LAYOUT_START);
+	const boardSize = useBoardSize();
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [rangeOpen, setRangeOpen] = useState(false);
 	const [linkError, setLinkError] = useState<string | null>(null);
@@ -142,6 +146,30 @@ export default function JobOrdersPage() {
 
 	const drawerJob = detailJob ? jobOrders.find((job) => job.job_order_id === detailJob.job_order_id) ?? detailJob : null;
 
+	// Where the completion draft is drawn (P9): a card holds it only while the board shows that card.
+	const completionSpot = completion
+		? {
+				busy: completion.busy,
+				inDrawer: drawerJob?.job_order_id === completion.job.job_order_id,
+				cardShown: viewMode === 'board' && cardDrawn(grouped, columnVisible, boardLayout, boardSize, completion.job.job_order_id),
+			}
+		: null;
+	// Another view, a search, a sort past the column's loaded cards, a tab or column switch, or a resize that hides
+	// the card drops its block, so nothing holds the refresh unseen.
+	const dropCompletionUnseen = dropsCardCompletion(completionSpot);
+	useEffect(() => {
+		if (dropCompletionUnseen) moves.cancelCompletion();
+	}, [dropCompletionUnseen, moves]);
+	const pickTab = (tab: StatusTab) => {
+		setStatusTab(tab);
+		setBoardLayout((layout) => layoutAfterTab(layout, tab));
+	};
+	const toggleCancelledColumn = () => {
+		const next = toggleCancelled(boardLayout, statusTab);
+		setBoardLayout(next.layout);
+		setStatusTab(next.tab);
+	};
+
 	const handleCopy = (jobOrder: JobOrder) => {
 		const materials = (jobOrder.jobOrderMaterials || jobOrder.job_order_materials || []).map((item) => ({
 			material_id: item.material_id,
@@ -179,7 +207,8 @@ export default function JobOrdersPage() {
 	const onAction = (key: JobActionKey, job: JobOrder) => {
 		if (key === 'view') {
 			rememberOpener();
-			moves.cancelCompletion();
+			// A block open in this job's card moves into its drawer (C4); another job's block closes.
+			if (completion && completion.job.job_order_id !== job.job_order_id) moves.cancelCompletion();
 			setDetailJob(job);
 		}
 		else if (key === 'start') moves.moveJob(job, 'in_progress');
@@ -226,6 +255,21 @@ export default function JobOrdersPage() {
 		}),
 		[setDraggingJobId, setDragOverColumn],
 	);
+	// The board's cards also finish in place and hold the completion block (C4).
+	const movesRef = useRef(moves);
+	useEffect(() => {
+		movesRef.current = moves;
+	});
+	const boardActions = useMemo<JobCardActions>(
+		() => ({
+			...cardActions,
+			onFinishHere: (job) => movesRef.current.moveJob(job, 'completed', 'card'),
+			onCompletionChange: (patch) => movesRef.current.updateCompletion(patch),
+			onCompletionConfirm: () => void movesRef.current.confirmCompletion(),
+			onCompletionCancel: () => movesRef.current.cancelCompletion(),
+		}),
+		[cardActions],
+	);
 
 	const confirmDelete = async () => {
 		const state = deleteState;
@@ -247,7 +291,8 @@ export default function JobOrdersPage() {
 	const formOpen = isInsertOpen || editJob !== null;
 	const refresh = useAutoRefresh({
 		active: hasLoaded,
-		blocked: moves.isSaving || (completion !== null && (completion.busy || drawerJob?.job_order_id === completion.job.job_order_id)) || formOpen || pendingCancelJob !== null || deleteState !== null,
+		// Only a completion block on screen (drawer or a shown board card) or saving holds the refresh (P9).
+		blocked: moves.isSaving || completionHoldsRefresh(completionSpot) || formOpen || pendingCancelJob !== null || deleteState !== null,
 		jobs: jobOrders,
 		loadedAt,
 		fetchQuietly,
@@ -335,15 +380,10 @@ export default function JobOrdersPage() {
 
 				<LoadErrorBanner message={linkError} />
 
-				<OverdueBanner
-					overdue={overdueCards}
-					onShow={() => {
-						setStatusTab('late');
-						if (viewMode === 'board') setViewMode('list');
-					}}
-				/>
+				{/* B5: "ดูงานที่เลยกำหนด" switches the "เลยกำหนด" tab on and off in the open view, the board included. */}
+				<OverdueBanner overdue={overdueCards} pressed={statusTab === 'late'} onShow={() => pickTab(statusTab === 'late' ? 'all' : 'late')} />
 
-				<StatusTabs value={statusTab} counts={tabCounts} onChange={setStatusTab} />
+				<StatusTabs value={statusTab} counts={tabCounts} onChange={pickTab} />
 
 				<FilterBar
 					isLoading={isLoading}
@@ -393,7 +433,14 @@ export default function JobOrdersPage() {
 						canAdd={canAdd}
 						canEdit={canEdit}
 						canDelete={canDelete}
-						actions={cardActions}
+						actions={boardActions}
+						layout={boardLayout}
+						onLayoutChange={setBoardLayout}
+						onToggleCancelled={toggleCancelledColumn}
+						statusTab={statusTab}
+						selectedJobId={drawerJob?.job_order_id ?? null}
+						completion={completion}
+						searching={deferredSearchText.trim() !== ''}
 					/>
 				) : viewMode === 'list' ? (
 					<ListView isLoading={isLoading} jobs={tabJobs} statusTab={statusTab} canEdit={canEdit} actions={cardActions} />

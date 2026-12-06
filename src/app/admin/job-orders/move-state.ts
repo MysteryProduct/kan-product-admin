@@ -15,6 +15,12 @@ export interface MoveState {
 
 export const MoveStateContext = createContext<MoveState>({ saving: new Map(), errors: new Map() });
 
+/**
+ * The job whose board-card completion block just closed (C4). Confirming moves the card to another
+ * column, which mounts a new card, so the card that renders next for this job takes focus from here.
+ */
+export const cardFocus: { id: string | null } = { id: null };
+
 /** The save state of one job, read by its card, row and the drawer without passing it through every view. */
 export function useJobMoveState(jobId: string) {
 	const state = useContext(MoveStateContext);

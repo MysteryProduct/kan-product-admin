@@ -1,6 +1,6 @@
 'use client';
 
-import { BOARD_COLUMNS, type ViewMode } from '../board-model';
+import { BOARD_COLUMNS, BOARD_LAYOUT_START, mediumColumns, type ViewMode } from '../board-model';
 
 /** Placeholder shapes of the open view while its first load runs. */
 export function ViewSkeleton({ viewMode }: { viewMode: ViewMode }) {
@@ -21,15 +21,30 @@ export function ViewSkeleton({ viewMode }: { viewMode: ViewMode }) {
 			</div>
 		);
 	}
+	// The columns of the board's opening layout (TASK-0379): three and the folded "ยกเลิก" on wide screens,
+	// the first two at Medium, the first one on phones.
+	const medium = mediumColumns(BOARD_LAYOUT_START.colStart);
 	return (
-		<div className="ka-board" aria-busy="true" aria-label="กำลังโหลดบอร์ดงานผลิต">
-			{BOARD_COLUMNS.map((column) => (
-				<section key={column.key} className="ka-col" style={{ ['--c' as string]: column.color }}>
-					<div className="ka-col__head"><b>{column.label}</b></div>
-					<span className="ka-skel" style={{ height: 96 }} />
-					<span className="ka-skel" style={{ height: 96 }} />
-				</section>
-			))}
+		<div className="ka-jo-board">
+			<div className="ka-board" aria-busy="true" aria-label="กำลังโหลดบอร์ดงานผลิต">
+				{BOARD_COLUMNS.map((column) => (
+					<section
+						key={column.key}
+						className="ka-col"
+						data-lg={column.key === 'cancelled' ? 'off' : undefined}
+						data-md={medium.includes(column.key) ? undefined : 'off'}
+						data-sm={BOARD_LAYOUT_START.mobileCol === column.key ? undefined : 'off'}
+						style={{ ['--c' as string]: column.color }}
+					>
+						<div className="ka-col__head"><span className="ka-col__dot" aria-hidden="true" /><span className="ka-col__name">{column.label}</span></div>
+						<div className="ka-col__list">
+							<span className="ka-skel" style={{ height: 96 }} />
+							<span className="ka-skel" style={{ height: 96 }} />
+						</div>
+					</section>
+				))}
+				<span className="ka-col-fold ka-skel" aria-hidden="true" />
+			</div>
 		</div>
 	);
 }

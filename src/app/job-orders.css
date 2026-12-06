@@ -19,16 +19,34 @@
   .ka-jo-design__layers .p { grid-column: 1; }
 }
 
-/* ---------- Job card (C) ---------- */
-.ka-jo .ka-jo-card { min-width: 0; gap: var(--space-2); cursor: default; }
+/* ---------- Board card (TASK-0379 C1–C3, sheet 2) ----------
+   No border: the surface and --shadow-card set it off the column. Hover and focus lift the shadow over
+   140ms without moving the card; the selected card (its drawer open) takes the brand tint and a 2px ring. */
+.ka-jo .ka-jo-card { position: relative; min-width: 0; gap: var(--space-2); padding: 12px 14px; border: 0; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--shadow-card); cursor: default; transition: box-shadow var(--ka-fast) var(--ka-ease), background-color var(--ka-fast) var(--ka-ease); }
 .ka-jo .ka-jo-card.ka-kc--grab { cursor: grab; }
-.ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within { box-shadow: var(--shadow-raise); transform: translateY(-1px); }
-.ka-jo .ka-jo-card--late { border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); box-shadow: inset 3px 0 0 var(--danger); }
-.ka-jo .ka-jo-card--late:hover, .ka-jo .ka-jo-card--late:focus-within { box-shadow: inset 3px 0 0 var(--danger), var(--shadow-raise); }
-.ka-jo-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); min-width: 0; }
-.ka-jo .ka-kc__title { flex: 1 1 auto; font: 600 15px/22px var(--ka-font); overflow-wrap: anywhere; }
+/* B5 fading, Q1 (owner 2026-12-06): a faded card fades only its surface and lines, never its text, so the text keeps
+   its contrast. `:where` keeps it below hover, failed, selected and dragging. */
+.ka-jo .ka-jo-card:where([data-dimmed]) { background: color-mix(in srgb, var(--bg-surface) 50%, transparent); box-shadow: none; }
+.ka-jo .ka-jo-card:where([data-dimmed]) :is(.ka-jo-card__foot, .ka-jo-pill) { border-color: color-mix(in srgb, var(--border) 50%, transparent); }
+.ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within { box-shadow: var(--shadow-raise); transform: none; }
+.ka-jo .ka-jo-card[data-failed] { box-shadow: 0 0 0 1px var(--danger); }
+.ka-jo .ka-jo-card[data-selected] { background: var(--brand-soft); box-shadow: 0 0 0 2px var(--action); }
+/* While dragged, the card's place keeps only a dashed outline. */
+.ka-jo .ka-jo-card.ka-kc--dragging { background: transparent; box-shadow: none; outline: 2px dashed var(--border-control); outline-offset: -2px; opacity: 1; }
+.ka-jo .ka-jo-card.ka-kc--dragging > * { visibility: hidden; }
+.ka-jo-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.ka-jo-card__code { min-width: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-card .ka-jo-type { padding: 0 8px; border: 0; border-radius: 6px; background: var(--neutral-soft); color: var(--neutral); font: 600 13px/20px var(--ka-font); }
+.ka-jo .ka-jo-card .ka-kc__title { align-self: flex-start; max-width: 100%; border-radius: 4px; color: var(--ink); font: 600 15px/24px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-card__qty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ka-jo-card .ka-jo-pill { padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); color: var(--ink); font: 400 13px/20px var(--ka-font); }
+.ka-jo-card__n { margin-left: auto; color: var(--ink); font: 600 14px/22px var(--ka-font); white-space: nowrap; }
+.ka-jo-card__refs { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-card .ka-jo-due { font: 600 13px/20px var(--ka-font); }
+.ka-jo-card .ka-jo-due[data-tone="neutral"] { background: var(--bg-subtle); color: var(--neutral); }
+.ka-jo-card__err { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font: 400 13px/20px var(--ka-font); }
+.ka-jo-card__retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--danger); border-radius: 8px; background: var(--bg-surface); color: var(--danger); font: 600 13px/20px var(--ka-font); cursor: pointer; }
 .ka-jo-type { flex: none; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--ink-muted); font: 400 12px/20px var(--ka-font); white-space: nowrap; }
-.ka-jo-pills { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .ka-jo-pill { max-width: 100%; padding: 0 8px; border-radius: var(--radius-pill); background: var(--bg-subtle); color: var(--ink-muted); font: 400 12px/20px var(--ka-font); overflow-wrap: anywhere; }
 .ka-jo .ka-kc__meta { min-width: 0; color: var(--ink-muted); }
 .ka-jo .ka-kc__meta > span { min-width: 0; overflow-wrap: anywhere; }
@@ -37,24 +55,105 @@
 .ka-jo-due[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
 .ka-jo-due[data-tone="danger"] { background: var(--danger-soft); color: var(--danger); }
 .ka-jo-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+/* The assignee wraps rather than being cut off (C1, replaces TASK-0323 C4). */
+/* The list row (list-view.tsx) shares the assignee class and keeps its one-line look until TASK-0380. */
 .ka-jo-card__who { flex: 1 1 80px; min-width: 0; overflow: hidden; color: var(--ink); font: 400 14px/22px var(--ka-font); white-space: nowrap; text-overflow: ellipsis; }
+.ka-jo-card .ka-jo-card__who { display: flex; align-items: center; gap: var(--space-2); min-width: 80px; overflow: visible; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+.ka-jo-card .ka-jo-card__who > span:last-child { min-width: 0; }
+.ka-jo-card__av { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--info-soft); color: var(--info); font: 600 12px/1 var(--ka-font); }
+.ka-jo-card__av[data-none] { background: var(--bg-muted); color: var(--ink-muted); }
 .ka-jo-card__acts { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
+.ka-jo-card__menu.ka-btn { width: 32px; height: 32px; min-height: 32px; padding: 0; color: var(--ink-muted); }
+@media (max-width: 767px) { .ka-jo-card__menu.ka-btn { width: var(--touch-target); height: var(--touch-target); min-height: var(--touch-target); } }
 
 /* The forward-step button: outlined in the action colour, 32px (44px on touch widths). */
 .ka-jo-next { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--action); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--brand-ink); font: 600 13px/20px var(--ka-font); white-space: nowrap; cursor: pointer; transition: background-color var(--ka-fast) var(--ka-ease); }
 .ka-jo-next:hover { background: var(--brand-soft); }
 .ka-jo-next > svg { width: 16px; height: 16px; }
 @media (max-width: 767px) { .ka-jo-next { min-height: var(--touch-target); } }
+/* On a board card the forward step is a secondary button (C1, sheet 2). */
+.ka-jo-card .ka-jo-next { gap: 4px; border-color: var(--border-control); border-radius: 8px; background: var(--bg-subtle); color: var(--ink); font: 500 14px/20px var(--ka-font); }
+.ka-jo-card .ka-jo-next:hover { background: var(--bg-muted); }
 
-/* ---------- Board (B) ---------- */
-.ka-jo .ka-board { align-items: start; }
-.ka-jo .ka-col { min-width: 0; min-height: 0; transition: opacity var(--ka-fast) var(--ka-ease), box-shadow var(--ka-fast) var(--ka-ease); }
-.ka-jo .ka-col__empty { display: grid; place-items: center; min-height: 48px; padding: var(--space-2) var(--space-3); }
-.ka-jo .ka-col[data-drop="allowed"] { outline: 2px dashed var(--action); outline-offset: -2px; }
+/* ---------- Board (TASK-0379 B1–B5) ----------
+   Never a sideways scroll (TASK-0378 D5). Which columns show is set on data attributes per width:
+   data-lg="off" (the folded cancelled column, 1024 and up), data-md="off" (outside the Medium pair),
+   data-sm="off" (not the phone's column). */
+.ka-jo-board { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ka-jo .ka-board { display: flex; align-items: stretch; gap: var(--space-3); min-width: 0; padding: 0; overflow: visible; scroll-snap-type: none; }
+.ka-jo .ka-col { flex: 1 1 0; gap: 0; min-width: 0; min-height: 0; padding: 0; border-top: 0; border-radius: 12px; background: var(--bg-subtle); transition: opacity var(--ka-fast) var(--ka-ease), box-shadow var(--ka-fast) var(--ka-ease), background-color var(--ka-fast) var(--ka-ease); }
+.ka-jo .ka-col__head { flex-wrap: wrap; gap: 4px var(--space-2); padding: 12px 12px 0; }
+.ka-col__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.ka-col__name { margin: 0; color: var(--ink); font: 600 14px/22px var(--ka-font); }
+.ka-jo .ka-col__n { padding: 0 7px; background: var(--bg-surface); color: var(--ink-muted); font: 500 12px/20px var(--ka-font); }
+.ka-col__pcs { margin-left: auto; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); white-space: nowrap; }
+.ka-col__fold { display: none; flex: none; place-items: center; width: 32px; height: 32px; margin: -5px -4px -5px 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-muted); cursor: pointer; }
+.ka-col__fold:hover { background: var(--bg-muted); color: var(--ink); }
+.ka-col__fold > svg { width: 16px; height: 16px; }
+.ka-col__list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-width: 0; padding: 10px 12px 12px; }
+.ka-jo .ka-col__empty { margin: 0; padding: 14px 10px; border: 1px dashed var(--border-control); border-radius: 10px; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); text-align: center; }
+.ka-col__more { min-height: 32px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: 8px; background: var(--bg-surface); color: var(--ink); font: 500 14px/20px var(--ka-font); cursor: pointer; }
+.ka-col__more:hover { background: var(--bg-muted); }
+/* While a card is dragged: a column it may go to takes a dashed action outline, and the tint while it is over it; the rest fade. */
+.ka-jo .ka-col[data-drop="allowed"], .ka-col-fold[data-drop="allowed"] { outline: 2px dashed var(--action); outline-offset: -2px; }
 .ka-jo .ka-col[data-drop="allowed"].ka-col--over { background: var(--brand-soft); }
-.ka-jo .ka-col[data-drop="blocked"] { opacity: 0.45; }
-@media (max-width: 1023px) { .ka-jo .ka-board { grid-template-columns: repeat(4, minmax(280px, 1fr)); } }
-@media (max-width: 639px) { .ka-jo .ka-board { grid-template-columns: repeat(4, 86%); } .ka-jo .ka-col { min-height: 0; } }
+.ka-jo .ka-col[data-drop="blocked"], .ka-col-fold[data-drop="blocked"] { opacity: 0.5; }
+/* B2: the cancelled column folded into a narrow button, wide screens only. */
+.ka-col-fold { display: none; flex: 0 0 48px; flex-direction: column; align-items: center; gap: var(--space-2); padding: 14px 0; border: 0; border-radius: 12px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); cursor: pointer; transition: opacity var(--ka-fast) var(--ka-ease), background-color var(--ka-fast) var(--ka-ease); }
+.ka-col-fold:hover { background: var(--bg-muted); color: var(--ink); }
+.ka-col-fold__label { writing-mode: vertical-rl; }
+.ka-col-fold .ka-col__n { padding: 0 7px; border-radius: var(--radius-pill); background: var(--bg-surface); font: 500 12px/20px var(--ka-font); }
+/* B3, B4: the column switchers below 1024px. */
+.ka-jo-colnav { display: none; align-items: center; gap: var(--space-2); min-width: 0; }
+.ka-jo-colnav__step { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border-control); border-radius: 8px; background: var(--bg-subtle); color: var(--ink); cursor: pointer; }
+.ka-jo-colnav__step:hover:not([aria-disabled="true"]) { background: var(--bg-muted); }
+.ka-jo-colnav__step[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.ka-jo-colnav__step > svg { width: 18px; height: 18px; }
+.ka-jo-colswitch { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; padding: 3px; border: 1px solid var(--border-control); border-radius: 8px; background: var(--bg-subtle); }
+.ka-jo-colswitch--md { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ka-jo-colswitch--sm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ka-jo-colswitch__btn { min-width: 0; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-muted); font: 500 14px/20px var(--ka-font); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.ka-jo-colswitch__btn[aria-pressed="true"] { background: var(--bg-surface); color: var(--ink); font-weight: 700; box-shadow: var(--shadow-card); }
+.ka-jo-colswitch__btn:focus-visible, .ka-jo-colnav__step:focus-visible { outline-offset: -2px; }
+@media (min-width: 1024px) {
+  .ka-jo .ka-col[data-lg="off"] { display: none; }
+  .ka-col-fold { display: flex; }
+  .ka-col__fold { display: grid; }
+}
+/* B5 column fading from 640px (the phone shows only the column picked, so none is faded), Q1: the column and its
+   cards fade their surfaces and lines, not their text. */
+@media (min-width: 640px) {
+  .ka-jo .ka-col[data-dim], .ka-col-fold:where([data-dim]) { background: color-mix(in srgb, var(--bg-subtle) 50%, transparent); }
+  .ka-jo .ka-jo-card:where(.ka-col[data-dim] *) { background: color-mix(in srgb, var(--bg-surface) 50%, transparent); box-shadow: none; }
+  .ka-jo .ka-jo-card:where(.ka-col[data-dim] *) :is(.ka-jo-card__foot, .ka-jo-pill) { border-color: color-mix(in srgb, var(--border) 50%, transparent); }
+}
+/* ScrBoard from 640px: the board fills the page height left below the bars (at least 420px)
+   and each column's cards scroll inside it; the phone keeps one column at its natural height. */
+@media (min-width: 640px) {
+  .ka-page-body.ka-jo { min-height: 100%; }
+  .ka-jo .ka-jo-board { flex: 1 1 0; }
+  /* size containment: the cards' height does not push the board taller than the space it is given. */
+  .ka-jo .ka-board { flex: 1 1 0; min-height: 420px; contain: size; }
+  .ka-jo .ka-col__list { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+}
+/* Range ends with `<`, so no fractional width (zoom) falls between two column rules; use-board-size.ts reads the same. */
+@media (min-width: 640px) and (width < 1024px) {
+  .ka-jo .ka-col[data-md="off"] { display: none; }
+  .ka-jo-colnav--md { display: flex; }
+}
+@media (max-width: 767px) {
+  .ka-jo-colnav__step { width: var(--touch-target); height: var(--touch-target); }
+  .ka-jo-colswitch__btn, .ka-col__more, .ka-jo-card__retry { min-height: var(--touch-target); }
+  .ka-jo .ka-jo-card .ka-kc__title { min-height: var(--touch-target); padding: 10px 0; }
+}
+@media (width < 640px) {
+  .ka-jo .ka-col[data-sm="off"] { display: none; }
+  .ka-jo-colnav--sm { display: flex; }
+  /* One column on the page itself: no tint (sheet 375). */
+  .ka-jo .ka-col { background: transparent; }
+  .ka-jo .ka-col__head { padding: 0 2px; }
+  .ka-jo .ka-col__list { padding: 10px 0 0; }
+}
 
 /* ---------- List (L) ---------- */
 .ka-jo-list { overflow: hidden; }
@@ -193,6 +292,8 @@
 .ka-jo .ka-empty { padding: var(--space-8) var(--space-4); }
 @media (prefers-reduced-motion: reduce) {
   .ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within, .ka-jo .ka-kc--grab:hover { transform: none; }
+  /* The board's lifted shadow, fades and drop tints change at once (AC10). */
+  .ka-jo .ka-jo-card, .ka-jo .ka-col, .ka-col-fold { transition: none; }
 }
 /* Clipping rows hide an outside outline, so their controls draw focus inside or get room for it. */
 .ka-jo-views > button:focus-visible { outline-offset: -2px; }

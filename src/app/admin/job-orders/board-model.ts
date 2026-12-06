@@ -28,11 +28,93 @@ export interface BoardColumn {
 }
 
 export const BOARD_COLUMNS: BoardColumn[] = [
-	{ key: 'pending', label: 'รอดำเนินการ', short: 'รอ', tone: 'warning', color: 'var(--warning)', empty: 'ยังไม่มีงานรอ สร้างงานใหม่ หรือลากการ์ดมาวาง' },
-	{ key: 'in_progress', label: 'กำลังผลิต', short: 'กำลังผลิต', tone: 'info', color: 'var(--info)', empty: 'ลากการ์ดมาที่นี่เมื่อเริ่มผลิต' },
+	{ key: 'pending', label: 'รอดำเนินการ', short: 'รอดำเนินการ', tone: 'warning', color: 'var(--warning)', empty: 'ยังไม่มีงานรอ' },
+	{ key: 'in_progress', label: 'กำลังผลิต', short: 'กำลังผลิต', tone: 'info', color: 'var(--info)', empty: 'กด “เริ่มผลิต” บนการ์ดเพื่อย้ายงานมาที่นี่' },
 	{ key: 'completed', label: 'ผลิตเสร็จแล้ว', short: 'เสร็จ', tone: 'success', color: 'var(--success)', empty: 'ยังไม่มีงานที่เสร็จในช่วงนี้' },
 	{ key: 'cancelled', label: 'ยกเลิก', short: 'ยกเลิก', tone: 'neutral', color: 'var(--neutral)', empty: 'ไม่มีงานที่ยกเลิก' },
 ];
+
+/** B1: what an empty column says, and what it says when the search finds nothing in it. */
+export const NO_SEARCH_MATCH = 'ไม่มีงานที่ตรงกับคำค้น';
+
+const BOARD_KEYS: BoardStatus[] = ['pending', 'in_progress', 'completed', 'cancelled'];
+const isBoardStatus = (tab: StatusTab): tab is BoardStatus => (BOARD_KEYS as string[]).includes(tab);
+
+/**
+ * What the board shows of its four columns (B2–B4): on wide screens the cancelled column folds into a
+ * narrow button until it is opened; at Medium two columns from `colStart`; on phones the one column picked.
+ */
+export interface BoardLayout {
+	showCancelled: boolean;
+	/** Medium: the first of the two columns shown, 0–2. */
+	colStart: number;
+	/** Small: the one column shown. */
+	mobileCol: BoardStatus;
+}
+
+export const BOARD_LAYOUT_START: BoardLayout = { showCancelled: false, colStart: 0, mobileCol: 'pending' };
+
+/** Medium: the window start that brings `key` into view, moving as little as possible. */
+export const colStartFor = (key: BoardStatus, colStart: number) => {
+	const index = BOARD_KEYS.indexOf(key);
+	if (index < colStart) return index;
+	if (index > colStart + 1) return index - 1;
+	return colStart;
+};
+
+/** Medium: the two columns shown from `colStart`. */
+export const mediumColumns = (colStart: number): BoardStatus[] => BOARD_KEYS.slice(Math.min(Math.max(colStart, 0), 2), Math.min(Math.max(colStart, 0), 2) + 2);
+
+/** B2, B5: a status tab opens the cancelled column when chosen, and brings its column into view at Medium and Small. */
+export const layoutAfterTab = (layout: BoardLayout, tab: StatusTab): BoardLayout => {
+	if (!isBoardStatus(tab)) return layout;
+	return {
+		showCancelled: tab === 'cancelled' ? true : layout.showCancelled,
+		colStart: colStartFor(tab, layout.colStart),
+		mobileCol: tab,
+	};
+};
+
+/** B2: opening or folding the cancelled column; folding it while its tab is chosen goes back to "ทั้งหมด". */
+export const toggleCancelledColumn = (layout: BoardLayout, tab: StatusTab): { layout: BoardLayout; tab: StatusTab } => ({
+	layout: { ...layout, showCancelled: !layout.showCancelled },
+	tab: layout.showCancelled && tab === 'cancelled' ? 'all' : tab,
+});
+
+/** B5: a status tab fades the other columns (not on phones, where only its column shows). */
+export const columnDimmed = (tab: StatusTab, key: BoardStatus) => isBoardStatus(tab) && tab !== key;
+
+/** B5: the "เลยกำหนด" tab fades the cards that are not overdue. */
+export const cardDimmed = (tab: StatusTab, late: boolean) => tab === 'late' && !late;
+
+/** Where a "ยืนยันปิดงานผลิต" draft stands for the auto-refresh (P9): saving, open in the drawer, or open in a card the board renders. */
+export interface CompletionSpot { busy: boolean; inDrawer: boolean; cardShown: boolean }
+/** P9, TASK-0378 N1/N3: only a block on screen or saving holds the auto-refresh. */
+export const completionHoldsRefresh = (spot: CompletionSpot | null) => spot !== null && (spot.busy || spot.inDrawer || spot.cardShown);
+/** A card's block that is not saving goes once its card is no longer drawn, so nothing holds the refresh unseen. */
+export const dropsCardCompletion = (spot: CompletionSpot | null) => spot !== null && !spot.busy && !spot.inDrawer && !spot.cardShown;
+
+/** The board's size class: lg ≥1024, md 640–1023, sm below 640. */
+export type BoardSize = 'lg' | 'md' | 'sm';
+/** Whether CSS shows a column at a size: the same rules as the data-lg/md/sm attributes (B2–B4). */
+export const columnShown = (layout: BoardLayout, key: BoardStatus, size: BoardSize) =>
+	size === 'lg' ? key !== 'cancelled' || layout.showCancelled : size === 'md' ? mediumColumns(layout.colStart).includes(key) : layout.mobileCol === key;
+/** Whether the board draws a job's card: in a column shown at this size and within that column's loaded cards. */
+export const cardDrawn = (grouped: Partial<Record<BoardStatus, { job_order_id: string }[]>>, visible: Record<BoardStatus, number>, layout: BoardLayout, size: BoardSize, jobId: string) =>
+	BOARD_KEYS.some((key) => {
+		const index = (grouped[key] || []).findIndex((job) => job.job_order_id === jobId);
+		return index >= 0 && index < visible[key] && columnShown(layout, key, size);
+	});
+
+/** B1: the pieces a column holds, counted the way its cards show them (Q7: a finished job counts what was made). */
+export const columnPieces = (jobs: Pick<JobOrder, 'job_order_qty'>[]) => jobs.reduce((total, job) => total + (Number(job.job_order_qty) || 0), 0);
+
+/** C2, TASK-0378 Q7: "{qty} ชิ้น", and "· เสีย {n}" after a finished job with damaged pieces. */
+export const cardQuantity = (job: Pick<JobOrder, 'job_order_status' | 'job_order_qty' | 'job_order_defect_qty'>) => {
+	const qty = `${count(Number(job.job_order_qty) || 0)} ชิ้น`;
+	const defect = Number(job.job_order_defect_qty) || 0;
+	return normalizeStatus(job.job_order_status) === 'completed' && defect > 0 ? `${qty} · เสีย ${count(defect)}` : qty;
+};
 
 export const WEEKDAY_LABELS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 

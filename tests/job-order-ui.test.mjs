@@ -195,3 +195,103 @@ test('diffJobs and refreshLabel count new, changed and removed jobs', () => {
   assert.equal(refreshLabel(diffJobs(now, [J('a', { job_order_status: 'in_progress' }), J('b'), J('c')])), 'มีการเปลี่ยนแปลง 2 งาน · แสดง');
   assert.equal(refreshLabel(diffJobs(now, [J('a')])), 'มีการเปลี่ยนแปลง 1 งาน · แสดง');
 });
+
+// Board columns, fading and the card quantity (TASK-0379 B2–B5, C2, B1).
+const {
+  BOARD_LAYOUT_START, colStartFor, mediumColumns, layoutAfterTab, toggleCancelledColumn,
+  columnDimmed, cardDimmed, columnPieces, cardQuantity, completionHoldsRefresh, dropsCardCompletion, columnShown, cardDrawn,
+} = sourceLoader()('src/app/admin/job-orders/board-model.ts');
+
+test('mediumColumns shows two columns from the start and keeps the window inside the four', () => {
+  assert.deepEqual(plain(mediumColumns(0)), ['pending', 'in_progress']);
+  assert.deepEqual(plain(mediumColumns(1)), ['in_progress', 'completed']);
+  assert.deepEqual(plain(mediumColumns(2)), ['completed', 'cancelled']);
+  assert.deepEqual(plain(mediumColumns(3)), ['completed', 'cancelled']);
+  assert.deepEqual(plain(mediumColumns(-1)), ['pending', 'in_progress']);
+});
+
+test('colStartFor moves the Medium window as little as it can to show a column', () => {
+  assert.equal(colStartFor('pending', 0), 0);
+  assert.equal(colStartFor('in_progress', 0), 0);
+  assert.equal(colStartFor('completed', 0), 1);
+  assert.equal(colStartFor('cancelled', 0), 2);
+  assert.equal(colStartFor('in_progress', 2), 1);
+  assert.equal(colStartFor('pending', 2), 0);
+  assert.equal(colStartFor('completed', 1), 1);
+});
+
+test('layoutAfterTab: a status tab brings its column into view, opens cancelled; all and late change nothing', () => {
+  const start = BOARD_LAYOUT_START;
+  assert.deepEqual(plain(layoutAfterTab(start, 'completed')), { showCancelled: false, colStart: 1, mobileCol: 'completed' });
+  assert.deepEqual(plain(layoutAfterTab(start, 'cancelled')), { showCancelled: true, colStart: 2, mobileCol: 'cancelled' });
+  const opened = { showCancelled: true, colStart: 2, mobileCol: 'cancelled' };
+  assert.deepEqual(plain(layoutAfterTab(opened, 'pending')), { showCancelled: true, colStart: 0, mobileCol: 'pending' });
+  assert.equal(layoutAfterTab(start, 'all'), start);
+  assert.equal(layoutAfterTab(start, 'late'), start);
+});
+
+test('toggleCancelledColumn opens and folds; folding on the cancelled tab goes back to ทั้งหมด', () => {
+  const open = toggleCancelledColumn(BOARD_LAYOUT_START, 'all');
+  assert.equal(open.layout.showCancelled, true);
+  assert.equal(open.tab, 'all');
+  const shown = { ...BOARD_LAYOUT_START, showCancelled: true };
+  assert.deepEqual(plain(toggleCancelledColumn(shown, 'cancelled')), { layout: { ...BOARD_LAYOUT_START, showCancelled: false }, tab: 'all' });
+  assert.equal(toggleCancelledColumn(shown, 'late').tab, 'late');
+  assert.equal(toggleCancelledColumn(shown, 'pending').tab, 'pending');
+});
+
+test('columnDimmed fades the other columns only for a status tab; cardDimmed fades on-time cards under เลยกำหนด', () => {
+  assert.equal(columnDimmed('all', 'pending'), false);
+  assert.equal(columnDimmed('late', 'pending'), false);
+  assert.equal(columnDimmed('pending', 'pending'), false);
+  assert.equal(columnDimmed('pending', 'in_progress'), true);
+  assert.equal(columnDimmed('cancelled', 'completed'), true);
+  assert.equal(cardDimmed('late', false), true);
+  assert.equal(cardDimmed('late', true), false);
+  assert.equal(cardDimmed('pending', false), false);
+  assert.equal(cardDimmed('all', false), false);
+});
+
+test('columnPieces sums the pieces the cards show; cardQuantity follows TASK-0378 Q7', () => {
+  assert.equal(columnPieces([{ job_order_qty: 120 }, { job_order_qty: 40 }, { job_order_qty: undefined }]), 160);
+  assert.equal(columnPieces([]), 0);
+  assert.equal(cardQuantity({ job_order_status: 'pending', job_order_qty: 1200 }), '1,200 ชิ้น');
+  assert.equal(cardQuantity({ job_order_status: 'completed', job_order_qty: 98, job_order_defect_qty: 2 }), '98 ชิ้น · เสีย 2');
+  assert.equal(cardQuantity({ job_order_status: 'completed', job_order_qty: 80, job_order_defect_qty: 0 }), '80 ชิ้น');
+  assert.equal(cardQuantity({ job_order_status: 'in_progress', job_order_qty: 30, job_order_defect_qty: 3 }), '30 ชิ้น');
+});
+
+test('completionHoldsRefresh: only a block on screen or saving holds the refresh; a card block goes once its card is not drawn (P9)', () => {
+  const spot = (busy, inDrawer, cardShown) => ({ busy, inDrawer, cardShown });
+  assert.equal(completionHoldsRefresh(null), false);
+  assert.equal(completionHoldsRefresh(spot(false, false, false)), false);
+  assert.equal(completionHoldsRefresh(spot(false, false, true)), true);
+  assert.equal(completionHoldsRefresh(spot(false, true, false)), true);
+  assert.equal(completionHoldsRefresh(spot(true, false, false)), true);
+  assert.equal(dropsCardCompletion(null), false);
+  assert.equal(dropsCardCompletion(spot(false, false, false)), true);
+  assert.equal(dropsCardCompletion(spot(false, false, true)), false);
+  assert.equal(dropsCardCompletion(spot(true, false, false)), false);
+  assert.equal(dropsCardCompletion(spot(false, true, false)), false);
+});
+
+test('columnShown follows the CSS column rules per size; cardDrawn needs a shown column and a loaded card', () => {
+  const start = BOARD_LAYOUT_START;
+  assert.equal(columnShown(start, 'completed', 'lg'), true);
+  assert.equal(columnShown(start, 'cancelled', 'lg'), false);
+  assert.equal(columnShown({ ...start, showCancelled: true }, 'cancelled', 'lg'), true);
+  assert.equal(columnShown(start, 'in_progress', 'md'), true);
+  assert.equal(columnShown(start, 'completed', 'md'), false);
+  assert.equal(columnShown({ ...start, colStart: 1 }, 'completed', 'md'), true);
+  assert.equal(columnShown(start, 'pending', 'sm'), true);
+  assert.equal(columnShown(start, 'in_progress', 'sm'), false);
+  const ids = (n) => Array.from({ length: n }, (_, i) => ({ job_order_id: `j${i}` }));
+  const grouped = { in_progress: ids(11) };
+  const visible = { pending: 8, in_progress: 8, completed: 8, cancelled: 8 };
+  assert.equal(cardDrawn(grouped, visible, start, 'lg', 'j2'), true);
+  assert.equal(cardDrawn(grouped, visible, start, 'lg', 'j9'), false);
+  assert.equal(cardDrawn(grouped, { ...visible, in_progress: 16 }, start, 'lg', 'j9'), true);
+  assert.equal(cardDrawn(grouped, visible, start, 'sm', 'j2'), false);
+  assert.equal(cardDrawn(grouped, visible, { ...start, mobileCol: 'in_progress' }, 'sm', 'j2'), true);
+  assert.equal(cardDrawn(grouped, visible, start, 'lg', 'missing'), false);
+});

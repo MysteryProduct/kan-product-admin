@@ -380,7 +380,7 @@ notes.flowRequests = requests.map(({ method, path, status, body }) => ({ method,
 check('flow: three PATCH …/status calls with the old payload', requests.length === 3 && requests.every((r) => r.method === 'PATCH' && r.path.endsWith('/status') && r.status === 200) && requests[1].body.job_order_qty === 19 && requests[1].body.job_order_defect_qty === 1 && requests[2].body.reason, JSON.stringify(notes.flowRequests));
 check('flow: completed/cancelled cards have no next-step button', (await page.locator('.ka-col').nth(2).locator('.ka-jo-next').count()) === 0 && (await page.locator('.ka-col').nth(3).locator('.ka-jo-next').count()) === 0);
 // The card body (not a button) opens the job.
-await page.locator('.ka-jo-card', { hasText: 'JO202610290001' }).locator('.ka-jo-pills').click();
+await page.locator('.ka-jo-card', { hasText: 'JO202610290001' }).locator('.ka-jo-card__qty').click();
 await page.waitForTimeout(500);
 check('card body opens the detail (C6)', await page.getByRole('dialog').isVisible());
 await page.keyboard.press('Escape');
@@ -598,12 +598,12 @@ for (const width of [320, ...WIDTHS]) {
     await openOn(wide, '?view=board');
     await wide.locator('.ka-jo-card').first().waitFor({ timeout: 60000 });
     const card = await wide.locator('.ka-jo-card', { hasText: 'JO202610290009' }).evaluate((el) => {
-      const meta = el.querySelector('.ka-kc__meta').getBoundingClientRect();
+      const meta = el.querySelector('.ka-jo-card__qty').getBoundingClientRect();
       const due = el.querySelector('.ka-jo-due').getBoundingClientRect();
       const who = el.querySelector('.ka-jo-card__who');
       return { dueBelowMeta: due.top >= meta.bottom - 1, whoEllipsis: getComputedStyle(who).textOverflow, whoClipped: who.scrollWidth > who.clientWidth };
     });
-    check(`overflow ${width}: due label on its own line, long name ellipsised (C3, C4)`, card.dueBelowMeta && card.whoEllipsis === 'ellipsis', JSON.stringify(card));
+    check(`overflow ${width}: due label on its own line, long name wraps in the card (C3, C4; TASK-0379 AC1)`, card.dueBelowMeta && card.whoEllipsis !== 'ellipsis' && !card.whoClipped, JSON.stringify(card));
   }
 }
 await later.close();

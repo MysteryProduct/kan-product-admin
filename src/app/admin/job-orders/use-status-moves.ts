@@ -10,11 +10,14 @@ interface StatusMoveDeps {
 	jobOrders: JobOrder[];
 	setJobOrders: Dispatch<SetStateAction<JobOrder[]>>;
 	employeeId?: string;
-	/** Opens the job's drawer; the completion block lives there. */
+	/** Opens the job's drawer, which shows the completion block unless the board card holds it (TASK-0379 C4). */
 	openDetail: (job: JobOrder) => void;
 	/** After the server accepted a move: say so and bring the job up to date (P5). */
 	onSaved: (job: JobOrder, status: BoardStatus, result: unknown, quantities?: { qty: number; defectQty: number }) => void;
 }
+
+/** Where "ผลิตเสร็จ" opens the completion block: the job's drawer, or its board card (TASK-0379 C4). */
+export type CompletionPlace = 'drawer' | 'card';
 
 export interface CompletionDraft {
 	job: JobOrder;
@@ -106,11 +109,12 @@ export function useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employe
 		}
 	};
 
-	const openCompletion = (job: JobOrder) => {
+	/** The completion block opens in the drawer, or in the board card that asked for it (C4). */
+	const openCompletion = (job: JobOrder, place: CompletionPlace) => {
 		if (savingIds.current.has(job.job_order_id)) return;
 		const begin = completionStart(job);
 		setCompletion({ job, made: begin.made, defect: begin.defect, locked: begin.locked, tried: false, busy: false, serverError: null });
-		latest.current.openDetail(job);
+		if (place === 'drawer') latest.current.openDetail(job);
 	};
 
 	const updateCompletion = (patch: Partial<Pick<CompletionDraft, 'made' | 'defect'>>) => {
@@ -144,11 +148,14 @@ export function useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employe
 		latest.current.onSaved(job, 'cancelled', result);
 	};
 
-	/** The card button, the menus, the drawer and a drop all move a job through here. */
-	const moveJob = (job: JobOrder, status: BoardStatus) => {
+	/**
+	 * The card button, the menus, the drawer and a drop all move a job through here. A finish from the
+	 * board card or a drop on the board opens the block in that card; from anywhere else in the drawer.
+	 */
+	const moveJob = (job: JobOrder, status: BoardStatus, place: CompletionPlace = 'drawer') => {
 		// A job waits for its pending save before anything else moves it.
 		if (savingIds.current.has(job.job_order_id)) return;
-		if (status === 'completed') openCompletion(job);
+		if (status === 'completed') openCompletion(job, place);
 		else if (status === 'cancelled') setPendingCancelJob(job);
 		else if (status === 'in_progress') void start(job);
 	};
@@ -161,7 +168,7 @@ export function useStatusMoves({ jobOrderModel, jobOrders, setJobOrders, employe
 		if (!current) return;
 		const currentStatus = normalizeStatus(current.job_order_status);
 		if (currentStatus === column || !ALLOWED_TRANSITIONS[currentStatus].includes(column)) return;
-		moveJob(current, column);
+		moveJob(current, column, 'card');
 	};
 
 	const moveState = useMemo<MoveState>(() => ({ saving, errors }), [saving, errors]);
