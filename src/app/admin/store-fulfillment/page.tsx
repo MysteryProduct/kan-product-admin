@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import LoadErrorBanner from "@/components/LoadErrorBanner";
 import { refreshPendingWork, usePendingWork } from "@/hooks/usePendingWork";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useIsPhone } from "@/hooks/useMediaQuery";
 import StoreFulfillmentModel from "@/models/store-fulfillment";
 import { StoreOrderQueue, StoreOrderWithParcels } from "@/types/store-fulfillment";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -39,6 +40,7 @@ function StoreFulfillmentContent() {
   const [queue, setQueue] = useState<StoreOrderQueue | "">("");
   const [totals, setTotals] = useState<{ orders?: number; tax?: number }>({});
   const work = usePendingWork(canView);
+  const phone = useIsPhone();
   // The page scrolls inside the admin layout's <main>, not the window.
   const listScroll = useRef(0);
 
@@ -103,11 +105,26 @@ function StoreFulfillmentContent() {
     <div className="ka-sf">
       {orderId && (
         <div className="ka-sf-view">
-          <div className="ka-sf-backrow">
-            <button type="button" className="ka-sf-back" onClick={() => router.push(PAGE_PATH, { scroll: false })}>
-              <SfIcon name="left" small />
-              กลับไปรายการคำสั่งซื้อ
-            </button>
+          {/* TASK-0388 D6 ฉ: on a phone the back bar names the order, and the header names the customer. */}
+          <div className="ka-sf-backrow ka-sf-d-backrow">
+            {phone && order ? (
+              <>
+                <button
+                  type="button"
+                  className="ka-sf-back ka-sf-d-backicon"
+                  aria-label="กลับไปรายการคำสั่งซื้อ"
+                  onClick={() => router.push(PAGE_PATH, { scroll: false })}
+                >
+                  <SfIcon name="left" />
+                </button>
+                <span className="ka-sf-d-backcode">{order.saleOrderCode}</span>
+              </>
+            ) : (
+              <button type="button" className="ka-sf-back" onClick={() => router.push(PAGE_PATH, { scroll: false })}>
+                <SfIcon name="left" small />
+                กลับไปรายการคำสั่งซื้อ
+              </button>
+            )}
           </div>
           {error && (
             <LoadErrorBanner

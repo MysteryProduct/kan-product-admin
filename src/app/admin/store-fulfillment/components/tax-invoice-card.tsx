@@ -2,6 +2,7 @@
 import { StoreTaxInvoiceRequest } from '@/types/store-fulfillment';
 import { formatThaiDate } from '@/lib/date-format';
 import StatusBadge from '@/components/StatusBadge';
+import SfFold from './sf-fold';
 
 const stageLabels: Record<StoreTaxInvoiceRequest['requestedStage'], string> = {
   checkout: 'ขอพร้อมคำสั่งซื้อ',
@@ -32,11 +33,11 @@ export default function TaxInvoiceCard({
   request: StoreTaxInvoiceRequest;
 }) {
   return (
-    <section className="ka-sf-card ka-sf-card__pad">
-      <div className="ka-sf-row ka-sf-row--wrap ka-sf-row--between">
-        <h3>คำขอใบกำกับภาษีเต็มรูป</h3>
-        <StatusBadge tone="info">{stageLabels[request.requestedStage]}</StatusBadge>
-      </div>
+    // TASK-0388 R9/R10: a card of the bottom row, shut on a phone behind the stage asked at.
+    <SfFold
+      title="คำขอใบกำกับภาษีเต็มรูป"
+      meta={<StatusBadge tone="info">{stageLabels[request.requestedStage]}</StatusBadge>}
+    >
       <dl className="ka-sf-dl ka-sf-dl--one">
         <div>
           <dt>ชื่อบุคคลหรือบริษัท</dt>
@@ -61,6 +62,6 @@ export default function TaxInvoiceCard({
           <dd>{formatThaiDate(request.requestedAt)}</dd>
         </div>
       </dl>
-    </section>
+    </SfFold>
   );
 }

@@ -90,19 +90,19 @@ export function storeOrderSteps(order: StoreOrderWithParcels): StoreOrderStep[] 
       (sum, parcel) => sum + parcel.items.reduce((count, item) => count + item.quantity, 0),
       0,
     );
-  const complete =
-    order.items.every((line) => line.remainingUnshipped === 0) &&
-    live.length > 0 &&
-    live.every((parcel) => parcel.status === 'shipped');
+  // TASK-0388 D5: recording stays the step in hand until every unit is in a parcel.
+  const recorded = order.items.reduce((sum, line) => sum + line.shippedQty, 0);
+  const allRecorded = order.items.every((line) => line.remainingUnshipped === 0);
+  const complete = allRecorded && live.length > 0 && live.every((parcel) => parcel.status === 'shipped');
   return [
     payment,
-    live.length > 0
+    allRecorded && live.length > 0
       ? { label: 'บันทึกพัสดุ', sub: `${live.length} พัสดุ`, state: 'done' }
-      : { label: 'บันทึกพัสดุ', sub: 'ยังไม่มีพัสดุ', state: 'now' },
+      : { label: 'บันทึกพัสดุ', sub: `${recorded}/${purchased} ชิ้น`, state: 'now' },
     {
       label: 'จัดส่งครบ',
       sub: `จัดส่งแล้ว ${sent} จาก ${purchased} ชิ้น`,
-      state: complete ? 'done' : live.length > 0 ? 'now' : 'idle',
+      state: complete ? 'done' : allRecorded && live.length > 0 ? 'now' : 'idle',
     },
   ];
 }

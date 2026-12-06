@@ -620,10 +620,19 @@ function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) 
     'sale_orders:view',
   ];
   const load = sourceLoader({
-    react: { useId: () => 'reason', useState: (value) => [value, () => {}] },
+    react: {
+      useId: () => 'reason',
+      useState: (value) => [value, () => {}],
+      useRef: (value) => ({ current: value }),
+      useEffect: () => {},
+    },
     'react/jsx-runtime': jsxRuntime,
     'next/link': 'a',
     '@/components/StatusBadge': 'badge',
+    // TASK-0388: the one-column view reads the screen width and lands focus after a save.
+    '@/hooks/useMediaQuery': { useIsPhone: () => false },
+    '../../sale-orders/lib/so-display': { revealAndFocus: () => {} },
+    './sf-fold': 'sf-fold',
     '@/hooks/usePermissions': {
       usePermissions: () => ({
         can: (menu, action) => allowed.includes(`${menu}:${action}`),
@@ -636,6 +645,7 @@ function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) 
       __esModule: true,
       default: 'pickup-card',
       PickupFollowUpCards: 'pickup-follow-up',
+      PickupWindow: 'pickup-window',
       usePickupAction: () => ({}),
     },
     './cancellation-card': 'cancellation-card',

@@ -131,8 +131,11 @@ test('an order not paid yet goes no further than payment', () => {
 
 test('a delivery is complete only when every parcel left the shop', () => {
   assert.deepEqual(states(order()), ['done', 'now', 'idle']);
+  assert.equal(plain(storeOrderSteps(order()))[1].sub, '0/3 ชิ้น');
+  // TASK-0388 D5: recording stays the step in hand until every unit is in a parcel.
   const partly = order({ items: [line(3, 2)], parcels: [parcel('shipped', 1), parcel('preparing', 1)] });
-  assert.deepEqual(states(partly), ['done', 'done', 'now']);
+  assert.deepEqual(states(partly), ['done', 'now', 'idle']);
+  assert.equal(plain(storeOrderSteps(partly))[1].sub, '2/3 ชิ้น');
   assert.equal(plain(storeOrderSteps(partly))[2].sub, 'จัดส่งแล้ว 1 จาก 3 ชิ้น');
   const recorded = order({ items: [line(2, 2)], parcels: [parcel('preparing', 2)] });
   assert.deepEqual(states(recorded), ['done', 'done', 'now']);

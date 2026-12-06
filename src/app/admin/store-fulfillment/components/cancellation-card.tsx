@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import StoreFulfillmentModel from '@/models/store-fulfillment';
 import {
   StoreCancellation,
@@ -12,6 +12,10 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { formatThaiDate } from '@/lib/date-format';
 import { STORE_CANCELLATION_STATUS_TONE } from '@/lib/status-tones';
 import StatusBadge from '@/components/StatusBadge';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { holdText, refundCopy } from '../lib/sf-display';
+import SfFold from './sf-fold';
+import SfIcon from './sf-icon';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
 
@@ -46,46 +50,54 @@ function refundStateLabel(refund: StoreRefund): string {
  *
  * Fulfillment is held while a request is pending, so this is also what
  * unblocks an order - either by rejecting the request or by carrying the
- * cancellation through to a confirmed refund.
+ * cancellation through to a confirmed refund. TASK-0388: a pending request is
+ * the order's work box (R5); approving it asks first (R6).
  */
 export default function CancellationCard({
   cancellation,
   canEdit,
   onChanged,
+  onDecided = onChanged,
+  saleOrderCode = '',
+  fulfillmentMethod = 'delivery',
+  headingRef,
+  fold = false,
 }: {
   cancellation: StoreCancellation;
   canEdit: boolean;
+  /** A refund on the card changed; read the order again. */
   onChanged: () => void;
+  /** The request was approved or rejected; read the order again and land on the new card (R11). */
+  onDecided?: () => void;
+  saleOrderCode?: string;
+  fulfillmentMethod?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  /** In the bottom row, folded shut on a phone (a rejected request, R9/R10). */
+  fold?: boolean;
 }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const [note, setNote] = useState('');
-
-  async function run(action: () => Promise<unknown>) {
-    setPending(true);
-    setError('');
-    try {
-      await action();
-      onChanged();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setPending(false);
-    }
+  if (cancellation.status === 'pending') {
+    return (
+      <CancellationDecision
+        cancellation={cancellation}
+        canEdit={canEdit}
+        onDecided={onDecided}
+        saleOrderCode={saleOrderCode}
+        fulfillmentMethod={fulfillmentMethod}
+        headingRef={headingRef}
+      />
+    );
   }
 
   const refund = cancellation.refund;
   const shippingRefunds = cancellation.shippingRefunds ?? [];
   const account = cancellation.refundAccount ?? null;
-  const decidable = canEdit && cancellation.status === 'pending';
-
-  return (
-    <section className="ka-sf-card ka-sf-card__pad">
-      <div className="ka-sf-row ka-sf-row--wrap ka-sf-row--between">
-        <h2>คำขอยกเลิกจากลูกค้า</h2>
-        <StatusBadge tone={STORE_CANCELLATION_STATUS_TONE[cancellation.status]}>{statusLabels[cancellation.status]}</StatusBadge>
-      </div>
-
+  const badge = (
+    <StatusBadge tone={STORE_CANCELLATION_STATUS_TONE[cancellation.status]}>
+      {statusLabels[cancellation.status] ?? cancellation.status}
+    </StatusBadge>
+  );
+  const body = (
+    <>
       <dl className="ka-sf-dl">
         <div className="ka-sf-wide">
           <dt>เหตุผลของลูกค้า</dt>
@@ -110,51 +122,6 @@ export default function CancellationCard({
           </div>
         )}
       </dl>
-
-      {decidable && (
-        <div className="ka-sf-form">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            maxLength={500}
-            placeholder="หมายเหตุถึงลูกค้า (ไม่บังคับ)"
-            className="ka-textarea"
-          />
-          <div className="ka-sf-row ka-sf-row--wrap">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void run(() =>
-                  storeFulfillmentModel.decideCancellation(
-                    cancellation.requestId,
-                    { decision: 'approve', note: note || undefined },
-                  ),
-                )
-              }
-              className="ka-btn ka-btn--danger"
-            >
-              อนุมัติยกเลิกและคืนเงินเต็มจำนวน
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void run(() =>
-                  storeFulfillmentModel.decideCancellation(
-                    cancellation.requestId,
-                    { decision: 'reject', note: note || undefined },
-                  ),
-                )
-              }
-              className="ka-btn"
-            >
-              ไม่อนุมัติและปลดการพักส่ง
-            </button>
-          </div>
-        </div>
-      )}
 
       {refund && (
         <RefundPanel
@@ -183,12 +150,224 @@ export default function CancellationCard({
           onChanged={onChanged}
         />
       ))}
+    </>
+  );
 
-      {error && (
-        <p role="alert" className="ka-sf-error">
-          {error}
-        </p>
-      )}
+  if (fold) {
+    return (
+      <SfFold title="คำขอยกเลิกจากลูกค้า" meta={badge} headingRef={headingRef}>
+        {body}
+      </SfFold>
+    );
+  }
+  return (
+    <section className="ka-sf-card ka-sf-card__pad ka-sf-d-card">
+      <div className="ka-sf-row ka-sf-row--wrap ka-sf-row--between">
+        <h2 ref={headingRef} tabIndex={-1} className="ka-sf-d-h2">
+          คำขอยกเลิกจากลูกค้า
+        </h2>
+        {badge}
+      </div>
+      {body}
+    </section>
+  );
+}
+
+/**
+ * R5/R6: a pending request as the order's work box. Rejecting goes straight
+ * through, as before; approving cancels the whole order and refunds it, so it
+ * asks first, and the API is called once per confirmation.
+ */
+function CancellationDecision({
+  cancellation,
+  canEdit,
+  onDecided,
+  saleOrderCode,
+  fulfillmentMethod,
+  headingRef,
+}: {
+  cancellation: StoreCancellation;
+  canEdit: boolean;
+  onDecided: () => void;
+  saleOrderCode: string;
+  fulfillmentMethod: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+}) {
+  const noteId = useId();
+  const [note, setNote] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
+  // Set once the API took the decision: the card is about to be read again and
+  // replaced, and until then neither button may send a second one (review F4).
+  const [decided, setDecided] = useState(false);
+  // A failed decision puts focus back on the button that sent it once it is
+  // enabled again, rather than leaving it on the page body (R11, A11). Ending
+  // `busy` is the render that runs the effect.
+  const refocus = useRef<'approve' | 'reject' | null>(null);
+  const rejectButton = useRef<HTMLButtonElement>(null);
+  // State updates land after a render, so a second click in the same moment
+  // would still see the first one as not started; this does not wait.
+  const inFlight = useRef(false);
+
+  const hold = holdText(fulfillmentMethod);
+  const copy = refundCopy(cancellation.refundPreview);
+  const busy = rejecting || approving || decided;
+
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    const target =
+      refocus.current === 'reject'
+        ? rejectButton.current
+        : document.querySelector<HTMLButtonElement>('.ka-sf-d-confirm .ka-btn--danger');
+    refocus.current = null;
+    target?.focus();
+  }, [busy]);
+
+  async function decide(decision: 'approve' | 'reject') {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const approve = decision === 'approve';
+    if (approve) {
+      setApproving(true);
+      setApproveError(null);
+    } else {
+      setRejecting(true);
+      setError('');
+    }
+    let done = false;
+    try {
+      await storeFulfillmentModel.decideCancellation(cancellation.requestId, {
+        decision,
+        note: note || undefined,
+      });
+      done = true;
+      setDecided(true);
+      if (approve) setConfirming(false);
+      onDecided();
+    } catch (err) {
+      if (approve) setApproveError(getApiErrorMessage(err));
+      else setError(getApiErrorMessage(err));
+      refocus.current = decision;
+    } finally {
+      if (!done) inFlight.current = false;
+      if (approve) setApproving(false);
+      else setRejecting(false);
+    }
+  }
+
+  return (
+    <section className="ka-sf-card ka-sf-d-work ka-sf-d-cancel">
+      <div className="ka-sf-d-bar ka-sf-d-bar--warning">
+        <SfIcon name="warn" />
+        <h2 ref={headingRef} tabIndex={-1}>
+          รอคุณพิจารณา: ลูกค้าขอยกเลิกคำสั่งซื้อ
+        </h2>
+        <span className="ka-sf-d-bar__aside">{hold.held}</span>
+      </div>
+      <div className="ka-sf-d-cells">
+        <div className="ka-sf-d-cell">
+          <p className="ka-sf-d-cell__title">คำขอจากลูกค้า</p>
+          <dl className="ka-sf-d-stack">
+            <div>
+              <dt>เหตุผลของลูกค้า</dt>
+              <dd>{cancellation.reason}</dd>
+            </div>
+            <div>
+              <dt>ยื่นคำขอเมื่อ</dt>
+              <dd className="ka-sf-num">{formatThaiDate(cancellation.createdAt)}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="ka-sf-d-cell ka-sf-d-cell--subtle">
+          <p className="ka-sf-d-cell__title">ถ้าอนุมัติ</p>
+          <p className="ka-sf-d-v">{copy.ifApproved}</p>
+          {copy.total && (
+            <div>
+              <p className="ka-sf-cap">ยอดคืน</p>
+              <p className="ka-sf-d-big ka-sf-num">{copy.total}</p>
+              {copy.split && (
+                <p className="ka-sf-cap ka-sf-num">
+                  ค่าสินค้าและค่าจัดส่งตอนสั่ง {copy.split.order}
+                  <br />
+                  ค่าจัดส่งที่ชำระแยก {copy.split.shipping}
+                </p>
+              )}
+            </div>
+          )}
+          <p className="ka-sf-cap">{hold.ifRejected}</p>
+        </div>
+        {canEdit && (
+          <form className="ka-sf-d-cell ka-sf-d-decide" onSubmit={(e) => e.preventDefault()}>
+            <label htmlFor={noteId} className="ka-sf-d-label">
+              หมายเหตุถึงลูกค้า (ไม่บังคับ)
+            </label>
+            <textarea
+              id={noteId}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              maxLength={500}
+              className="ka-textarea"
+            />
+            <div className="ka-sf-d-decide__buttons">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setApproveError(null);
+                  setConfirming(true);
+                }}
+                className="ka-btn ka-btn--danger"
+              >
+                อนุมัติยกเลิกและคืนเงินเต็มจำนวน
+              </button>
+              <button
+                ref={rejectButton}
+                type="button"
+                disabled={busy}
+                aria-busy={rejecting || undefined}
+                onClick={() => void decide('reject')}
+                className="ka-btn"
+              >
+                ไม่อนุมัติและปลดการพักส่ง
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="ka-sf-error">
+                {error}
+              </p>
+            )}
+          </form>
+        )}
+      </div>
+
+      <ConfirmDialog
+        isOpen={confirming}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void decide('approve')}
+        closeOnConfirm={false}
+        busy={approving}
+        busyLabel="กำลังอนุมัติ…"
+        error={approveError}
+        title={`ยืนยันอนุมัติยกเลิก ${saleOrderCode}`.trim()}
+        description=""
+        message="คำสั่งซื้อถูกยกเลิกทั้งใบทันที ย้อนกลับไม่ได้"
+        confirmLabel="อนุมัติยกเลิกและคืนเงิน"
+        cancelLabel="กลับไปตรวจ"
+        tone="danger"
+        size="standard"
+        className="ka-sf-d-confirm"
+      >
+        <ul className="ka-sf-d-confirm__list">
+          <li>
+            {copy.confirmLine} ผลการคืนเงินแสดงในการ์ดคำขอยกเลิก
+          </li>
+          {note.trim() !== '' && <li>หมายเหตุที่กรอกไว้จะส่งถึงลูกค้า</li>}
+        </ul>
+      </ConfirmDialog>
     </section>
   );
 }

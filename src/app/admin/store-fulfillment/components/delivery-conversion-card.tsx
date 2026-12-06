@@ -9,7 +9,9 @@ import {
 } from '@/types/store-fulfillment';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { formatThaiDate } from '@/lib/date-format';
+import { conversionMeta } from '../lib/sf-display';
 import { RefundPanel } from './cancellation-card';
+import SfFold from './sf-fold';
 import StatusBadge, { type BadgeTone } from '@/components/StatusBadge';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
@@ -148,12 +150,13 @@ export default function DeliveryConversionCard({
   }
 
   return (
-    <section className="ka-sf-card ka-sf-card__pad">
-      {/* A delivery order from checkout reaches this card only through a
-          returned parcel's charge, so it is titled for what it shows. */}
-      <h3>
-        {order.conversion || convertible ? 'เปลี่ยนเป็นการจัดส่ง' : 'ค่าจัดส่งเพิ่มเติม'}
-      </h3>
+    // A delivery order from checkout reaches this card only through a
+    // returned parcel's charge, so it is titled for what it shows.
+    // TASK-0388 R9/R10: a card of the bottom row, shut on a phone.
+    <SfFold
+      title={order.conversion || convertible ? 'เปลี่ยนเป็นการจัดส่ง' : 'ค่าจัดส่งเพิ่มเติม'}
+      meta={conversionMeta(order, convertible)}
+    >
 
       {order.conversion ? (
         <p className="ka-sf-sub">
@@ -315,6 +318,6 @@ export default function DeliveryConversionCard({
           </ul>
         </div>
       )}
-    </section>
+    </SfFold>
   );
 }

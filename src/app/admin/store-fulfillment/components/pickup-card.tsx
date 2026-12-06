@@ -4,11 +4,9 @@ import { useNow } from '@/hooks/useNow';
 import StoreFulfillmentModel from '@/models/store-fulfillment';
 import { PickupContactLogDto, StorePickup } from '@/types/store-fulfillment';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { formatThaiDate } from '@/lib/date-format';
-import { STORE_PICKUP_STATUS_TONE } from '@/lib/status-tones';
-import { STORE_PICKUP_STATUS_LABELS } from '@/lib/store-order-list';
-import StatusBadge from '@/components/StatusBadge';
+import { formatThaiDateTime } from '@/lib/date-format';
 import CustomSelect from '@/components/CustomSelect';
+import SfFold from './sf-fold';
 import SfIcon from './sf-icon';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
@@ -36,13 +34,13 @@ interface PickupProps {
   action: ReturnType<typeof usePickupAction>;
 }
 
-type PickupForm = 'ready' | 'handover' | 'appointment' | 'contact';
+export type PickupForm = 'ready' | 'handover' | 'appointment' | 'contact';
 
 /**
  * One save at a time across the pickup cards, as a single card did. A failure stays beside the
  * form that caused it, with what was typed.
  */
-export function usePickupAction(onChanged: () => void) {
+export function usePickupAction(onChanged: (form: PickupForm) => void) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState<{ form: PickupForm; message: string } | null>(null);
 
@@ -51,7 +49,7 @@ export function usePickupAction(onChanged: () => void) {
     setFailed(null);
     try {
       await action();
-      onChanged();
+      onChanged(form);
     } catch (err) {
       setFailed({ form, message: getApiErrorMessage(err) });
     } finally {
@@ -70,7 +68,7 @@ export function usePickupAction(onChanged: () => void) {
 }
 
 /** The time left to collect, from the day the customer was told to the date they must come by. */
-function PickupWindow({ pickup }: { pickup: StorePickup }) {
+export function PickupWindow({ pickup }: { pickup: StorePickup }) {
   // Follows the clock, so the days left change while the page stays open.
   const now = useNow();
   const due = pickup.secondAppointmentAt ?? pickup.dueAt;
@@ -93,122 +91,93 @@ function PickupWindow({ pickup }: { pickup: StorePickup }) {
   );
 }
 
-export default function PickupCard({ storeOrderId, pickup, orderPaid, canEdit, action }: PickupProps) {
+/**
+ * TASK-0388 R4/D6 ค: the pickup order's work box - announce it ready, or hand
+ * it over. The dates and status it used to show are in the header card.
+ */
+export default function PickupWork({
+  kind,
+  storeOrderId,
+  action,
+}: {
+  kind: 'pickup-ready' | 'pickup-handover';
+  storeOrderId: string;
+  action: ReturnType<typeof usePickupAction>;
+}) {
   const { pending, run, errorOf } = action;
   const [handover, setHandover] = useState({ phone: '', recipient_name: '' });
 
-  const announced = pickup.status !== 'awaiting_ready';
-  const collected = pickup.status === 'picked_up';
-  const actionable = canEdit && orderPaid && !collected;
-  const late = pickup.status === 'overdue' || pickup.status === 'pending_review';
-
-  return (
-    <>
-      <section className="ka-sf-card ka-sf-card__pad">
-        <div className="ka-sf-row ka-sf-row--wrap ka-sf-row--between">
-          <h2>การรับสินค้าที่ร้าน</h2>
-          <StatusBadge tone={STORE_PICKUP_STATUS_TONE[pickup.status]} live={late}>
-            {STORE_PICKUP_STATUS_LABELS[pickup.status]}
-          </StatusBadge>
+  if (kind === 'pickup-ready') {
+    return (
+      <section className="ka-sf-card ka-sf-d-work">
+        <div className="ka-sf-d-bar">
+          <h2>รอแจ้งลูกค้าว่าพร้อมรับ</h2>
         </div>
-
-        <PickupWindow pickup={pickup} />
-
-        <dl className="ka-sf-dl ka-sf-dl--four">
-          <div>
-            <dt>แจ้งพร้อมรับเมื่อ</dt>
-            <dd>{pickup.readyAt ? formatThaiDate(pickup.readyAt) : '-'}</dd>
-          </div>
-          <div>
-            <dt>ครบกำหนดรับ</dt>
-            <dd>{pickup.dueAt ? formatThaiDate(pickup.dueAt) : '-'}</dd>
-          </div>
-          <div>
-            <dt>เก็บสินค้าถึง</dt>
-            <dd>{pickup.holdUntil ? formatThaiDate(pickup.holdUntil) : '-'}</dd>
-          </div>
-          <div>
-            <dt>นัดรับครั้งที่สอง</dt>
-            <dd>
-              {pickup.secondAppointmentAt ? formatThaiDate(pickup.secondAppointmentAt) : '-'}
-              {pickup.secondAppointmentNote ? ` · ${pickup.secondAppointmentNote}` : ''}
-            </dd>
-          </div>
-          {collected && (
-            <div className="ka-sf-wide">
-              <dt>ส่งมอบแล้ว</dt>
-              <dd>
-                {formatThaiDate(pickup.pickedUpAt!)} · ผู้มารับ: {pickup.recipientName}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        {!orderPaid && <p className="ka-sf-sub">คำสั่งซื้อยังไม่ชำระเงิน จึงยังแจ้งพร้อมรับหรือส่งมอบไม่ได้</p>}
-
-        {actionable && !announced && (
+        <div className="ka-sf-d-pad">
           <button
             type="button"
             disabled={pending}
             onClick={() => void run('ready', () => storeFulfillmentModel.markPickupReady(storeOrderId))}
-            className="ka-btn ka-btn--primary self-start"
+            className="ka-btn ka-btn--primary ka-sf-d-go"
           >
             แจ้งลูกค้าว่าพร้อมรับ (เริ่มนับ 7 วัน)
           </button>
-        )}
-
-        {errorOf('ready')}
+          {errorOf('ready')}
+        </div>
       </section>
+    );
+  }
 
-      {actionable && announced && (
-        <form
-          className="ka-sf-card ka-sf-card__pad"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run('handover', () => storeFulfillmentModel.handoverPickup(storeOrderId, handover));
-          }}
-        >
-          <div>
-            <h2>ส่งมอบสินค้า</h2>
-            <p className="ka-sf-sub">ตรวจเบอร์โทรที่ลูกค้าแจ้งไว้ก่อนส่งมอบ</p>
-          </div>
-          <div className="ka-sf-form2">
-            <label className="ka-field">
-              <span className="ka-label">เบอร์โทร</span>
-              <input
-                required
-                inputMode="tel"
-                autoComplete="off"
-                placeholder="เบอร์โทรที่ลูกค้าแจ้งไว้"
-                value={handover.phone}
-                onChange={(e) => setHandover((prev) => ({ ...prev, phone: e.target.value }))}
-                className={inputClass}
-              />
-            </label>
-            <label className="ka-field">
-              <span className="ka-label">ผู้มารับ</span>
-              <input
-                required
-                autoComplete="off"
-                placeholder="ชื่อผู้มารับสินค้า"
-                value={handover.recipient_name}
-                onChange={(e) => setHandover((prev) => ({ ...prev, recipient_name: e.target.value }))}
-                className={inputClass}
-              />
-            </label>
-          </div>
-          {errorOf('handover')}
-          <button type="submit" disabled={pending} className="ka-btn ka-btn--primary self-start">
-            <SfIcon name="tick" small />
-            ยืนยันส่งมอบสินค้า
-          </button>
-        </form>
-      )}
-    </>
+  return (
+    <section className="ka-sf-card ka-sf-d-work">
+      <div className="ka-sf-d-bar">
+        <h2>ส่งมอบสินค้าให้ลูกค้าที่มารับ</h2>
+        <span className="ka-sf-d-bar__aside">ตรวจเบอร์โทรที่ลูกค้าแจ้งไว้ก่อนส่งมอบ</span>
+      </div>
+      <form
+        className="ka-sf-d-handover"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run('handover', () => storeFulfillmentModel.handoverPickup(storeOrderId, handover));
+        }}
+      >
+        <label className="ka-field">
+          <span className="ka-label">เบอร์โทร</span>
+          <input
+            required
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="เบอร์โทรที่ลูกค้าแจ้งไว้"
+            value={handover.phone}
+            onChange={(e) => setHandover((prev) => ({ ...prev, phone: e.target.value }))}
+            className={inputClass}
+          />
+        </label>
+        <label className="ka-field">
+          <span className="ka-label">ผู้มารับ</span>
+          <input
+            required
+            autoComplete="off"
+            placeholder="ชื่อผู้มารับสินค้า"
+            value={handover.recipient_name}
+            onChange={(e) => setHandover((prev) => ({ ...prev, recipient_name: e.target.value }))}
+            className={inputClass}
+          />
+        </label>
+        <button type="submit" disabled={pending} className="ka-btn ka-btn--primary ka-sf-d-go">
+          <SfIcon name="tick" small />
+          ส่งมอบสินค้า
+        </button>
+        {errorOf('handover')}
+      </form>
+    </section>
   );
 }
 
-/** What staff do while waiting for the customer: a second appointment, and the record of each contact. */
+/**
+ * What staff do while waiting for the customer: a second appointment, and the
+ * record of each contact. TASK-0388 R9: two cards of the bottom row.
+ */
 export function PickupFollowUpCards({ storeOrderId, pickup, orderPaid, canEdit, action }: PickupProps) {
   const { pending, run, errorOf } = action;
   const [appointment, setAppointment] = useState({ scheduled_at: '', note: '' });
@@ -220,79 +189,81 @@ export function PickupFollowUpCards({ storeOrderId, pickup, orderPaid, canEdit, 
 
   const announced = pickup.status !== 'awaiting_ready';
   const actionable = canEdit && orderPaid && pickup.status !== 'picked_up' && announced;
+  const scheduled = pickup.secondAppointmentAt
+    ? `${formatThaiDateTime(pickup.secondAppointmentAt)}${pickup.secondAppointmentNote ? ` · ${pickup.secondAppointmentNote}` : ''}`
+    : null;
 
   return (
     <>
-      {actionable && (
-        <form
-          className="ka-sf-card ka-sf-card__pad"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run('appointment', async () => {
-              await storeFulfillmentModel.scheduleSecondAppointment(storeOrderId, {
-                scheduled_at: new Date(appointment.scheduled_at).toISOString(),
-                note: appointment.note || undefined,
-              });
-              setAppointment({ scheduled_at: '', note: '' });
-            });
-          }}
+      {(actionable || scheduled) && (
+        <SfFold
+          title="นัดรับครั้งที่สอง"
+          meta={pickup.secondAppointmentAt ? formatThaiDateTime(pickup.secondAppointmentAt) : 'ยังไม่นัด'}
         >
-          <h3>นัดรับครั้งที่สอง</h3>
-          <label className="ka-field">
-            <span className="ka-label">วันและเวลานัด</span>
-            <input
-              type="datetime-local"
-              required
-              value={appointment.scheduled_at}
-              onChange={(e) => setAppointment((prev) => ({ ...prev, scheduled_at: e.target.value }))}
-              className={inputClass}
-            />
-          </label>
-          <label className="ka-field">
-            <span className="ka-label">ข้อตกลง</span>
-            <input
-              placeholder="บันทึกข้อตกลงกับลูกค้า"
-              value={appointment.note}
-              onChange={(e) => setAppointment((prev) => ({ ...prev, note: e.target.value }))}
-              className={inputClass}
-            />
-          </label>
-          {errorOf('appointment')}
-          <button type="submit" disabled={pending} className="ka-btn">
-            บันทึกนัดครั้งที่สอง
-          </button>
-        </form>
+          {scheduled && <p className="ka-sf-d-v">{scheduled}</p>}
+          {actionable && (
+            <form
+              className="ka-sf-form ka-sf-d-grow"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run('appointment', async () => {
+                  await storeFulfillmentModel.scheduleSecondAppointment(storeOrderId, {
+                    scheduled_at: new Date(appointment.scheduled_at).toISOString(),
+                    note: appointment.note || undefined,
+                  });
+                  setAppointment({ scheduled_at: '', note: '' });
+                });
+              }}
+            >
+              <label className="ka-field">
+                <span className="ka-label">วันและเวลานัด</span>
+                <input
+                  type="datetime-local"
+                  required
+                  value={appointment.scheduled_at}
+                  onChange={(e) => setAppointment((prev) => ({ ...prev, scheduled_at: e.target.value }))}
+                  className={inputClass}
+                />
+              </label>
+              <label className="ka-field">
+                <span className="ka-label">ข้อตกลง</span>
+                <input
+                  placeholder="บันทึกข้อตกลงกับลูกค้า"
+                  value={appointment.note}
+                  onChange={(e) => setAppointment((prev) => ({ ...prev, note: e.target.value }))}
+                  className={inputClass}
+                />
+              </label>
+              {errorOf('appointment')}
+              <button type="submit" disabled={pending} className="ka-btn ka-sf-d-end">
+                บันทึกนัด
+              </button>
+            </form>
+          )}
+        </SfFold>
       )}
 
-      <section className="ka-sf-card ka-sf-card__pad">
-        <h3>ประวัติการติดต่อ</h3>
+      <SfFold title="ประวัติการติดต่อ" meta={`${pickup.contactLog.length} ครั้ง`}>
         {pickup.contactLog.length === 0 ? (
           <p className="ka-sf-sub">ยังไม่มีบันทึกการติดต่อ</p>
         ) : (
-          <ul className="ka-sf-log">
+          <ol className="ka-sf-d-log">
             {pickup.contactLog.map((entry) => (
               <li key={entry.logId}>
-                <span
-                  className={`ka-sf-log__dot ${
-                    entry.outcome === 'reached'
-                      ? 'ka-sf-log__dot--ok'
-                      : entry.outcome === 'unreachable'
-                        ? 'ka-sf-log__dot--bad'
-                        : ''
-                  }`}
-                />
-                <span className="min-w-0">
-                  {formatThaiDate(entry.createdAt)} · {channelLabels[entry.channel] ?? entry.channel} ·{' '}
-                  {outcomeLabels[entry.outcome] ?? entry.outcome}
-                  {entry.note && <span className="ka-sf-cap block">{entry.note}</span>}
+                <span className="ka-sf-d-log__what">
+                  {channelLabels[entry.channel] ?? entry.channel} · {outcomeLabels[entry.outcome] ?? entry.outcome}
+                </span>
+                <span className="ka-sf-cap">
+                  {formatThaiDateTime(entry.createdAt)}
+                  {entry.note ? ` · ${entry.note}` : ''}
                 </span>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
         {actionable && (
           <form
-            className="ka-sf-form ka-sf-divider"
+            className="ka-sf-form ka-sf-divider ka-sf-d-grow"
             onSubmit={(e) => {
               e.preventDefault();
               void run('contact', async () => {
@@ -338,12 +309,12 @@ export function PickupFollowUpCards({ storeOrderId, pickup, orderPaid, canEdit, 
               />
             </label>
             {errorOf('contact')}
-            <button type="submit" disabled={pending} className="ka-btn">
+            <button type="submit" disabled={pending} className="ka-btn ka-sf-d-end">
               บันทึกการติดต่อ
             </button>
           </form>
         )}
-      </section>
+      </SfFold>
     </>
   );
 }

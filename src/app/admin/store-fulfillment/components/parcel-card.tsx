@@ -13,6 +13,7 @@ import StatusBadge from '@/components/StatusBadge';
 import CustomSelect from '@/components/CustomSelect';
 import Modal from '@/components/Modal';
 import SfIcon, { type SfIconName } from './sf-icon';
+import { parcelDispatchHeld } from '../lib/sf-display';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
 
@@ -73,6 +74,7 @@ export default function ParcelCard({
   canEdit,
   isCustom = false,
   customReturned = false,
+  cancellationStatus = null,
   onChanged,
 }: {
   parcel: StoreParcel;
@@ -82,6 +84,8 @@ export default function ParcelCard({
   /** TASK-0373 D20: that Custom order was taken back with a full refund, so a
    *  parcel coming back is only recorded and nothing is sent again. */
   customReturned?: boolean;
+  /** The order's cancellation request, if any: a pending one holds dispatch (TASK-0388 D7). */
+  cancellationStatus?: string | null;
   onChanged: () => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -172,9 +176,11 @@ export default function ParcelCard({
   }
 
   const tone = STORE_PARCEL_STATUS_TONE[parcel.status];
+  const dispatchHeld = parcelDispatchHeld(cancellationStatus, parcel.status);
+  const heldNote = <span className="ka-sf-cap ka-sf-d-held">พักไว้ระหว่างรอพิจารณา</span>;
 
   return (
-    <article className="ka-sf-parcel">
+    <article className="ka-sf-parcel ka-sf-d-parcel">
       <span className={`ka-sf-parcel__icon ka-sf-tone--${tone}`}>
         <SfIcon name={statusIcons[parcel.status]} />
       </span>
@@ -220,9 +226,11 @@ export default function ParcelCard({
         </p>
       )}
 
+      {!canEdit && dispatchHeld && <div className="ka-sf-actions">{heldNote}</div>}
       {canEdit && parcel.status !== 'returned' && (
         <div className="ka-sf-actions">
-          {parcel.status !== 'shipped' && (
+          {dispatchHeld && heldNote}
+          {parcel.status !== 'shipped' && !dispatchHeld && (
             <button
               type="button"
               disabled={pending}
