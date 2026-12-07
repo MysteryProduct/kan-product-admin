@@ -397,3 +397,62 @@ test('unfinishedJobs: pending and in progress only, nearest target day first, fo
   ];
   assert.deepEqual(plain(unfinishedJobs(jobs).map((job) => job.job_order_id)), ['c', 'g', 'd', 'a']);
 });
+
+// TASK-0382: the one create/copy/edit form.
+const { formStart, formLocks, stockToRead, targetDateHelp, ownerLabel } = sourceLoader()('src/app/admin/job-orders/job-form-model.ts');
+const editJob = (extra = {}) => ({
+  job_order_id: 'j1', job_order_code: 'JO1', job_order_name: 'แก้ว · ดำ', job_order_description: 'ด่วน', job_order_qty: 12, job_order_price: 390,
+  job_order_type: 'website', job_order_status: 'pending', product_variant_id: 'v1', size_id: 3, color_id: 4, target_date: '2026-12-10T00:00:00.000Z',
+  jobOrderMaterials: [{ material_id: 'm1', material_qty: 2, material: { material_id: 'm1', material_name: 'แก้วเปล่า' } }],
+  employee: { employee_id: 'e1', employee_firstname: 'สมชาย', employee_lastname: 'ใจดี' }, custom_request: null, ...extra,
+});
+
+test('formStart: create starts today with no price; a copy, a calendar day and a product seed fill their parts', () => {
+  assert.deepEqual(plain(formStart('create', '2026-12-07', null)), {
+    type: 'website', variantId: '', name: '', description: '', qty: '1', price: '0', targetDate: '2026-12-07', sizeId: '', colorId: '', materials: [{ material_id: '', material_qty: 1 }],
+  });
+  const copy = plain(formStart('create', '2026-12-07', { job_order_name: 'แก้ว (copy)', job_order_qty: 5, job_order_type: 'purchase', size_id: 3, color_id: 4, target_date: '2026-12-01', jobOrderMaterials: [{ material_id: 'm1', material_qty: 2 }] }));
+  assert.equal(copy.price, '0');
+  assert.equal(copy.type, 'purchase');
+  assert.equal(copy.qty, '5');
+  assert.equal(copy.targetDate, '2026-12-01');
+  assert.deepEqual(copy.materials, [{ material_id: 'm1', material_qty: 2 }]);
+  assert.equal(formStart('create', '2026-12-07', { target_date: '2026-12-15' }).targetDate, '2026-12-15');
+  assert.equal(formStart('create', '2026-12-07', { product_variant_id: 'v9' }).variantId, 'v9');
+});
+
+test('formStart: edit starts from the job; an undated job opens with an empty date to pick (F3)', () => {
+  const start = plain(formStart('edit', '2026-12-07', null, editJob()));
+  assert.deepEqual(start, {
+    type: 'website', variantId: 'v1', name: 'แก้ว · ดำ', description: 'ด่วน', qty: '12', price: '390', targetDate: '2026-12-10', sizeId: '3', colorId: '4',
+    materials: [{ material_id: 'm1', material_qty: 2, material_name: 'แก้วเปล่า' }],
+  });
+  assert.equal(formStart('edit', '2026-12-07', null, editJob({ target_date: null })).targetDate, '');
+  assert.deepEqual(plain(formStart('edit', '2026-12-07', null, editJob({ jobOrderMaterials: [], job_order_materials: undefined })).materials), [{ material_id: '', material_qty: 1 }]);
+});
+
+test('formLocks: create locks nothing; edit locks Custom out or in, and a Custom request job its quantity and materials (F5)', () => {
+  assert.deepEqual(plain(formLocks('create', null)), { lockedTypes: [], typeNote: false, fromRequest: false });
+  assert.deepEqual(plain(formLocks('edit', editJob())), { lockedTypes: ['custom'], typeNote: true, fromRequest: false });
+  assert.deepEqual(plain(formLocks('edit', editJob({ job_order_type: 'purchase' }))), { lockedTypes: ['custom'], typeNote: true, fromRequest: false });
+  assert.deepEqual(plain(formLocks('edit', editJob({ job_order_type: 'custom' }))), { lockedTypes: ['website', 'purchase', 'custom'], typeNote: true, fromRequest: false });
+  assert.deepEqual(plain(formLocks('edit', editJob({ job_order_type: 'custom', custom_request: { code: 'CU1', sale_order_code: 'SO1' } }))), { lockedTypes: ['website', 'purchase', 'custom'], typeNote: true, fromRequest: true });
+});
+
+test('stockToRead: each material once per opening, so a changed row reads only its own (F9)', () => {
+  assert.deepEqual(plain(stockToRead(['m1', 'm2', '', 'm1'], new Set())), ['m1', 'm2']);
+  assert.deepEqual(plain(stockToRead(['m1', 'm3'], new Set(['m1', 'm2']))), ['m3']);
+  assert.deepEqual(plain(stockToRead(['m1', 'm2'], new Set(['m1', 'm2']))), []);
+});
+
+test('targetDateHelp names the weekday and the days to go; ownerLabel shows the job assignee when editing (F2, F3)', () => {
+  assert.equal(targetDateHelp('2026-12-10', '2026-12-07'), 'วันพฤหัสบดี · อีก 3 วัน');
+  assert.equal(targetDateHelp('2026-12-07', '2026-12-07'), 'วันจันทร์ · วันนี้');
+  assert.equal(targetDateHelp('2026-12-01', '2026-12-07'), 'วันอังคาร · ผ่านมาแล้ว 6 วัน');
+  assert.equal(targetDateHelp('', '2026-12-07'), '');
+  assert.equal(targetDateHelp('2026-13-40', '2026-12-07'), '');
+  assert.equal(ownerLabel('create', null, 'สมหญิง'), 'สมหญิง (คุณ)');
+  assert.equal(ownerLabel('edit', editJob(), 'สมหญิง'), 'สมชาย ใจดี');
+  assert.equal(ownerLabel('edit', editJob({ employee: { employee_id: 'e2', employee_fullname: 'คุณเอ' } }), 'สมหญิง'), 'คุณเอ');
+  assert.equal(ownerLabel('edit', editJob({ employee: undefined }), 'สมหญิง'), 'ยังไม่มอบหมาย');
+});

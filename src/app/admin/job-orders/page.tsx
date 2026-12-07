@@ -7,8 +7,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/components/Toast';
 import LoadErrorBanner from '@/components/LoadErrorBanner';
 import JobOrderModel from '@/models/job-order';
-import CreateJobOrderDrawer from './components/create-drawer';
-import UpdateJobOrderForm from './components/update';
+import JobForm from './components/job-form';
 import JobDetailDrawer from './components/detail-drawer';
 import { CreateJobOrderDto, JobOrder } from '@/types/job-order';
 import { useBoardSize } from './use-board-size';
@@ -28,6 +27,7 @@ import { JOB_LIMIT, useJobOrders } from './use-job-orders';
 import { useCalendarState } from './use-calendar-state';
 import { usePageLinks } from './use-page-links';
 import { useAutoRefresh } from './use-auto-refresh';
+import { useFormLists } from './use-form-lists';
 import { MoveStateContext } from './move-state';
 import { clockText, completionToast, hasCardFields, removeJob, upsertJob, type JobActionKey } from './job-helpers';
 import { LoadBar, NoJobsState, NoMatchState, TruncatedNotice, ViewSkeleton } from './components/view-states';
@@ -54,11 +54,13 @@ export default function JobOrdersPage() {
 	const user = useMemo(() => getUserFromCookie(), []);
 	const toast = useToast();
 
-	const [isInsertOpen, setIsInsertOpen] = useState(false);
-	const [editJob, setEditJob] = useState<JobOrder | null>(null);
+	// TASK-0382: the one create/copy/edit form; `key` mounts it afresh for each opening.
+	const [form, setForm] = useState<{ key: number; mode: 'create'; seed: Partial<CreateJobOrderDto> | null } | { key: number; mode: 'edit'; job: JobOrder } | null>(null);
+	const formLists = useFormLists();
+	// What opened the form, focused again after it closes (F10).
+	const formOpener = useRef<HTMLElement | null>(null);
 	// The job whose drawer is open; the list's copy is shown when it holds the job, so saves show at once.
 	const [detailJob, setDetailJob] = useState<JobOrder | null>(null);
-	const [copySeed, setCopySeed] = useState<Partial<CreateJobOrderDto> | null>(null);
 	const [searchText, setSearchText] = useState('');
 	const [selectedAssignee, setSelectedAssignee] = useState('all');
 	const [selectedType, setSelectedType] = useState<JobType>('all');
@@ -170,13 +172,53 @@ export default function JobOrdersPage() {
 		setStatusTab(next.tab);
 	};
 
+	/**
+	 * F10: what focus goes back to when the form closes. A "⋯" menu's item leaves with its menu, so its button;
+	 * the detail drawer and the calendar's day close for the form, so what opened the drawer, or the day's cell.
+	 */
+	const rememberFormOpener = () => {
+		const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const openDayKey = viewMode === 'calendar' ? calendar.openDay : null;
+		if (detailJob) formOpener.current = detailOpener.current;
+		else if (openDayKey) formOpener.current = document.querySelector<HTMLElement>(`.ka-jo-cal__day[data-day="${openDayKey}"]`);
+		else if (active?.closest('[role="menu"]')) formOpener.current = document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]');
+		else formOpener.current = active;
+	};
+	const openCreate = (seed: Partial<CreateJobOrderDto> | null) => {
+		rememberFormOpener();
+		setForm((open) => ({ key: (open?.key ?? 0) + 1, mode: 'create', seed }));
+	};
+	const openEdit = (job: JobOrder) => {
+		rememberFormOpener();
+		setForm((open) => ({ key: (open?.key ?? 0) + 1, mode: 'edit', job }));
+	};
+	const closeForm = () => {
+		setForm(null);
+		const opener = formOpener.current;
+		formOpener.current = null;
+		// Modal gives focus back to what was focused when it opened; this covers an opener that left with a
+		// menu, and a click on the scrim, after which the browser moves focus to the page.
+		window.setTimeout(() => {
+			if (opener?.isConnected && (document.activeElement === document.body || document.activeElement === null)) opener.focus();
+		}, 0);
+	};
+	// P5: a response that carries what the views read is used as it is; otherwise the job is read by id. A job
+	// made here has no Custom request (those come from the request page), so a create response is complete.
+	const formSaved = (saved: JobOrder | undefined) => {
+		if (!form) return;
+		if (form.mode === 'create') {
+			if (saved?.job_order_id) void refreshJob(saved.job_order_id, { custom_request: null, ...saved });
+			else void fetchJobOrders();
+		} else void refreshJob(form.job.job_order_id, saved);
+	};
+
 	const handleCopy = (jobOrder: JobOrder) => {
 		const materials = (jobOrder.jobOrderMaterials || jobOrder.job_order_materials || []).map((item) => ({
 			material_id: item.material_id,
 			material_qty: item.material_qty,
 		}));
 		// A copy starts without a price (the price is set per job).
-		setCopySeed({
+		openCreate({
 			job_order_name: `${jobOrder.job_order_name} (copy)`,
 			job_order_description: jobOrder.job_order_description || '',
 			job_order_qty: jobOrder.job_order_qty,
@@ -188,7 +230,6 @@ export default function JobOrdersPage() {
 			jobOrderMaterials: materials,
 			job_order_status: 'pending',
 		});
-		setIsInsertOpen(true);
 	};
 
 	// From a "⋯" menu the item disappears, so the menu's button is what focus returns to.
@@ -227,7 +268,7 @@ export default function JobOrdersPage() {
 				calendar.closeDay();
 			}
 			if (key === 'copy') handleCopy(job);
-			else setEditJob(job);
+			else openEdit(job);
 		}
 	};
 	// Cards are memoised with one actions object; the ref hands them the commands of the latest render.
@@ -289,7 +330,7 @@ export default function JobOrdersPage() {
 		}
 	};
 
-	const formOpen = isInsertOpen || editJob !== null;
+	const formOpen = form !== null;
 	const refresh = useAutoRefresh({
 		active: hasLoaded,
 		// Only a completion block on screen (drawer or a shown board card) or saving holds the refresh (P9).
@@ -317,11 +358,6 @@ export default function JobOrdersPage() {
 	};
 	const visibleCount = viewMode === 'board' ? filteredJobOrders.length : tabJobs.length;
 	const lead = `${count(totalCards)} งานในช่วงนี้ · ${overdueCards > 0 ? `เลยกำหนด ${count(overdueCards)} งาน` : 'ไม่มีงานเลยกำหนด'}`;
-
-	const openCreate = (seed: Partial<CreateJobOrderDto> | null) => {
-		setCopySeed(seed);
-		setIsInsertOpen(true);
-	};
 
 	// TASK-0381: the calendar's day in the drawer, and the job to focus when its detail goes back to the day (K5).
 	const openDay = viewMode === 'calendar' ? calendar.openDay : null;
@@ -506,30 +542,17 @@ export default function JobOrdersPage() {
 
 				{canAdd && <div className="ka-jo-createbar">{createButton('ka-jo-createbar__btn')}</div>}
 
-				{isInsertOpen && (
-					<CreateJobOrderDrawer
-						isOpen={isInsertOpen}
-						onClose={() => {
-							setIsInsertOpen(false);
-							setCopySeed(null);
-						}}
-						onSuccess={(created) => {
-							setCopySeed(null);
-							// A job made here has no Custom request (those come from the request page), so the
-							// response carries every field the views read.
-							if (created?.job_order_id) void refreshJob(created.job_order_id, { custom_request: null, ...created });
-							else void fetchJobOrders();
-						}}
-						initialData={copySeed}
+				{form && (
+					<JobForm
+						key={form.key}
+						mode={form.mode}
+						job={form.mode === 'edit' ? form.job : null}
+						seed={form.mode === 'create' ? form.seed : null}
+						lists={formLists}
+						onClose={closeForm}
+						onSaved={formSaved}
 					/>
 				)}
-
-				<UpdateJobOrderForm
-					isOpen={editJob !== null}
-					onClose={() => setEditJob(null)}
-					onSuccess={(jobId) => void refreshJob(jobId)}
-					jobOrder={editJob}
-				/>
 
 				<JobDetailDrawer
 					job={drawerJob}

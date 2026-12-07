@@ -271,13 +271,13 @@ for (const width of WIDTHS) {
     // "+ เพิ่มงานในวันที่นี้" opens the create drawer with that day; closed again without saving.
     await page.getByRole('button', { name: 'เพิ่มงานในวันที่นี้' }).click();
     // The day drawer gives way to the create drawer.
-    await page.locator('#jo-date').waitFor({ timeout: 30000 });
-    check('calendar: เพิ่มงานในวันที่นี้ opens the drawer on that day (K4)', (await page.inputValue('#jo-date')) === '2026-10-20', await page.inputValue('#jo-date'));
+    await page.locator('.ka-jo-form input[type=date]').waitFor({ timeout: 30000 });
+    check('calendar: เพิ่มงานในวันที่นี้ opens the drawer on that day (K4)', (await page.inputValue('.ka-jo-form input[type=date]')) === '2026-10-20', await page.inputValue('.ka-jo-form input[type=date]'));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     await page.getByRole('button', { name: 'สร้างงานผลิต' }).first().click();
-    await page.locator('#jo-date').waitFor({ timeout: 30000 });
-    check('header: สร้างงานผลิต opens the create drawer (H3)', await page.locator('#jo-date').isVisible());
+    await page.locator('.ka-jo-form input[type=date]').waitFor({ timeout: 30000 });
+    check('header: สร้างงานผลิต opens the create drawer (H3)', await page.locator('.ka-jo-form input[type=date]').isVisible());
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }

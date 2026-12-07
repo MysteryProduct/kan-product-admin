@@ -501,3 +501,85 @@
 .ka-jo-done__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 /* The drawer's header and footer line up with its 20px sections. */
 @media (min-width: 640px) { .ka-jo-detail--drawer .ka-modal__head, .ka-jo-detail--drawer .ka-modal__foot { padding-inline: 20px; } }
+
+/* ---------- Create, copy and edit form (TASK-0382): one form in a 600px drawer, a full-screen sheet below 640px.
+   Portalled to <body>, so not under .ka-jo; media queries, not container queries. Sizes from `ScrForm`. ---------- */
+.ka-jo-form .ka-modal__head { gap: 12px; padding: 20px 16px 16px 24px; }
+.ka-jo-form .ka-modal__desc { white-space: pre-line; }
+.ka-jo-form .ka-modal__body { padding: 20px 24px 24px; }
+.ka-jo-form .ka-modal__foot { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 24px; }
+.ka-jo-form__body { display: flex; flex-direction: column; gap: 20px; }
+.ka-jo-form__alerts { display: flex; flex-direction: column; gap: 12px; }
+.ka-jo-form__alerts:empty { display: none; }
+.ka-jo-form__load { flex-wrap: wrap; align-items: center; }
+.ka-jo-form__load > span { flex: 1 1 200px; min-width: 0; }
+.ka-jo-form__lock { display: flex; gap: 4px; }
+.ka-jo-form__lock svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.ka-jo-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ka-jo-typecard { display: flex; align-items: flex-start; gap: 10px; min-width: 0; margin: 1px; padding: 12px 14px; border: 1px solid var(--border-control); border-radius: 12px; background: var(--bg-surface); color: var(--ink); cursor: pointer; }
+.ka-jo-typecard:has(input:checked) { margin: 0; border: 2px solid var(--action); background: var(--brand-soft); }
+/* A locked card fades its fill and edge only, never its words (TASK-0379 Q1). */
+.ka-jo-typecard:has(input:disabled) { margin: 1px; border: 1px solid var(--border-control); background: var(--bg-muted); cursor: not-allowed; }
+.ka-jo-typecard:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-jo-typecard > input { flex: none; width: 16px; height: 16px; margin: 4px 0 0; border: 2px solid var(--border-control); border-radius: 50%; background: transparent; appearance: none; cursor: inherit; }
+.ka-jo-typecard > input:checked { border: 5px solid var(--action); }
+.ka-jo-typecard > input:focus-visible { outline: none; }
+.ka-jo-typecard__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.ka-jo-typecard__label { font: 600 15px/24px var(--ka-font); }
+.ka-jo-typecard__hint { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 4px 4px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--ink); font: 400 16px/24px var(--ka-font); text-align: left; cursor: pointer; }
+.ka-jo-pick[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-jo-pick__swatch { flex: none; width: 20px; height: 20px; border: 1px solid var(--border-control); border-radius: 50%; background: var(--bg-muted); }
+.ka-jo-pick__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ka-jo-pick__text--empty { color: var(--ink-muted); }
+.ka-jo-pick__code { color: var(--ink-muted); font-size: 13px; }
+.ka-jo-pick__btn { flex: none; pointer-events: none; }
+.ka-jo-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+.ka-jo-form__labelrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ka-jo-form__tag { padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 12px/18px var(--ka-font); }
+.ka-jo-step { display: flex; gap: 4px; }
+.ka-jo-step > button { flex: none; width: 40px; height: 40px; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-subtle); color: var(--ink); font: 400 18px/1 var(--ka-font); cursor: pointer; }
+.ka-jo-step > button:disabled { background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
+.ka-jo-step > input { flex: none; width: 96px; text-align: center; -moz-appearance: textfield; }
+.ka-jo-step > input::-webkit-outer-spin-button, .ka-jo-step > input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+.ka-jo-form__desc { min-height: 96px; resize: vertical; }
+.ka-jo-mats { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ka-jo-mats__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ka-jo-mats__cols, .ka-jo-mat { display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px 40px; column-gap: 8px; }
+.ka-jo-mats__cols { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-mat { grid-template-areas: "pick per total rm" "cap . . ."; row-gap: 4px; align-items: start; }
+.ka-jo-mat__pick { grid-area: pick; min-width: 0; }
+.ka-jo-mat__cap { grid-area: cap; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-mat__cap[data-tone="enough"] { color: var(--success); font-weight: 500; }
+.ka-jo-mat__cap[data-tone="short"] { color: var(--danger); font-weight: 600; }
+.ka-jo-mat__perl { display: none; grid-area: perl; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-mat__per { grid-area: per; }
+.ka-jo-mat__total { grid-area: total; display: flex; align-items: center; min-height: 40px; color: var(--ink-muted); font: 400 15px/24px var(--ka-font); }
+.ka-jo-mat__rm { grid-area: rm; }
+.ka-jo-form__short { flex-wrap: wrap; gap: 4px 12px; }
+.ka-jo-form__short > span { flex: 1 1 260px; min-width: 0; }
+.ka-jo-form__po { align-self: center; color: var(--brand-ink); font: 600 14px/22px var(--ka-font); white-space: nowrap; }
+.ka-jo-form__acts { display: flex; align-items: center; gap: 8px; }
+.ka-jo-form__acts > .ka-btn { padding: 0 14px; }
+.ka-jo-form__acts > .ka-btn--primary { padding: 0 16px; font-weight: 600; }
+.ka-jo-form__kbd { flex: 1 1 auto; min-width: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-form__kbd kbd { padding: 0 6px; border: 1px solid var(--border-control); border-radius: 4px; font-family: inherit; }
+@media (max-width: 767px) { .ka-jo-step > button { width: 44px; height: 44px; } .ka-jo-mat__total { min-height: 44px; } }
+@media (max-width: 639px) {
+  .ka-jo-form { height: 100dvh; max-height: none; border-radius: 0; }
+  .ka-jo-form .ka-modal__grab { display: none; }
+  .ka-jo-form .ka-modal__head { padding: 12px 8px 12px 16px; }
+  .ka-jo-form .ka-modal__body { padding: 16px; }
+  .ka-jo-form .ka-modal__foot { padding: 12px 16px 16px; }
+  .ka-jo-types, .ka-jo-form__grid { grid-template-columns: minmax(0, 1fr); }
+  .ka-jo-pick { min-height: 54px; }
+  .ka-jo-pick__btn { padding: 0 14px; font-size: 15px; }
+  .ka-jo-mats__cols { display: none; }
+  .ka-jo-mat { grid-template-columns: auto 96px minmax(0, 1fr) 44px; grid-template-areas: "pick pick pick rm" "perl per total total" "cap cap cap cap"; gap: 6px 8px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .ka-jo-mat__perl { display: block; }
+  .ka-jo-mat__per { margin-left: 4px; }
+  .ka-jo-mat__total { margin-left: 8px; }
+  .ka-jo-form__kbd { display: none; }
+  .ka-jo-form__acts { flex-direction: column-reverse; align-items: stretch; }
+  .ka-jo-form__acts > .ka-btn, .ka-jo-form__acts > .ka-btn--primary { min-height: 48px; padding: 0 20px; font-size: 16px; }
+}
