@@ -15,9 +15,9 @@ export function ViewSkeleton({ viewMode }: { viewMode: ViewMode }) {
 	}
 	if (viewMode === 'calendar') {
 		return (
-			<div className="ka-cal ka-jo-cal" aria-busy="true" aria-label="กำลังโหลดปฏิทินงานผลิต">
+			// The month alone at full width, as the calendar draws it (TASK-0381 K1: no day panel beside or under it).
+			<div className="ka-jo-cal ka-jo-cal--skel" aria-busy="true" aria-label="กำลังโหลดปฏิทินงานผลิต">
 				<span className="ka-skel" style={{ height: 520 }} />
-				<span className="ka-skel" style={{ height: 240 }} />
 			</div>
 		);
 	}

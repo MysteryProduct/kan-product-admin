@@ -1,27 +1,28 @@
 import { useMemo, useState } from 'react';
-import { bangkokDayKey, parseCalendarMonth, toIsoDate } from './board-model';
+import { bangkokDayKey, calendarGridRange, parseCalendarMonth, toIsoDate } from './board-model';
 
 const monthOf = (dayKey: string) => dayKey.slice(0, 7);
 
-/** The calendar's month and chosen day; choosing a day of another month moves the month with it. */
+/**
+ * The calendar's month, the day that holds its one tab stop (moved by the arrow keys) and the day whose
+ * drawer is open (TASK-0381 K3). Moving to a day of another month moves the month with it.
+ */
 export function useCalendarState() {
 	const todayKey = bangkokDayKey(new Date()) ?? toIsoDate(new Date());
 	const [calendarMonth, setCalendarMonth] = useState(() => monthOf(todayKey));
 	const [selectedDay, setSelectedDay] = useState(todayKey);
+	const [openDay, setOpenDay] = useState<string | null>(null);
 
 	const monthDate = useMemo(() => parseCalendarMonth(calendarMonth), [calendarMonth]);
-	const monthRange = useMemo(
-		() => ({ start: toIsoDate(monthDate), end: toIsoDate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0)) }),
-		[monthDate],
-	);
+	// Every day the grid shows is loaded, the days of the months around it too (ScrCalendar).
+	const monthRange = useMemo(() => calendarGridRange(monthDate), [monthDate]);
 
 	const selectDay = (dayKey: string) => {
 		setSelectedDay(dayKey);
 		if (monthOf(dayKey) !== calendarMonth) setCalendarMonth(monthOf(dayKey));
 	};
 
-	// The day panel only knows the month on screen, so moving the month also moves the chosen day:
-	// to today in the current month, otherwise to the 1st.
+	// The tab stop follows the month: to today in the current month, otherwise to the 1st.
 	const moveMonth = (direction: -1 | 1) => {
 		const next = new Date(monthDate.getFullYear(), monthDate.getMonth() + direction, 1);
 		const key = toIsoDate(next).slice(0, 7);
@@ -31,5 +32,14 @@ export function useCalendarState() {
 
 	const goToday = () => selectDay(todayKey);
 
-	return { todayKey, monthDate, monthRange, selectedDay, selectDay, moveMonth, goToday };
+	/**
+	 * K3: a day chosen by click, Enter or Space opens its drawer and takes the tab stop. The month stays: a day of the
+	 * month before or after is in the grid already, so closing the drawer finds its cell where it was.
+	 */
+	const openDayDrawer = (dayKey: string) => {
+		setSelectedDay(dayKey);
+		setOpenDay(dayKey);
+	};
+
+	return { todayKey, monthDate, monthRange, selectedDay, selectDay, moveMonth, goToday, openDay, openDayDrawer, closeDay: () => setOpenDay(null) };
 }

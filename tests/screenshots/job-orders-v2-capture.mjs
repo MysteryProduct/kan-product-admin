@@ -248,27 +248,29 @@ for (const width of WIDTHS) {
   await open('?view=calendar');
   await shot(`calendar-${width}`);
   check(`calendar ${width}: no page side-scroll`, await noSideScroll());
-  const title = await page.locator('.ka-cal__head h2').innerText();
+  const title = await page.locator('.ka-jo-cal__title').innerText();
   check(`calendar ${width}: Thai month title (K1)`, title === 'ตุลาคม 2569', title);
-  const today = page.locator('.ka-cell[data-today]');
-  const todayStyle = await today.evaluate((cell) => ({ cell: getComputedStyle(cell).backgroundColor, dot: getComputedStyle(cell.querySelector('.ka-cell__d')).backgroundColor, shadow: getComputedStyle(cell).boxShadow, height: Math.round(cell.getBoundingClientRect().height) }));
+  const today = page.locator('.ka-jo-cal__day[data-today]');
+  const todayStyle = await today.evaluate((cell) => ({ dot: getComputedStyle(cell.querySelector('.ka-jo-cal__n')).backgroundColor, current: cell.getAttribute('aria-current'), height: Math.round(cell.getBoundingClientRect().height) }));
   notes[`calendar_today_${width}`] = todayStyle;
-  check(`calendar ${width}: today is a filled number, selected day inset (K2)`, todayStyle.dot !== 'rgba(0, 0, 0, 0)' && todayStyle.shadow.includes('inset'), JSON.stringify(todayStyle));
-  check(`calendar ${width}: cell height (K2/K6)`, width < 640 ? Math.abs(todayStyle.height - 52) <= 8 : todayStyle.height >= 88, String(todayStyle.height));
-  const panelBox = await page.locator('.ka-cal__day').boundingBox();
-  const gridBox = await page.locator('.ka-cal__grid').boundingBox();
-  check(`calendar ${width}: panel ${width >= 1024 ? 'beside (340px)' : 'under'} the month (K4/K6)`, width >= 1024 ? Math.abs(panelBox.width - 340) <= 2 && panelBox.x > gridBox.x : panelBox.y > gridBox.y + gridBox.height - 1, JSON.stringify({ panelBox, gridBox }));
-  const day16 = await page.locator('.ka-cell[data-day="2026-10-16"]').getAttribute('aria-label');
-  check(`calendar ${width}: day button label (K5)`, day16 === '16 ตุลาคม 2 งาน', day16);
+  check(`calendar ${width}: today is a filled number with aria-current (K1)`, todayStyle.dot !== 'rgba(0, 0, 0, 0)' && todayStyle.current === 'date', JSON.stringify(todayStyle));
+  check(`calendar ${width}: cell height (K1/K6)`, width < 640 ? todayStyle.height >= 44 : todayStyle.height >= 104, String(todayStyle.height));
+  const calBox = await page.locator('.ka-jo-cal').boundingBox();
+  // `.ka-jo` is also `.ka-page-body` with its own padding: compare with its content box.
+  const mainBox = await page.locator('.ka-jo').evaluate((el) => { const s = getComputedStyle(el); return { width: el.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) }; });
+  check(`calendar ${width}: the month takes the content's width, no day panel (K1/K6)`, Math.abs(calBox.width - mainBox.width) <= 2 && (await page.locator('.ka-cal__day, .ka-jo-dl').count()) === 0, JSON.stringify({ calBox, mainBox }));
+  const day16 = await page.locator('.ka-jo-cal__day[data-day="2026-10-16"]').getAttribute('aria-label');
+  check(`calendar ${width}: day button label (K2)`, day16.startsWith('วันศุกร์ 16 ตุลาคม 2569 มี 2 งาน'), day16);
 
-  await page.locator('.ka-cell[data-day="2026-10-20"]').click();
+  await page.locator('.ka-jo-cal__day[data-day="2026-10-20"]').click();
   await settle(300);
   await shot(`calendar-empty-day-${width}`);
-  const panel = await page.locator('.ka-cal__day').innerText();
-  check(`calendar-empty-day ${width}: "ไม่มีงานครบกำหนดวันนี้" and unfinished jobs (K4)`, panel.includes('ไม่มีงานครบกำหนดวันนี้') && panel.includes('งานที่ยังไม่เสร็จ') && (await page.locator('.ka-cal__day .ka-jo-pj').count()) === 3, panel.replace(/\s+/g, ' '));
+  const panel = await page.locator('.ka-jo-detail--day').innerText();
+  check(`calendar-empty-day ${width}: the drawer's day with "ไม่มีงานครบกำหนดวันนี้" and unfinished jobs (K3/K4)`, panel.includes('ไม่มีงานครบกำหนดวันนี้') && panel.includes('งานที่ยังไม่เสร็จ') && (await page.locator('.ka-jo-dl__row').count()) === 3, panel.replace(/\s+/g, ' '));
   if (width === 1440) {
     // "+ เพิ่มงานในวันที่นี้" opens the create drawer with that day; closed again without saving.
     await page.getByRole('button', { name: 'เพิ่มงานในวันที่นี้' }).click();
+    // The day drawer gives way to the create drawer.
     await page.locator('#jo-date').waitFor({ timeout: 30000 });
     check('calendar: เพิ่มงานในวันที่นี้ opens the drawer on that day (K4)', (await page.inputValue('#jo-date')) === '2026-10-20', await page.inputValue('#jo-date'));
     await page.keyboard.press('Escape');
@@ -330,7 +332,7 @@ const contrast = () =>
       return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
     };
     const pick = (selector) => [...document.querySelectorAll(selector)].map((el) => ({ what: `${selector} ${el.dataset.tone ?? ''} ${el.textContent.trim().slice(0, 18)}`, ratio: ratio(el) }));
-    return [...pick('.ka-jo-due'), ...pick('.ka-jo-next'), ...pick('.ka-jo-type'), ...pick('.ka-jo-pill'), ...pick('.ka-jo-tab'), ...pick('.ka-jo-tab__n'), ...pick('.ka-col__n'), ...pick('.ka-ev')];
+    return [...pick('.ka-jo-due'), ...pick('.ka-jo-next'), ...pick('.ka-jo-type'), ...pick('.ka-jo-pill'), ...pick('.ka-jo-tab'), ...pick('.ka-jo-tab__n'), ...pick('.ka-col__n'), ...pick('.ka-jo-cal__bar'), ...pick('.ka-jo-cal__more')];
   });
 const darkBoard = await contrast();
 await open('?view=calendar');
@@ -442,7 +444,7 @@ check('keyboard: Enter on the step button moves the job (A2)', jobs.find((j) => 
 await page.locator('.ka-jo-views [aria-selected=true]').focus();
 await page.keyboard.press('ArrowRight');
 await settle(400);
-await page.locator('.ka-cell[tabindex="0"]').focus();
+await page.locator('.ka-jo-cal__day[tabindex="0"]').focus();
 const startDay = await page.evaluate(() => document.activeElement.dataset.day);
 await page.keyboard.press('ArrowRight');
 await page.waitForTimeout(150);
@@ -455,8 +457,8 @@ await page.keyboard.press('ArrowDown');
 await page.waitForTimeout(400);
 await page.keyboard.press('ArrowDown');
 await page.waitForTimeout(400);
-const afterDowns = await page.evaluate(() => ({ day: document.activeElement.dataset.day, title: document.querySelector('.ka-cal__head h2').textContent }));
-const tabStops = await page.locator('.ka-cell[tabindex="0"]').count();
+const afterDowns = await page.evaluate(() => ({ day: document.activeElement.dataset.day, title: document.querySelector('.ka-jo-cal__title').textContent }));
+const tabStops = await page.locator('.ka-jo-cal__day[tabindex="0"]').count();
 notes.calendarKeys = { startDay, afterRight, afterUp, afterDowns, tabStops };
 check('keyboard: calendar arrows move the day, across months, one tab stop (K5)', startDay === '2026-10-31' && afterRight === '2026-11-01' && afterUp === '2026-10-25' && afterDowns.day === '2026-11-08' && afterDowns.title === 'พฤศจิกายน 2569' && tabStops === 1, JSON.stringify(notes.calendarKeys));
 // View order: ?view= > stored > width default.
@@ -575,7 +577,7 @@ for (const width of [320, ...WIDTHS]) {
     await openOn(wide, `?view=${view}`);
     await wide.waitForLoadState('networkidle').catch(() => {});
     await wide.waitForTimeout(700);
-    if (view === 'calendar') await wide.locator('.ka-cell[data-day="2026-11-10"]').click();
+    if (view === 'calendar') await wide.locator('.ka-jo-cal__day[data-day="2026-11-10"]').click();
     views[view] = await wide.evaluate(() => {
       const over = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${selector} ${el.scrollWidth}>${el.clientWidth}`);
       return {
@@ -587,7 +589,7 @@ for (const width of [320, ...WIDTHS]) {
         cards: document.querySelectorAll('.ka-kc').length,
         rows: document.querySelectorAll('.ka-jo-lt__row').length,
         // A <tr> is as wide as its table, so the list card is probed too: it clips a wider table (overflow: hidden).
-        over: [...over('.ka-kc'), ...over('.ka-jo-list--table'), ...over('.ka-jo-lt__row'), ...over('.ka-jo-pj'), ...over('.ka-cal__day')],
+        over: [...over('.ka-kc'), ...over('.ka-jo-list--table'), ...over('.ka-jo-lt__row'), ...over('.ka-jo-dl__row'), ...over('.ka-jo-cal')],
         due: [...document.querySelectorAll('.ka-jo-due')].map((el) => el.textContent).filter((text) => text.startsWith('เลย')),
       };
     });

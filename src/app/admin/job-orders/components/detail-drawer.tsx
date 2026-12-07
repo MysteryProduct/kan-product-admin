@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import Drawer from '@/components/Drawer';
 import Button from '@/components/Button';
 import RowMenu from '@/components/RowMenu';
@@ -21,6 +21,18 @@ interface JobDetailDrawerProps {
 	onCompletionConfirm: () => void;
 	onCompletionCancel: () => void;
 	onAction: (key: JobActionKey, job: JobOrder) => void;
+	/** TASK-0381 K3: the calendar's day, shown while no job is open in the drawer. */
+	day?: DayPanel | null;
+	/** K5: a job opened from the day shows "กลับไปวันที่ {วัน}" in the head. */
+	back?: { label: string; onBack: () => void } | null;
+}
+
+export interface DayPanel {
+	title: string;
+	/** "{n} งาน · {pieces} ชิ้น" under the title. */
+	summary: string;
+	body: ReactNode;
+	footer?: ReactNode;
 }
 
 /**
@@ -28,8 +40,10 @@ interface JobDetailDrawerProps {
  * (a full-screen sheet below 640px) that is closed until a job is chosen. ×, Esc and the scrim close it
  * and focus returns to what opened it (Modal). The footer holds what the job's status and the user's
  * rights allow; "ผลิตเสร็จ" opens the completion block inside.
+ * The calendar's day (TASK-0381) uses the same drawer: both modes render the one `Drawer` element, so moving
+ * between the day and one of its jobs keeps the panel open, without a new slide-in or a focus return to the page.
  */
-export default function JobDetailDrawer({ job, onClose, perms, completion, onCompletionChange, onCompletionConfirm, onCompletionCancel, onAction }: JobDetailDrawerProps) {
+export default function JobDetailDrawer({ job, onClose, perms, completion, onCompletionChange, onCompletionConfirm, onCompletionCancel, onAction, day = null, back = null }: JobDetailDrawerProps) {
 	const { saving, error } = useJobMoveState(job?.job_order_id ?? '');
 	const block = job && completion && completion.job.job_order_id === job.job_order_id ? completion : null;
 	const hadBlock = useRef(false);
@@ -44,7 +58,34 @@ export default function JobDetailDrawer({ job, onClose, perms, completion, onCom
 		hadBlock.current = Boolean(block);
 	}, [block]);
 
-	if (!job) return null;
+	// K5: a job opened from its day starts at "กลับไปวันที่ …", since the name that opened it is gone with the list.
+	// A completion block that took focus for its field keeps it.
+	const backRef = useRef<HTMLButtonElement | null>(null);
+	const jobId = job?.job_order_id ?? null;
+	const hasBack = back !== null;
+	useEffect(() => {
+		if (!jobId || !hasBack) return;
+		const active = document.activeElement;
+		if (!active || active === document.body || !active.closest('[role="dialog"]')) backRef.current?.focus();
+	}, [jobId, hasBack]);
+
+	if (!job) {
+		if (!day) return null;
+		return (
+			<Drawer
+				isOpen
+				onClose={onClose}
+				title={day.title}
+				description={day.summary}
+				size="standard"
+				className="ka-jo-detail ka-jo-detail--drawer ka-jo-detail--day"
+				closeLabel="ปิดรายละเอียด"
+				footer={day.footer}
+			>
+				{day.body}
+			</Drawer>
+		);
+	}
 	const footer = drawerFooterActions(job, perms);
 	const act = (key: JobActionKey) => () => onAction(key, job);
 	const menu = jobMenuItems(job, perms, onAction, { omitView: true, saving });
@@ -56,7 +97,24 @@ export default function JobDetailDrawer({ job, onClose, perms, completion, onCom
 				if (!block?.busy) onClose();
 			}}
 			title={job.job_order_name}
-			eyebrow={<p className="ka-jo-detail__code numeric">{job.job_order_code}</p>}
+			eyebrow={
+				<>
+					{back && (
+						<button
+							ref={backRef}
+							type="button"
+							className="ka-jo-detail__back"
+							onClick={() => {
+								if (!block?.busy) back.onBack();
+							}}
+						>
+							<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m6-6l-6 6 6 6" /></svg>
+							{back.label}
+						</button>
+					)}
+					<p className="ka-jo-detail__code numeric">{job.job_order_code}</p>
+				</>
+			}
 			size="standard"
 			className="ka-jo-detail ka-jo-detail--drawer"
 			closeLabel="ปิดรายละเอียด"

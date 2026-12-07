@@ -246,12 +246,9 @@
   .ka-jo-lt .ka-jo-next > svg { display: block; }
 }
 
-/* The calendar's day list and the list skeleton (view-states.tsx) keep the TASK-0323 row classes. */
+/* The list skeleton (view-states.tsx) keeps the TASK-0323 row classes. */
 .ka-jo-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 110px 80px 150px minmax(0, 120px) 130px; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); color: var(--ink); font: 400 15px/24px var(--ka-font); }
 .ka-jo-row > * { min-width: 0; }
-.ka-jo-row__title { padding: 0; border: 0; background: none; color: var(--ink); font: 600 15px/24px var(--ka-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.ka-jo-row__title:hover { color: var(--brand-ink); }
-.ka-jo-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 @media (max-width: 1023px) {
   .ka-jo-row { grid-template-columns: minmax(0, 2fr) 90px 140px auto; }
   .ka-jo-row__qty, .ka-jo-row__own { display: none !important; }
@@ -334,32 +331,84 @@
 .ka-jo-fsheet__label { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
 .ka-jo-fsheet__group > .ka-chip { justify-content: space-between; width: 100%; white-space: normal; text-align: left; }
 
-/* ---------- Calendar (K) ---------- */
-@media (min-width: 1024px) { .ka-jo .ka-jo-cal { grid-template-columns: minmax(0, 1fr) 340px; } }
-.ka-jo .ka-cal__wk > div { padding: 6px 10px; font: 500 13px/20px var(--ka-font); }
-.ka-jo .ka-cell { min-width: 0; min-height: 92px; gap: 3px; padding: 6px; }
-.ka-jo .ka-cell[aria-pressed="true"] { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--action); }
-.ka-jo .ka-cell[data-out][aria-pressed="true"] { background: var(--bg-page); }
-.ka-jo .ka-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ka-jo .ka-cell__d { width: 26px; height: 26px; font: 600 13px/1 var(--ka-font); }
-.ka-jo .ka-ev { width: 100%; padding: 1px 6px; border: 0; border-radius: 5px; background: var(--seg-soft); color: var(--ink); font: 400 12px/18px var(--ka-font); }
-.ka-jo .ka-ev[data-tone="pending"] { --seg: var(--warning); --seg-soft: var(--warning-soft); }
-.ka-jo .ka-ev[data-tone="in_progress"] { --seg: var(--info); --seg-soft: var(--info-soft); }
-.ka-jo .ka-ev[data-tone="completed"] { --seg: var(--success); --seg-soft: var(--success-soft); }
-.ka-jo .ka-ev[data-tone="cancelled"] { --seg: var(--neutral); --seg-soft: var(--neutral-soft); text-decoration: line-through; }
-.ka-jo .ka-ev[data-tone="late"] { --seg: var(--danger); --seg-soft: var(--danger-soft); color: var(--danger); }
-.ka-jo-more { padding-left: 6px; color: var(--ink-muted); font: 400 12px/18px var(--ka-font); }
-.ka-jo .ka-cal__day { gap: var(--space-3); }
-.ka-jo-pj { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
-.ka-jo-pj > .ka-jo-dot { margin-top: 8px; }
-.ka-jo-pj__body { flex: 1; min-width: 0; }
-.ka-jo-pj__head { margin: var(--space-1) 0 0; color: var(--ink); font: 600 14px/22px var(--ka-font); }
-@media (max-width: 767px) { .ka-jo .ka-cell { min-height: 84px; } }
+/* ---------- Calendar (TASK-0381 K1, K2, K6) ----------
+   The month alone at the content's full width (ScrCalendar); a day opens in the job drawer. Each cell holds the bars
+   and the phone's dots, and CSS shows one, so crossing 640px never remounts the cells or loses the tab stop. */
+.ka-jo-cal { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.ka-jo-cal--skel { padding: 0; border: 0; background: none; }
+.ka-jo-cal__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ka-jo-cal__head > .ka-btn { --btn-bg: var(--bg-subtle); }
+.ka-jo-cal__head > .ka-btn:hover { --btn-bg: var(--bg-muted); }
+.ka-jo-cal__head > .ka-btn:not(.ka-btn--icon) { padding: 0 14px; }
+.ka-jo-cal__title { margin: 0 4px; color: var(--ink); font: 600 19px/28px var(--ka-font); }
+.ka-jo-cal__hint { margin-left: auto; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-cal__wk, .ka-jo-cal__cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ka-jo-cal__wk > span { color: var(--ink-muted); font: 500 13px/20px var(--ka-font); text-align: center; }
+.ka-jo-cal__day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-width: 0; min-height: 104px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--ka-fast) var(--ka-ease); }
+.ka-jo-cal__day:hover { background: var(--bg-subtle); }
+.ka-jo-cal__day[data-out] { background: var(--bg-subtle); }
+.ka-jo-cal__day[aria-pressed="true"] { border-color: var(--action); background: var(--brand-soft); }
+.ka-jo-cal__day:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ka-jo-cal__n { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-width: 24px; height: 24px; padding: 0 4px; border-radius: var(--radius-pill); color: var(--ink); font: 600 13px/1 var(--ka-font); }
+.ka-jo-cal__day[data-out] .ka-jo-cal__n { color: var(--ink-subtle); font-weight: 500; }
+.ka-jo-cal__day[data-today] .ka-jo-cal__n { background: var(--action); color: var(--on-action); font-weight: 700; }
+/* Long Thai names wrap inside the bar (G2), never an ellipsis. */
+.ka-jo-cal__bar { display: block; padding: 1px 6px; border-radius: 4px; background: var(--tone-soft); color: var(--tone); font: 500 12px/18px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-cal__more { color: var(--ink-muted); font: 500 12px/18px var(--ka-font); }
+.ka-jo-cal__dots { display: none; }
+.ka-jo-cal [data-tone="warning"], .ka-jo-dl [data-tone="warning"] { --tone: var(--warning); --tone-soft: var(--warning-soft); }
+.ka-jo-cal [data-tone="info"], .ka-jo-dl [data-tone="info"] { --tone: var(--info); --tone-soft: var(--info-soft); }
+.ka-jo-cal [data-tone="success"], .ka-jo-dl [data-tone="success"] { --tone: var(--success); --tone-soft: var(--success-soft); }
+.ka-jo-cal [data-tone="neutral"], .ka-jo-dl [data-tone="neutral"] { --tone: var(--neutral); --tone-soft: var(--neutral-soft); }
+.ka-jo-cal [data-tone="danger"], .ka-jo-dl [data-tone="danger"] { --tone: var(--danger); --tone-soft: var(--danger-soft); }
 @media (max-width: 639px) {
-  .ka-jo .ka-cell { min-height: 52px; align-items: center; padding: 4px; }
-  .ka-jo .ka-ev { width: 6px; height: 6px; padding: 0; border-radius: 50%; background: var(--seg); font-size: 0; line-height: 0; }
-  .ka-jo-more { display: none; }
-  .ka-jo-pj { flex-wrap: wrap; }
+  .ka-jo-cal { padding: 12px 8px; }
+  .ka-jo-cal__title { font-size: 17px; line-height: 26px; }
+  .ka-jo-cal__hint { display: none; }
+  .ka-jo-cal__wk, .ka-jo-cal__cells { gap: 2px; }
+  .ka-jo-cal__day { align-items: center; gap: 2px; min-height: 48px; padding: 3px 2px; }
+  .ka-jo-cal__n { align-self: center; }
+  .ka-jo-cal__bar, .ka-jo-cal__day > .ka-jo-cal__more { display: none; }
+  .ka-jo-cal__dots { display: flex; align-items: center; gap: 3px; min-height: 14px; }
+  .ka-jo-cal__dots > span:not(.ka-jo-cal__more) { width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
+  .ka-jo-cal__dots > .ka-jo-cal__more { font: 600 12px/14px var(--ka-font); }
+}
+
+/* The day in the drawer (K3–K5, sheet 2 "รายการในแผงของวัน"). Portalled to <body>, so not under .ka-jo. */
+.ka-jo-detail--day .ka-modal__desc { margin: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+.ka-jo-dl { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+.ka-jo-dl__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ka-jo-dl__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.ka-jo-dl__dot { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--tone); }
+.ka-jo-dl__body { display: flex; flex: 1 1 140px; flex-direction: column; min-width: 0; }
+.ka-jo-dl__title { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ink); font: 600 15px/24px var(--ka-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ka-jo-dl__title:hover { color: var(--brand-ink); }
+.ka-jo-dl__meta { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); overflow-wrap: anywhere; }
+.ka-jo-dl__acts { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.ka-jo-dl .ka-jo-next { gap: 4px; border-color: var(--border-control); border-radius: 8px; background: var(--bg-subtle); color: var(--ink); font: 500 14px/20px var(--ka-font); }
+.ka-jo-dl .ka-jo-next:hover { background: var(--bg-muted); }
+.ka-jo-dl .ka-jo-next > svg { display: none; }
+.ka-jo-dl__row .ka-jo-card__menu[aria-expanded="true"] { background: var(--bg-muted); color: var(--ink); }
+.ka-jo-dl__err { flex: 1 0 100%; }
+.ka-jo-dl__none { margin: 0; color: var(--ink-muted); font: 400 15px/24px var(--ka-font); }
+.ka-jo-dl__h { margin: 4px 0 0; color: var(--ink); font: 600 14px/22px var(--ka-font); }
+.ka-jo-detail--drawer.ka-jo-detail--day .ka-modal__foot { flex-direction: column; align-items: stretch; }
+.ka-jo-dl__add { --btn-bg: var(--bg-subtle); }
+/* K5: "กลับไปวันที่ …" above the job's code in the head. */
+.ka-jo-detail__back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 0 4px -8px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--brand-ink); font: 600 14px/20px var(--ka-font); cursor: pointer; }
+.ka-jo-detail__back:hover { background: var(--bg-subtle); }
+.ka-jo-detail__back > svg { flex: none; width: 16px; height: 16px; }
+@media (max-width: 767px) {
+  .ka-jo-detail__back { min-height: var(--touch-target); }
+  /* A 44px target that keeps the row's height (ScrCalendar vw=375: padding 10px, margin -10px). */
+  .ka-jo-dl__title { padding: 10px 0; margin: -10px 0; }
+  .ka-jo-dl .ka-jo-next { padding-inline: 14px; font-size: 15px; }
+}
+@media (max-width: 639px) {
+  /* K6: the row's buttons take their own line, at the right (ScrCalendar vw=375). */
+  .ka-jo-dl { padding: 16px; }
+  .ka-jo-dl__acts { flex: 1 0 100%; justify-content: flex-end; }
+  .ka-jo-detail--drawer.ka-jo-detail--day .ka-modal__foot { padding: 12px 16px; }
 }
 
 /* ---------- States and motion (E, A) ---------- */
@@ -368,6 +417,7 @@
   .ka-jo .ka-jo-card:hover, .ka-jo .ka-jo-card:focus-within, .ka-jo .ka-kc--grab:hover { transform: none; }
   /* The board's lifted shadow, fades and drop tints change at once (AC10). */
   .ka-jo .ka-jo-card, .ka-jo .ka-col, .ka-col-fold { transition: none; }
+  .ka-jo-cal__day { transition: none; }
 }
 /* Clipping rows hide an outside outline, so their controls draw focus inside or get room for it. */
 .ka-jo-views > button:focus-visible { outline-offset: -2px; }
@@ -449,6 +499,5 @@
 .ka-jo-done__errors svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
 .ka-jo-done__note { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
 .ka-jo-done__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
-/* G2: below 768px a job title that opens the drawer is a 44px target; the drawer's header and footer line up with its 20px sections. */
-@media (max-width: 767px) { .ka-jo-row__title { min-height: var(--touch-target); } }
+/* The drawer's header and footer line up with its 20px sections. */
 @media (min-width: 640px) { .ka-jo-detail--drawer .ka-modal__head, .ka-jo-detail--drawer .ka-modal__foot { padding-inline: 20px; } }

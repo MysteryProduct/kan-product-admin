@@ -19,7 +19,7 @@ import StatusTabs from './components/status-tabs';
 import OverdueBanner from './components/overdue-banner';
 import { useViewMode } from './use-view-mode';
 import { useBoardFilters } from './use-board-filters';
-import CalendarView from './components/calendar-view';
+import CalendarView, { CalendarDayList, dayBackLabel, daySummary, dayTitle, jobsOfDay } from './components/calendar-view';
 import ListView from './components/list-view';
 import type { JobCardActions } from './components/job-card';
 import ViewSwitch from './components/view-switch';
@@ -224,6 +224,7 @@ export default function JobOrdersPage() {
 			if (!savingBlock) {
 				moves.cancelCompletion();
 				setDetailJob(null);
+				calendar.closeDay();
 			}
 			if (key === 'copy') handleCopy(job);
 			else setEditJob(job);
@@ -321,6 +322,41 @@ export default function JobOrdersPage() {
 		setCopySeed(seed);
 		setIsInsertOpen(true);
 	};
+
+	// TASK-0381: the calendar's day in the drawer, and the job to focus when its detail goes back to the day (K5).
+	const openDay = viewMode === 'calendar' ? calendar.openDay : null;
+	const [dayReturnTo, setDayReturnTo] = useState<string | null>(null);
+	const openCalendarDay = (dayKey: string) => {
+		setDayReturnTo(null);
+		calendar.openDayDrawer(dayKey);
+	};
+	const backToDay = () => {
+		if (!drawerJob) return;
+		moves.cancelCompletion();
+		setDayReturnTo(drawerJob.job_order_id);
+		setDetailJob(null);
+	};
+	const dayPanel = openDay && !drawerJob
+		? {
+				title: dayTitle(openDay, calendar.todayKey),
+				summary: daySummary(jobsOfDay(tabJobs, openDay)),
+				body: <CalendarDayList key={openDay} dayKey={openDay} jobs={tabJobs} perms={perms} actions={cardActions} returnTo={dayReturnTo} />,
+				footer: canAdd ? (
+					<button
+						type="button"
+						className="ka-btn ka-jo-dl__add"
+						onClick={() => {
+							// K3: the existing create form with the day as its target date; the day drawer gives way to it.
+							calendar.closeDay();
+							openCreate({ target_date: openDay });
+						}}
+					>
+						<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" d="M12 4v16m8-8H4" /></svg>
+						เพิ่มงานในวันที่นี้
+					</button>
+				) : undefined,
+			}
+		: null;
 
 	usePageLinks(jobOrderModel, {
 		canView,
@@ -460,13 +496,11 @@ export default function JobOrdersPage() {
 						jobs={tabJobs}
 						todayKey={calendar.todayKey}
 						selectedDay={calendar.selectedDay}
+						openDay={openDay}
 						onSelectDay={calendar.selectDay}
+						onOpenDay={openCalendarDay}
 						onMoveMonth={calendar.moveMonth}
 						onToday={calendar.goToday}
-						onCreate={(targetDate) => openCreate({ target_date: targetDate })}
-						canAdd={canAdd}
-						canEdit={canEdit}
-						actions={cardActions}
 					/>
 				)}
 
@@ -502,7 +536,9 @@ export default function JobOrdersPage() {
 					onClose={() => {
 						moves.cancelCompletion();
 						setDetailJob(null);
-						const opener = detailOpener.current;
+						// From the day or one of its jobs, focus goes back to the day's cell (K5).
+						const opener = openDay ? document.querySelector<HTMLElement>(`.ka-jo-cal__day[data-day="${openDay}"]`) : detailOpener.current;
+						calendar.closeDay();
 						detailOpener.current = null;
 						window.setTimeout(() => {
 							if (opener?.isConnected && (document.activeElement === document.body || document.activeElement === null)) opener.focus();
@@ -514,6 +550,8 @@ export default function JobOrdersPage() {
 					onCompletionConfirm={() => void moves.confirmCompletion()}
 					onCompletionCancel={moves.cancelCompletion}
 					onAction={onAction}
+					day={dayPanel}
+					back={openDay && drawerJob ? { label: dayBackLabel(openDay), onBack: backToDay } : null}
 				/>
 
 				{pendingCancelJob && (

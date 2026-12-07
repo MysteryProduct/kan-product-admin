@@ -337,3 +337,63 @@ test('listRowText: meta line, the Medium extras, unassigned and the Q7 quantity 
   assert.equal(row({ job_order_status: 'completed', job_order_defect_qty: 0 }).qtySub, null);
   assert.equal(row({ job_order_status: 'in_progress', job_order_defect_qty: 3 }).qtySub, null);
 });
+
+// TASK-0381: the calendar's day cells and the day in the drawer. 10:00 on Monday 30 Nov 2026 in Bangkok; 1 Nov 2026 is a Sunday.
+const { calendarGridRange, buildCalendarCells } = sourceLoader()('src/app/admin/job-orders/board-model.ts');
+const { dayCellLabel, dayTitle, daySummary, dayBackLabel, dayRowMeta, jobsOfDay, lateFirst, unfinishedJobs, dayTone } = sourceLoader({
+  './job-card': { NextStepButton: () => null },
+  './job-menu': { jobMenuItems: () => [] },
+  '@/components/RowMenu': { default: () => null },
+})('src/app/admin/job-orders/components/calendar-view.tsx');
+const CAL_NOW = new Date('2026-11-30T03:00:00Z');
+const calJob = (id, status, target_date, qty = 10, extra = {}) => ({ job_order_id: id, job_order_code: `JO${id}`, job_order_name: `งาน ${id}`, job_order_status: status, target_date, job_order_qty: qty, ...extra });
+
+test('dayCellLabel reads weekday, day, month, year, today, the other month, the count and the overdue jobs (K2)', () => {
+  const today = [calJob('a', 'pending', '2026-11-30'), calJob('b', 'in_progress', '2026-11-30')];
+  assert.equal(dayCellLabel('2026-11-30', '2026-11', '2026-11-30', today, CAL_NOW), 'วันจันทร์ 30 พฤศจิกายน 2569 วันนี้ มี 2 งาน');
+  assert.equal(dayCellLabel('2026-11-02', '2026-11', '2026-11-30', [calJob('c', 'completed', '2026-11-02')], CAL_NOW), 'วันจันทร์ 2 พฤศจิกายน 2569 มี 1 งาน');
+  const late = [calJob('d', 'pending', '2026-11-28'), calJob('e', 'completed', '2026-11-28'), calJob('f', 'in_progress', '2026-11-28'), calJob('g', 'cancelled', '2026-11-28'), calJob('h', 'pending', '2026-11-28')];
+  assert.equal(dayCellLabel('2026-11-28', '2026-11', '2026-11-30', late, CAL_NOW), 'วันเสาร์ 28 พฤศจิกายน 2569 มี 5 งาน เลยกำหนด 3 งาน');
+  assert.equal(dayCellLabel('2026-12-01', '2026-11', '2026-11-30', [], CAL_NOW), 'วันอังคาร 1 ธันวาคม 2569 (เดือนถัดไป) ไม่มีงาน');
+  assert.equal(dayCellLabel('2026-12-03', '2026-11', '2026-11-30', [calJob('i', 'pending', '2026-12-03')], CAL_NOW), 'วันพฤหัสบดี 3 ธันวาคม 2569 (เดือนถัดไป) มี 1 งาน');
+  assert.equal(dayCellLabel('2026-11-29', '2026-12', '2026-11-30', [], CAL_NOW), 'วันอาทิตย์ 29 พฤศจิกายน 2569 (เดือนก่อน) ไม่มีงาน');
+});
+
+test('calendarGridRange loads every day the grid shows; the cells hold the jobs of the days around the month too', () => {
+  assert.deepEqual(plain(calendarGridRange(new Date(2026, 10, 1))), { start: '2026-11-01', end: '2026-12-05' });
+  assert.deepEqual(plain(calendarGridRange(new Date(2026, 11, 1))), { start: '2026-11-29', end: '2027-01-02' });
+  const cells = buildCalendarCells(new Date(2026, 10, 1), [calJob('a', 'pending', '2026-12-03'), calJob('b', 'pending', '2026-11-30'), calJob('c', 'pending', null)]);
+  assert.equal(cells.length, 35);
+  assert.equal(cells[0].dateKey, '2026-11-01');
+  const dec3 = cells.find((cell) => cell.dateKey === '2026-12-03');
+  assert.equal(dec3.inCurrentMonth, false);
+  assert.deepEqual(plain(dec3.jobs.map((job) => job.job_order_id)), ['a']);
+  assert.equal(cells.reduce((sum, cell) => sum + cell.jobs.length, 0), 2);
+});
+
+test('the day drawer: title, "{n} งาน · {ชิ้น} ชิ้น", back label, row meta and overdue first (K3, K5)', () => {
+  assert.equal(dayTitle('2026-11-30', '2026-11-30'), 'วันจันทร์ 30 พ.ย. 2569 (วันนี้)');
+  assert.equal(dayTitle('2026-12-06', '2026-11-30'), 'วันอาทิตย์ 6 ธ.ค. 2569');
+  assert.equal(daySummary([calJob('a', 'pending', '2026-11-30', 40), calJob('b', 'in_progress', '2026-11-30', 150)]), '2 งาน · 190 ชิ้น');
+  assert.equal(daySummary([calJob('a', 'pending', '2026-11-30', 1200), calJob('b', 'completed', '2026-11-30', 98, { job_order_defect_qty: 2 })]), '2 งาน · 1,298 ชิ้น');
+  assert.equal(daySummary([]), '0 งาน · 0 ชิ้น');
+  assert.equal(dayBackLabel('2026-11-05'), 'กลับไปวันที่ 5');
+  assert.equal(dayRowMeta(calJob('1', 'pending', '2026-11-28', 120), CAL_NOW), 'JO1 · 120 ชิ้น · รอดำเนินการ · เลย 2 วัน');
+  assert.equal(dayRowMeta(calJob('2', 'completed', '2026-11-28', 98, { job_order_defect_qty: 2 }), CAL_NOW), 'JO2 · 98 ชิ้น · เสีย 2 · ผลิตเสร็จแล้ว');
+  assert.equal(dayRowMeta(calJob('3', 'cancelled', '2026-11-28', 5), CAL_NOW), 'JO3 · 5 ชิ้น · ยกเลิกการผลิต');
+  assert.equal(dayTone(calJob('4', 'in_progress', '2026-11-28'), CAL_NOW), 'danger');
+  assert.equal(dayTone(calJob('5', 'in_progress', '2026-11-30'), CAL_NOW), 'info');
+  assert.equal(dayTone(calJob('6', 'cancelled', '2026-11-28'), CAL_NOW), 'neutral');
+  const day = [calJob('x', 'completed', '2026-11-28'), calJob('y', 'pending', '2026-11-28'), calJob('z', 'cancelled', '2026-11-28'), calJob('w', 'in_progress', '2026-11-28')];
+  assert.deepEqual(plain(lateFirst(day, CAL_NOW).map((job) => job.job_order_id)), ['y', 'w', 'x', 'z']);
+  // 00:30 on 30 Nov in Bangkok is still 29 Nov in UTC: the job belongs to the Bangkok day.
+  assert.deepEqual(plain(jobsOfDay([...day, calJob('t', 'pending', '2026-11-29T17:30:00Z')], '2026-11-30', CAL_NOW).map((job) => job.job_order_id)), ['t']);
+});
+
+test('unfinishedJobs: pending and in progress only, nearest target day first, four at most (K4)', () => {
+  const jobs = [
+    calJob('a', 'pending', '2026-12-04'), calJob('b', 'completed', '2026-11-01'), calJob('c', 'in_progress', '2026-11-20'),
+    calJob('d', 'pending', '2026-12-02'), calJob('e', 'cancelled', '2026-11-02'), calJob('f', 'pending', null), calJob('g', 'in_progress', '2026-12-01'),
+  ];
+  assert.deepEqual(plain(unfinishedJobs(jobs).map((job) => job.job_order_id)), ['c', 'g', 'd', 'a']);
+});

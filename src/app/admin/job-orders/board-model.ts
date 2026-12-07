@@ -303,22 +303,33 @@ export const getVariantLabel = (job: Pick<JobOrder, 'job_order_name' | 'size' | 
 export const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
 export const TYPE_LABEL: Record<string, string> = { website: 'Website', purchase: 'สั่งซื้อ', custom: 'Custom' };
 
-/** The weeks of a month as day cells, each with the jobs whose target date falls on it. */
-export function buildCalendarCells(calendarDate: Date, filteredJobOrders: JobOrder[]): CalendarCell[] {
+/** The weeks a month's calendar shows, Sunday first: days of the months around it fill the first and last week. */
+const calendarSlots = (calendarDate: Date) => {
 	const currentYear = calendarDate.getFullYear();
 	const currentMonth = calendarDate.getMonth();
-	const monthStart = new Date(currentYear, currentMonth, 1);
-	const monthEnd = new Date(currentYear, currentMonth + 1, 0);
-	const daysInMonth = monthEnd.getDate();
-	const leadingDays = monthStart.getDay();
-	const totalSlots = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+	const leadingDays = new Date(currentYear, currentMonth, 1).getDay();
+	const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+	return { currentYear, currentMonth, leadingDays, totalSlots: Math.ceil((leadingDays + daysInMonth) / 7) * 7 };
+};
+
+/** The first and last day a month's calendar shows: the range it loads, so a day of the month before or after shows its jobs too (TASK-0381). */
+export const calendarGridRange = (calendarDate: Date) => {
+	const { currentYear, currentMonth, leadingDays, totalSlots } = calendarSlots(calendarDate);
+	return {
+		start: toDateKey(new Date(currentYear, currentMonth, 1 - leadingDays)),
+		end: toDateKey(new Date(currentYear, currentMonth, totalSlots - leadingDays)),
+	};
+};
+
+/** The weeks of a month as day cells, each with the jobs whose target date falls on it, days of the months around it included. */
+export function buildCalendarCells(calendarDate: Date, filteredJobOrders: JobOrder[]): CalendarCell[] {
+	const { currentYear, currentMonth, leadingDays, totalSlots } = calendarSlots(calendarDate);
 
 	const jobsByDate = new Map<string, JobOrder[]>();
-	const monthKey = toDateKey(monthStart).slice(0, 7);
 	filteredJobOrders.forEach((job) => {
 		// Grouped by the Bangkok day, the same day the card's due label counts from.
 		const key = bangkokDayKey(job.target_date ?? null);
-		if (!key || key.slice(0, 7) !== monthKey) {
+		if (!key) {
 			return;
 		}
 
