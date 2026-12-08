@@ -68,24 +68,35 @@ export default function JobPanel({
     <div className="ka-cr-job" aria-label="งานผลิต">
       {job ? (
         <>
-          <p className="ka-cr-job__l">
-            <b>งานผลิต {job.code ?? ''}</b> · {JOB_LABEL[job.status ?? ''] ?? job.status}
-            {' · '}
-            {/* Opens this job itself: the job page lists by target date, which may be outside the month it shows. */}
-            <Link href={`/admin/job-orders?jobId=${encodeURIComponent(job.id)}`}>เปิดหน้าใบผลิต</Link>
-          </p>
+          {/* TASK-0395: a one-line title over a one-line detail; the "·" between items is drawn by .ka-cr-dots. */}
+          <div className="ka-cr-bar__p">
+            <b>
+              งานผลิต <span className="ka-cr-u">{job.code ?? ''}</span>
+            </b>
+            <span className="ka-cr-cap ka-cr-dots">
+              <span>
+                <span className="ka-cr-u">{JOB_LABEL[job.status ?? ''] ?? job.status}</span>
+                <span className="ka-cr-u">
+                  {/* Opens this job itself: the job page lists by target date, which may be outside the month it shows. */}
+                  <Link href={`/admin/job-orders?jobId=${encodeURIComponent(job.id)}`}>เปิดหน้าใบผลิต</Link>
+                </span>
+              </span>
+            </span>
+          </div>
           {job.status === 'pending' && approvedHere && canCancel && (
             <Button variant="ghost" onClick={() => setDialog('cancel')}>ยกเลิกงานผลิต</Button>
           )}
         </>
       ) : approvedHere ? (
         <>
-          <p className="ka-cr-job__l">
+          <div className="ka-cr-bar__p">
             <b>ขั้นต่อไป: สร้างงานผลิต</b>
-            {detail.depositCovered
-              ? ' · รับมัดจำครบแล้ว ระบบจะจองวัตถุดิบตามแบบที่อนุมัติ'
-              : ' · ยังรับมัดจำไม่ครบ สร้างงานผลิตไม่ได้'}
-          </p>
+            <span className="ka-cr-cap">
+              {detail.depositCovered
+                ? 'รับมัดจำครบแล้ว ระบบจะจองวัตถุดิบตามแบบที่อนุมัติ'
+                : 'ยังรับมัดจำไม่ครบ สร้างงานผลิตไม่ได้'}
+            </span>
+          </div>
           {canCreate ? (
             <Button
               variant="action"

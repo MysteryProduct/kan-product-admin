@@ -385,10 +385,14 @@ export default function ReviewWorkspace({
           <p className="ka-cr-note"><WarnIcon /><span>คำขอนี้{statusText} จึงไม่อยู่ในขั้นตรวจไฟล์</span></p>
         ) : status === 'awaiting_line_files' ? (
           <>
-            <p className="ka-cr-note">
+            {/* TASK-0395: each bar text is its own one-line block; the buttons drop below when they do not fit beside it. */}
+            <div className="ka-cr-bar__st ka-cr-bar__st--warn">
               <WarnIcon />
-              <span>ได้รับ PDF + ZIP ครบแล้ว? Save ลงเครื่องก่อน ไฟล์ในแชทเปิดได้ราว 7 วัน</span>
-            </p>
+              <div className="ka-cr-bar__p">
+                <b>ได้รับ PDF + ZIP ครบแล้ว?</b>
+                <span className="ka-cr-cap">Save ลงเครื่องก่อน ไฟล์ในแชทเปิดได้ราว 7 วัน</span>
+              </div>
+            </div>
             <div className="ka-cr-acts">
               {can.received ? (
                 <Button variant="action" loading={busy === 'received'} onClick={() => onAct('received')}>ได้รับไฟล์แล้ว</Button>
@@ -400,8 +404,8 @@ export default function ReviewWorkspace({
         ) : status === 'needs_changes' ? (
           <>
             <div className="ka-cr-bar__p">
-              <b>ขอให้แก้แล้ว · รอไฟล์ชุดใหม่ของฉบับ {detail.revision}</b>
-              {lastNeeds?.reason && <span className="ka-cr-cap">“{lastNeeds.reason}”</span>}
+              <b>ขอให้แก้แล้ว · รอไฟล์ชุดใหม่ของ<span className="ka-cr-u">ฉบับ {detail.revision}</span></b>
+              {lastNeeds?.reason && <span className="ka-cr-cap ka-cr-bar__q">“{lastNeeds.reason}”</span>}
             </div>
             <div className="ka-cr-acts">
               {can.received ? (
@@ -413,20 +417,37 @@ export default function ReviewWorkspace({
           </>
         ) : approved ? (
           <>
-            <p className="ka-cr-okline">
+            <div className="ka-cr-bar__st ka-cr-bar__st--ok">
               <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6" /></svg>
-              <span>
-                <b>อนุมัติฉบับ {detail.approvedRevision ?? detail.revision} ให้ผลิตแล้ว</b>
-                {approval && ` · ${approval.reviewer ?? 'ไม่ทราบชื่อผู้ตรวจ'} · ${formatAt(approval.reviewedAt)}`} · ย้อนผลไม่ได้
-              </span>
-            </p>
+              <div className="ka-cr-bar__p ka-cr-bar__p--row">
+                <b className="ka-cr-dots">
+                  <span>
+                    <span className="ka-cr-u">อนุมัติฉบับ {detail.approvedRevision ?? detail.revision} ให้ผลิตแล้ว</span>
+                    <span className="ka-cr-u">ย้อนผลไม่ได้</span>
+                  </span>
+                </b>
+                {approval && (
+                  <span className="ka-cr-cap ka-cr-dots">
+                    <span>
+                      <span>{approval.reviewer ?? 'ไม่ทราบชื่อผู้ตรวจ'}</span>
+                      <span className="ka-cr-u">{formatAt(approval.reviewedAt)}</span>
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
             <JobPanel detail={detail} canCreate={can.createJob} canCancel={can.cancelJob} busy={jobBusy} onJob={onJob} />
           </>
         ) : form ? (
           <div className="ka-cr-form">
-            <label htmlFor="ka-cr-reason">
-              เหตุผลที่ขอให้แก้ (ใช้ภายในร้าน) <span className="ka-cr-req" aria-hidden="true">*</span>
-            </label>
+            <div className="ka-cr-fhead">
+              <label htmlFor="ka-cr-reason">
+                เหตุผลที่ขอให้แก้ (ใช้ภายในร้าน) <span className="ka-cr-req" aria-hidden="true">*</span>
+              </label>
+              <span className="ka-cr-cap ka-cr-num" id="ka-cr-reason-count">
+                {reason.length}/{REASON_MAX}
+              </span>
+            </div>
             <div className="ka-cr-qcs" role="group" aria-label="ข้อความที่ใช้บ่อย">
               {QUICK_REASONS.map((phrase) => {
                 const next = addQuickReason(reason, phrase);
@@ -453,7 +474,7 @@ export default function ReviewWorkspace({
               maxLength={REASON_MAX}
               required
               aria-invalid={reasonErr || undefined}
-              aria-describedby={reasonErr ? 'ka-cr-reason-err ka-cr-reason-note' : 'ka-cr-reason-note'}
+              aria-describedby={`${reasonErr ? 'ka-cr-reason-err ' : ''}ka-cr-reason-note ka-cr-reason-count`}
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);
@@ -468,12 +489,13 @@ export default function ReviewWorkspace({
               </span>
             )}
             <div className="ka-cr-frow">
-              <span className="ka-cr-cap" id="ka-cr-reason-note">
-                ลูกค้าเห็นใน Store แค่ “ร้านขอให้แก้แบบ ดูรายละเอียดในแชท LINE” แจ้งรายละเอียดในแชทเอง · ถ้าลูกค้าจะเปลี่ยนแบบ ให้ยกเลิกแล้วสั่งใหม่ ·{' '}
-                <span className="ka-cr-num">
-                  {reason.length}/{REASON_MAX}
+              {/* Long text: it may wrap, but each sentence starts its own line (TASK-0395 Q2). */}
+              <p className="ka-cr-cap ka-cr-fnote" id="ka-cr-reason-note">
+                <span>
+                  ลูกค้าเห็นใน Store แค่ “ร้านขอให้แก้แบบ ดูรายละเอียดในแชท LINE” <span className="ka-cr-u">แจ้งรายละเอียดในแชทเอง</span>
                 </span>
-              </span>
+                <span>ถ้าลูกค้าจะเปลี่ยนแบบ ให้ยกเลิกแล้วสั่งใหม่</span>
+              </p>
               <div className="ka-cr-acts">
                 <Button variant="ghost" disabled={busy !== null} onClick={() => { setForm(false); setReasonErr(false); }}>ยกเลิก</Button>
                 <Button variant="action" loading={busy === 'needs_changes'} onClick={saveChanges}>บันทึกขอให้แก้</Button>

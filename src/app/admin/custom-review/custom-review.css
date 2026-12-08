@@ -200,19 +200,37 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
   position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 24px;
   border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-card) var(--radius-card); background: var(--bg-surface); box-shadow: var(--shadow-raise);
 }
-.ka-cr-bar__p { display: flex; flex: 1 1 220px; flex-direction: column; gap: 4px; min-width: 0; }
+.ka-cr-bar__p { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+/* TASK-0395: a bar text block stays on one line. Its flex-basis is its own width (auto), so the buttons
+   drop to the next row before the text is squeezed; it wraps only when a whole row cannot hold it. */
+.ka-cr-bar__p--row { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ka-cr-bar__st { display: flex; flex: 1 1 auto; align-items: flex-start; gap: 8px; min-width: 0; }
+/* The icon box is as tall as the first text line (22px), so the icon sits on that line's middle. */
+.ka-cr-bar__st > svg.i { height: 22px; }
+.ka-cr-bar__st--warn > svg.i { color: var(--warning); }
+.ka-cr-bar__st--ok > svg.i { color: var(--success); }
+.ka-cr-u { white-space: nowrap; }
+/* The typed reason is long text: it wraps, and its length does not push the button off the row. */
+.ka-cr-bar__q { contain: inline-size; }
+/* Items joined by "·": they wrap as whole items, and the dot of the first item on a line is clipped away. */
+.ka-cr-dots { overflow-x: clip; }
+.ka-cr-dots > span { display: flex; flex-wrap: wrap; margin-left: -12px; }
+.ka-cr-dots > span > * { position: relative; padding-left: 12px; }
+.ka-cr-dots > span > *::before { content: '·'; position: absolute; left: 0; width: 12px; text-align: center; }
 .ka-cr-bar__p > b { font: 600 14px/22px var(--ka-font); }
 .ka-cr-bar__p > .ka-cr-cap { font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
 .ka-cr-meter { max-width: 280px; height: 6px; overflow: hidden; border-radius: 999px; background: var(--neutral-soft); }
 .ka-cr-meter > i { display: block; height: 100%; border-radius: 999px; background: var(--success); transform-origin: left; transition: transform var(--ka-base) var(--ka-ease); }
 .ka-cr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .ka-cr-bar > .ka-cr-note { flex: 1 1 320px; }
-.ka-cr-bar > .ka-cr-okline { font-size: 15px; line-height: 24px; }
-/* TASK-0211: the job that follows approval; wraps under the "approved" line on a narrow bar. */
-.ka-cr-job { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
-.ka-cr-job__l { flex: 1 1 220px; margin: 0; font: 400 14px/22px var(--ka-font); overflow-wrap: anywhere; }
+/* TASK-0211: the job that follows approval. TASK-0395: it always takes its own row under the status line, with or without a button beside it. */
+.ka-cr-job { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
+/* TASK-0395: the job link sits in the muted detail line; it is drawn like the page's other links (.ka-cr-meta a). */
+.ka-cr-job .ka-cr-cap a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .ka-cr-form { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; }
-.ka-cr-form > label { font: 500 14px/22px var(--ka-font); }
+.ka-cr-fhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ka-cr-fhead > label { font: 500 14px/22px var(--ka-font); }
+.ka-cr-fhead > .ka-cr-cap { flex: none; }
 .ka-cr-req { color: var(--danger); }
 .ka-cr-qcs { display: flex; flex-wrap: wrap; gap: 6px; }
 .ka-cr-qc {
@@ -223,7 +241,7 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 .ka-cr-qc:disabled { opacity: 0.5; cursor: not-allowed; }
 .ka-cr-ferr { display: flex; align-items: center; gap: 6px; font: 400 14px/22px var(--ka-font); color: var(--danger); }
 .ka-cr-frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.ka-cr-frow > .ka-cr-cap { flex: 1 1 300px; font-size: 14px; line-height: 22px; }
+.ka-cr-fnote { display: flex; flex: 1 1 300px; flex-direction: column; margin: 0; }
 
 .ka-cr-pending { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
 .ka-cr-pending .ka-skel { height: 14px; }
