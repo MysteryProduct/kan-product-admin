@@ -162,14 +162,18 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 /* Step 4: items, layers and originals. */
 .ka-cr-itm { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .ka-cr-itm:last-of-type { padding-bottom: 0; border-bottom: 0; }
-.ka-cr-itm__h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font: 400 16px/26px var(--ka-font); }
-.ka-cr-itm__h b { font-weight: 600; }
-.ka-cr-opts { font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
-.ka-cr-layers { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* TASK-0394 (canvas Mas6FiuPk5aTuURQ5BvDye rev 8636): name over price; options, note and layers each a block. */
+.ka-cr-itm__h { display: flex; flex-direction: column; }
+.ka-cr-itm__n { font: 600 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+.ka-cr-itm__p { font: 400 15px/24px var(--ka-font); }
+.ka-cr-opts { font: 400 15px/24px var(--ka-font); color: var(--ink-muted); overflow-wrap: anywhere; }
+.ka-cr-inote { display: flex; align-items: flex-start; gap: 8px; font: 400 13px/20px var(--ka-font); color: var(--ink-muted); }
+.ka-cr-inote > svg { flex: none; width: 16px; height: 20px; /* F3: the 16px icon sits centred in one 20px text line, no off-scale offset */ fill: none; stroke: currentColor; stroke-width: 2; }
+.ka-cr-layers { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--bg-subtle); list-style: none; }
 .ka-cr-layers li { display: grid; grid-template-columns: 56px 76px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; font: 400 15px/24px var(--ka-font); }
-.ka-cr-layers .k { font-size: 13px; color: var(--ink-muted); }
+.ka-cr-layers .k { font: 400 13px/20px var(--ka-font); color: var(--ink-muted); }
 .ka-cr-layers .v { overflow-wrap: anywhere; white-space: pre-line; }
-.ka-cr-sub { margin-top: 4px !important; font: 600 14px/22px var(--ka-font); }
+.ka-cr-sub { margin-top: 4px !important; font: 600 16px/26px var(--ka-font); }
 .ka-cr-tw { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-control); }
 .ka-cr-ot { width: 100%; min-width: 480px; border-collapse: collapse; }
 .ka-cr-ot th { padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; white-space: nowrap; }
@@ -179,21 +183,43 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 
 /* ข้อมูลอื่น */
 .ka-cr-more { border-bottom: 1px solid var(--border); }
-.ka-cr-more > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 16px 24px; font: 600 15px/24px var(--ka-font); list-style: none; cursor: pointer; }
+.ka-cr-more > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 16px 24px; font: 600 16px/26px var(--ka-font); list-style: none; cursor: pointer; }
 .ka-cr-more > summary::-webkit-details-marker { display: none; }
 .ka-cr-more > summary .chev { transition: transform var(--ka-base) var(--ka-ease); }
 .ka-cr-more[open] > summary .chev { transform: rotate(90deg); }
 .ka-cr-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ka-cr-mgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 0 24px 24px; }
-.ka-cr-lbl { margin-bottom: 6px !important; font: 500 14px/22px var(--ka-font); color: var(--ink-muted); }
-.ka-cr-lbl .ka-cr-st { font-size: 13px; }
-.ka-cr-kv { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font: 400 15px/24px var(--ka-font); }
-.ka-cr-kv > span:first-child { color: var(--ink-muted); }
-.ka-cr-kv--sum { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); font-weight: 600; }
+/* TASK-0394: groups split by a rule; each value sits beside its own label (dl, label column max-content). */
+.ka-cr-more { container-type: inline-size; }
+/* TASK-0394 F1: columns follow the box's own width (the split view leaves it 490-910px); a ฿1,234,567.89 row left 13px at 715px (about 8px at 700). */
+.ka-cr-mgrid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 16px; padding: 0 0 24px; }
+.ka-cr-grp { min-width: 0; padding: 0 24px; }
+.ka-cr-grp + .ka-cr-grp { border-top: 1px solid var(--border); padding-top: 16px; }
+@container (min-width: 480px) {
+  .ka-cr-mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ka-cr-grp:nth-child(2) { border-top: 0; padding-top: 0; border-left: 1px solid var(--border); }
+  .ka-cr-grp:nth-child(3) { grid-column: 1 / -1; }
+}
+@container (min-width: 700px) {
+  .ka-cr-mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0; }
+  .ka-cr-grp:nth-child(3) { grid-column: auto; border-top: 0; padding-top: 0; border-left: 1px solid var(--border); }
+}
+.ka-cr-grp > .ka-cr-lbl { margin: 0 0 8px; font: 600 16px/26px var(--ka-font); color: var(--ink); }
+.ka-cr-kv { display: grid; grid-template-columns: max-content max-content; justify-content: start; margin: 0; }
+.ka-cr-kv > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.ka-cr-kv dt { padding: 4px 0; font: 500 14px/22px var(--ka-font); color: var(--ink-muted); }
+.ka-cr-kv dd { margin: 0; padding: 4px 0 4px 16px; font: 400 15px/24px var(--ka-font); font-variant-numeric: tabular-nums; text-align: right; }
+.ka-cr-kv .ka-cr-st { font: 400 15px/24px var(--ka-font); }
+.ka-cr-kv--sum, .ka-cr-kv--res { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+.ka-cr-kv--sum > dd { font: 600 16px/26px var(--ka-font); font-variant-numeric: tabular-nums; }
+.ka-cr-tlnone { font: 400 15px/24px var(--ka-font); color: var(--ink-muted); }
 .ka-cr-tl { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font: 400 15px/24px var(--ka-font); }
 .ka-cr-tl li { display: flex; gap: 10px; }
+/* TASK-0394 Q4: timeline text uses T03 sets (title label, reason table). */
+.ka-cr-tl b { font: 500 14px/22px var(--ka-font); color: var(--ink); }
+.ka-cr-tl .ka-cr-dots { display: block; }
+.ka-cr-tl .ka-cr-dots > span > * { min-width: 0; overflow-wrap: anywhere; }
 .ka-cr-tl .d { width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--dotc, var(--border-control)); flex: none; }
-.ka-cr-tl q { display: block; margin-top: 4px; padding: 6px 10px; border-radius: var(--radius-control); background: var(--bg-subtle); font: 400 14px/22px var(--ka-font); quotes: none; overflow-wrap: anywhere; white-space: pre-line; }
+.ka-cr-tl q { display: block; margin-top: 4px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--bg-subtle); font: 400 15px/24px var(--ka-font); quotes: none; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* Decision bar: sticks to the bottom of the scrolling main while the workspace is in view. */
 .ka-cr-bar {
@@ -265,7 +291,6 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
   .ka-cr-rail { position: static; max-height: none; }
   .ka-cr-split[data-pane="queue"] > .ka-cr-ws, .ka-cr-split[data-pane="review"] > .ka-cr-rail { display: none; }
   .ka-cr-back { display: inline-flex; }
-  .ka-cr-mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
   .ka-cr { gap: 12px; padding: var(--space-4); }
@@ -278,7 +303,8 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
   .ka-cr__ph h1, .ka-cr-whead h2 { font-size: 22px; line-height: 32px; }
   .ka-cr-whead, .ka-cr-sec { padding: 16px; }
   .ka-cr-more > summary { padding: 14px 16px; }
-  .ka-cr-mgrid { grid-template-columns: minmax(0, 1fr); padding: 0 16px 16px; }
+  .ka-cr-mgrid { padding-bottom: 16px; }
+  .ka-cr-grp { padding: 0 16px; }
   .ka-cr-dl { grid-template-columns: minmax(0, 1fr); }
   .ka-cr-layers li { grid-template-columns: 48px minmax(0, 1fr); row-gap: 0; }
   .ka-cr-layers .t { display: none; }

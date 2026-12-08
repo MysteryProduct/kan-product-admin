@@ -10,6 +10,8 @@ import {
   QUICK_REASONS,
   REASON_MAX,
   addQuickReason,
+  depositRows,
+  depositStatus,
   fileBase,
   formatAt,
   formatTHB,
@@ -17,6 +19,7 @@ import {
   layerRows,
   originalRows,
   statusView,
+  totalRows,
 } from '@/lib/custom-review';
 import type { ReviewDetail } from '@/types/custom-review';
 import GlbOpener from './GlbOpener';
@@ -262,20 +265,28 @@ export default function ReviewWorkspace({
           return (
             <div key={item.itemNo} className="ka-cr-itm">
               <div className="ka-cr-itm__h">
-                <b>
+                <b className="ka-cr-itm__n">
+              {/* TASK-0394: name and price are one group; options, the system note and the layers each their own line. */}
                   {item.itemNo} · {item.templateName}
                 </b>
-                <span className="ka-cr-num">
+                <span className="ka-cr-itm__p ka-cr-num">
                   {item.quantity} {item.saleUnit} × {formatTHB(item.unitPrice)}
                 </span>
               </div>
               <p className="ka-cr-opts">
-                {[item.options.map((o) => `${o.group} ${o.value}`).join(' · '), textOnly ? 'แบบข้อความล้วน ไม่ต้องมีไฟล์ใน originals/' : '']
-                  .filter(Boolean)
-                  .join(' · ') || 'ไม่มีตัวเลือก'}
+                {item.options.map((o) => `${o.group} ${o.value}`).join(' · ') || 'ไม่มีตัวเลือก'}
               </p>
               {rows.length > 0 ? (
                 <ol className="ka-cr-layers" aria-label={`ชั้นงานของรายการ ${item.itemNo}`}>
+              {textOnly && (
+                <p className="ka-cr-inote">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 11v5M12 8h.01" />
+                  </svg>
+                  <span>แบบข้อความล้วน ไม่ต้องมีไฟล์ใน originals/</span>
+                </p>
+              )}
                   {rows.map((row) => (
                     <li key={row.no}>
                       <span className="k">ชั้น {row.no}</span>
@@ -295,7 +306,12 @@ export default function ReviewWorkspace({
         })}
         {originals.length > 0 ? (
           <>
-            <p className="ka-cr-sub">ต้องมีใน originals/ · {originals.length} ไฟล์ (ชื่อตามที่หน้าร้านเขียนลง ZIP)</p>
+            <p className="ka-cr-sub ka-cr-dots">
+              <span>
+                <span className="ka-cr-u">ต้องมีใน originals/</span>
+                <span>{originals.length} ไฟล์ (ชื่อตามที่หน้าร้านเขียนลง ZIP)</span>
+              </span>
+            </p>
             <div className="ka-cr-tw">
               <table className="ka-cr-ot">
                 <thead>
@@ -325,34 +341,46 @@ export default function ReviewWorkspace({
       <details className="ka-cr-more" open={approved || status === 'needs_changes' || undefined}>
         <summary>
           <svg className="i i--s chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-          ข้อมูลอื่น · ยอดรวม มัดจำ และประวัติผลตรวจ
+          <span className="ka-cr-dots">
+            <span>
+              <span className="ka-cr-u">ข้อมูลอื่น</span>
+              <span className="ka-cr-u">ยอดรวม มัดจำ และประวัติผลตรวจ</span>
+            </span>
+          </span>
         </summary>
         <div className="ka-cr-mgrid">
-          <div>
-            <p className="ka-cr-lbl">ยอดรวม</p>
-            <div className="ka-cr-kv"><span>ยอดสินค้า</span><span className="ka-cr-num">{formatTHB(detail.subtotal)}</span></div>
-            <div className="ka-cr-kv"><span>ค่าจัดส่ง</span><span className="ka-cr-num">{formatTHB(detail.shippingFee)}</span></div>
-            {detail.total - detail.subtotal - detail.shippingFee > 0.004 && (
-              <div className="ka-cr-kv">
-                <span>VAT {detail.vatRate}%</span>
-                <span className="ka-cr-num">{formatTHB(detail.total - detail.subtotal - detail.shippingFee)}</span>
+          <section className="ka-cr-grp" aria-labelledby="ka-cr-g1">
+            <h3 id="ka-cr-g1" className="ka-cr-lbl">ยอดรวม</h3>
+            <dl className="ka-cr-kv">
+              {totalRows(detail).map((r) => (
+                <div key={r.label} className={r.sum ? 'ka-cr-kv--sum' : undefined}>
+                  <dt>{r.label}</dt>
+                  <dd className="ka-cr-num">{formatTHB(r.amount)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="ka-cr-grp" aria-labelledby="ka-cr-g2">
+            <h3 id="ka-cr-g2" className="ka-cr-lbl">มัดจำ</h3>
+            <dl className="ka-cr-kv">
+              {depositRows(detail).map((r) => (
+                <div key={r.label}>
+                  <dt>{r.label}</dt>
+                  <dd className="ka-cr-num">{formatTHB(r.amount)}</dd>
+                </div>
+              ))}
+              <div className="ka-cr-kv--res">
+                <dt>สถานะ</dt>
+                <dd>
+                  <span className="ka-cr-st" data-dot={depositStatus(detail).dot}>
+                    {depositStatus(detail).label}
+                  </span>
+                </dd>
               </div>
-            )}
-            <div className="ka-cr-kv ka-cr-kv--sum"><span>รวม</span><span className="ka-cr-num">{formatTHB(detail.total)}</span></div>
-          </div>
-          <div>
-            <p className="ka-cr-lbl">
-              มัดจำ ·{' '}
-              <span className="ka-cr-st" data-dot={detail.depositPaid >= detail.depositRequired ? 'ok' : 'wn'}>
-                {detail.depositPaid >= detail.depositRequired ? 'ชำระแล้ว' : 'ยังไม่ครบ'}
-              </span>
-            </p>
-            <div className="ka-cr-kv"><span>ต้องชำระ</span><span className="ka-cr-num">{formatTHB(detail.depositRequired)}</span></div>
-            <div className="ka-cr-kv"><span>ชำระแล้ว</span><span className="ka-cr-num">{formatTHB(detail.depositPaid)}</span></div>
-            <div className="ka-cr-kv"><span>คงค้าง</span><span className="ka-cr-num">{formatTHB(detail.outstanding)}</span></div>
-          </div>
-          <div>
-            <p className="ka-cr-lbl">ประวัติผลตรวจ</p>
+            </dl>
+          </section>
+          <section className="ka-cr-grp" aria-labelledby="ka-cr-g3">
+            <h3 id="ka-cr-g3" className="ka-cr-lbl">ประวัติผลตรวจ</h3>
             {detail.reviews.length > 0 ? (
               <ol className="ka-cr-tl">
                 {detail.reviews.map((r, i) => (
@@ -362,9 +390,12 @@ export default function ReviewWorkspace({
                       <b>
                         {OUTCOME_LABEL[r.outcome]} · ฉบับ {r.revision}
                       </b>
-                      <br />
-                      <span className="ka-cr-cap">
-                        {r.reviewer ?? 'ไม่ทราบชื่อผู้ตรวจ'} · {formatAt(r.reviewedAt)}
+                      {/* TASK-0394: reviewer and time wrap at the "·" (drawn by .ka-cr-dots), never inside either. */}
+                      <span className="ka-cr-cap ka-cr-dots">
+                        <span>
+                          <span>{r.reviewer ?? 'ไม่ทราบชื่อผู้ตรวจ'}</span>
+                          <span className="ka-cr-u">{formatAt(r.reviewedAt)}</span>
+                        </span>
                       </span>
                       {r.reason && <q>{r.reason}</q>}
                     </span>
@@ -372,9 +403,9 @@ export default function ReviewWorkspace({
                 ))}
               </ol>
             ) : (
-              <p className="ka-cr-cap" style={{ fontSize: 14 }}>ยังไม่มีผลตรวจ</p>
+              <p className="ka-cr-tlnone">ยังไม่มีผลตรวจ</p>
             )}
-          </div>
+          </section>
         </div>
       </details>
 

@@ -56,6 +56,49 @@ export function statusView(status: string): { label: string; dot: 'wn' | 'inf' |
   return Object.hasOwn(OTHER_STATUS, status) ? OTHER_STATUS[status] : { label: status, dot: 'dg' };
 }
 
+/**
+ * TASK-0394 R1: the deposit group's word and dot. `depositCovered` is the API's own
+ * "deposit rows cover what the revision asked"; the boolean `depositPaid` is never an amount.
+ */
+export function depositStatus(
+  detail: Pick<ReviewDetail, 'depositCovered'>,
+): { label: string; dot: 'ok' | 'wn' } {
+  return detail.depositCovered ? { label: 'ชำระแล้ว', dot: 'ok' } : { label: 'ยังไม่ครบ', dot: 'wn' };
+}
+
+/** One label–amount row of the money groups; `sum` is a group's result row. */
+export interface MoneyRow {
+  label: string;
+  amount: number;
+  sum?: boolean;
+}
+
+/**
+ * TASK-0394 Q2 (owner 2026-12-08): the "ยอดรวม" group. `outstanding` is what the whole sale
+ * order still owes (subtotal minus every receipt), so it sits under "รวม" as "ค้างชำระ",
+ * never under the deposit.
+ */
+export function totalRows(
+  d: Pick<ReviewDetail, 'subtotal' | 'shippingFee' | 'vatRate' | 'total' | 'outstanding'>,
+): MoneyRow[] {
+  const vat = d.total - d.subtotal - d.shippingFee;
+  return [
+    { label: 'ยอดสินค้า', amount: d.subtotal },
+    { label: 'ค่าจัดส่ง', amount: d.shippingFee },
+    ...(vat > 0.004 ? [{ label: `VAT ${d.vatRate}%`, amount: vat }] : []),
+    { label: 'รวม', amount: d.total, sum: true },
+    { label: 'ค้างชำระ', amount: d.outstanding },
+  ];
+}
+
+/**
+ * TASK-0394 Q1 (owner 2026-12-08): the deposit group shows what is required and the status
+ * word only; the API sends no paid amount, so no "ชำระแล้ว ฿…" row.
+ */
+export function depositRows(d: Pick<ReviewDetail, 'depositRequired'>): MoneyRow[] {
+  return [{ label: 'ต้องชำระ', amount: d.depositRequired }];
+}
+
 /** The API refuses a search term longer than this (CustomReviewListQuery.q). */
 export const SEARCH_MAX = 64;
 

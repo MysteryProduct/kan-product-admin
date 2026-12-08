@@ -85,7 +85,8 @@ export interface ReviewDetail {
   vatRate: number;
   total: number;
   depositRequired: number;
-  depositPaid: number;
+  /** True once the deposit is covered (API boolean, not an amount; TASK-0394 I1). */
+  depositPaid: boolean;
   outstanding: number;
   buyer: { name: string; phone: string };
   recipient: {
