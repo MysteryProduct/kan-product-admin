@@ -3,6 +3,7 @@
 import { FormEvent, KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
 import Modal from '@/components/Modal';
 import CustomSelect from '@/components/CustomSelect';
+import DateField, { type DatePreset } from '@/components/DateField';
 import DocumentCode from '@/components/DocumentCode';
 import StatusBadge from '@/components/StatusBadge';
 import { useToast } from '@/components/Toast';
@@ -32,6 +33,7 @@ import {
 import { apiReason } from '../lib/api-reason';
 
 const CREDIT_DAYS = [7, 15, 30];
+const RECORD_DATE_PRESETS: DatePreset[] = [{ label: 'วันนี้', days: 0 }, { label: 'เมื่อวาน', days: -1 }];
 
 interface PaymentDraft {
   key: string;
@@ -374,12 +376,12 @@ export default function InvoiceForm(props: InvoiceFormProps) {
               <label className="ka-is-label" htmlFor={`${formId}-doc`}>
                 วันที่เอกสาร <span className="ka-is-req" aria-hidden="true">*</span>
               </label>
-              <input
+              <DateField
                 id={`${formId}-doc`}
-                type="date"
-                className="ka-input"
+                label="วันที่เอกสาร"
                 value={docDate}
-                onChange={(event) => setDocDate(event.target.value)}
+                onChange={setDocDate}
+                presets={RECORD_DATE_PRESETS}
                 required
                 aria-invalid={Boolean(show(fieldErrors.docDate)) || undefined}
                 aria-describedby={show(fieldErrors.docDate) ? `${formId}-doc-err` : undefined}
@@ -391,12 +393,13 @@ export default function InvoiceForm(props: InvoiceFormProps) {
               <label className="ka-is-label" htmlFor={`${formId}-due`}>
                 วันที่ครบกำหนด <span className="ka-is-req" aria-hidden="true">*</span>
               </label>
-              <input
+              <DateField
                 id={`${formId}-due`}
-                type="date"
-                className="ka-input"
+                label="วันที่ครบกำหนด"
                 value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
+                onChange={setDueDate}
+                // The credit chips below already set this from the document date (TASK-0392 D3).
+                presets={[]}
                 required
                 aria-invalid={Boolean(show(fieldErrors.dueDate)) || undefined}
                 aria-describedby={show(fieldErrors.dueDate) ? `${formId}-due-err` : undefined}

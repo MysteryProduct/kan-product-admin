@@ -8,6 +8,11 @@ import { placePopover } from '@/lib/popover-position';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Open desktop panels, oldest first. A panel opened from inside another (a DateField calendar in a filter
+// panel) is portalled to the body, so it is not inside the outer panel's element: the stack is how the outer
+// panel knows a click there is not outside it, and how Esc closes only the top panel (TASK-0392 D5).
+const openPanels: HTMLElement[] = [];
+
 interface PopoverProps {
   open: boolean;
   onClose: () => void;
@@ -91,15 +96,22 @@ export default function Popover({ open, onClose, anchorRef, title, children, foo
     const panel = panelRef.current;
     const anchor = anchorRef.current;
     if (role === 'dialog') panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    if (panel) openPanels.push(panel);
+    const above = () => {
+      const index = panel ? openPanels.indexOf(panel) : -1;
+      return index < 0 ? [] : openPanels.slice(index + 1);
+    };
 
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panel?.contains(target) || anchor?.contains(target)) return;
+      if (above().some((upper) => upper.contains(target))) return;
       onCloseRef.current();
     };
-    // Capture phase: Esc closes this panel only, not the dialog it may sit in.
+    // Capture phase: Esc closes this panel only, not the dialog it may sit in, nor a panel under it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (above().length > 0) return;
       event.preventDefault();
       event.stopPropagation();
       onCloseRef.current();
@@ -109,6 +121,7 @@ export default function Popover({ open, onClose, anchorRef, title, children, foo
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown, true);
+      if (panel && openPanels.includes(panel)) openPanels.splice(openPanels.indexOf(panel), 1);
       const active = document.activeElement;
       if ((!active || active === document.body || panel?.contains(active)) && anchor?.isConnected) anchor.focus();
     };

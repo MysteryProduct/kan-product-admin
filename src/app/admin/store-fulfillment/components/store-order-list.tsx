@@ -4,6 +4,7 @@ import { DataTable, DataTableColumn } from '@/components/DataTable';
 import FilterChip from '@/components/FilterChip';
 import LoadErrorBanner from '@/components/LoadErrorBanner';
 import Pagination from '@/components/Pagination';
+import DateField from '@/components/DateField';
 import Popover from '@/components/Popover';
 import StatusBadge from '@/components/StatusBadge';
 import DocumentCode from '@/components/DocumentCode';
@@ -317,26 +318,26 @@ export default function StoreOrderList({
               <label htmlFor="store-order-date-from" className="ka-label">
                 สั่งซื้อตั้งแต่วันที่
               </label>
-              <input
+              <DateField
                 id="store-order-date-from"
-                type="date"
+                label="สั่งซื้อตั้งแต่วันที่"
                 value={filters.dateFrom}
                 max={filters.dateTo || undefined}
-                onChange={(event) => apply({ dateFrom: event.target.value })}
-                className="ka-input min-w-0"
+                presets={[]}
+                onChange={(value) => apply({ dateFrom: value })}
               />
             </div>
             <div className="ka-field">
               <label htmlFor="store-order-date-to" className="ka-label">
                 ถึงวันที่
               </label>
-              <input
+              <DateField
                 id="store-order-date-to"
-                type="date"
+                label="ถึงวันที่"
                 value={filters.dateTo}
                 min={filters.dateFrom || undefined}
-                onChange={(event) => apply({ dateTo: event.target.value })}
-                className="ka-input min-w-0"
+                presets={[]}
+                onChange={(value) => apply({ dateTo: value })}
               />
             </div>
           </div>

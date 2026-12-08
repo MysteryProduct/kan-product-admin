@@ -14,6 +14,7 @@ import type { PaginationMeta } from '@/types/pagination';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePageCrumb } from '@/lib/page-crumb';
 import { formatThaiDate } from '@/lib/date-format';
+import DateField from '@/components/DateField';
 import DocumentCode from '@/components/DocumentCode';
 import LoadErrorBanner, { loadErrorText } from '@/components/LoadErrorBanner';
 import Pagination from '@/components/Pagination';
@@ -671,11 +672,11 @@ function SaleOrdersList() {
           <div className="ka-so-dates">
             <label className="ka-so-date">
               <span className="ka-label">ตั้งแต่วันที่</span>
-              <input type="date" className="ka-input" value={customFrom} max={customTo || undefined} onChange={(event) => setParams({ from: event.target.value, page: 1 }, 'replace')} />
+              <DateField label="ตั้งแต่วันที่" value={customFrom} max={customTo || undefined} presets={[]} onChange={(value) => setParams({ from: value, page: 1 }, 'replace')} />
             </label>
             <label className="ka-so-date">
               <span className="ka-label">ถึงวันที่</span>
-              <input type="date" className="ka-input" value={customTo} min={customFrom || undefined} onChange={(event) => setParams({ to: event.target.value, page: 1 }, 'replace')} />
+              <DateField label="ถึงวันที่" value={customTo} min={customFrom || undefined} presets={[]} onChange={(value) => setParams({ to: value, page: 1 }, 'replace')} />
             </label>
             {badRange && <span role="alert" className="ka-error">วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด</span>}
           </div>

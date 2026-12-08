@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import FilterChip, { type FilterChipOption } from '@/components/FilterChip';
 import Popover from '@/components/Popover';
 import BottomSheet from '@/components/BottomSheet';
+import DateField from '@/components/DateField';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { formatThaiDate } from '@/lib/date-format';
 import { toIsoDate, type ViewMode } from '../board-model';
@@ -170,8 +171,8 @@ export default function FilterBar({ isLoading, hasLoaded, viewMode, searchOpen, 
 							</button>
 						))}
 					</div>
-					<label className="ka-field"><span className="ka-label">ตั้งแต่</span><input type="date" className="ka-input" value={dateStart} onChange={(e) => setDateStart(e.target.value)} /></label>
-					<label className="ka-field"><span className="ka-label">ถึง</span><input type="date" className="ka-input" value={dateEnd} min={dateStart || undefined} onChange={(e) => setDateEnd(e.target.value)} /></label>
+					<label className="ka-field"><span className="ka-label">ตั้งแต่</span><DateField label="ตั้งแต่" value={dateStart} presets={[]} onChange={setDateStart} /></label>
+					<label className="ka-field"><span className="ka-label">ถึง</span><DateField label="ถึง" value={dateEnd} min={dateStart || undefined} presets={[]} onChange={setDateEnd} /></label>
 				</div>
 			</Popover>
 		</div>

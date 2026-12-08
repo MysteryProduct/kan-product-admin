@@ -63,7 +63,7 @@ const Chevron = ({ d }: { d: string }) => (
 /**
  * A date input in Thai: shows "7 ธ.ค. 2569", accepts typed dates (`7/12/2569`, `7.12.69`, `7/12/2026`)
  * and opens a Buddhist-era calendar from its button (a bottom sheet on phones). Its value is the
- * native `YYYY-MM-DD` string, so it replaces `<input type="date">` without touching the data sent.
+ * native `YYYY-MM-DD` string, so it replaces the browser's native date input without touching the data sent.
  */
 export default function DateField({
   id, value, onChange, label, min: minProp, max: maxProp, required = false, disabled = false, placeholder = 'วว/ดด/ปปปป',

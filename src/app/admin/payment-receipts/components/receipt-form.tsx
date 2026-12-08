@@ -5,6 +5,7 @@ import Link from "next/link";
 import ActionResultDialog from "@/components/ActionResultDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CustomSelect from "@/components/CustomSelect";
+import DateField, { type DatePreset } from "@/components/DateField";
 import LoadErrorBanner from "@/components/LoadErrorBanner";
 import { usePageCrumb } from "@/lib/page-crumb";
 import type { PaymentReceipt } from "@/types/payment-receipt";
@@ -31,6 +32,7 @@ import {
 import { Badge, Icon, OrderBadge } from "./receipt-ui";
 
 const saleOrderModel = new SaleOrderModel();
+const RECORD_DATE_PRESETS: DatePreset[] = [{ label: "วันนี้", days: 0 }, { label: "เมื่อวาน", days: -1 }];
 
 interface RadioOption<T extends string> {
   value: T;
@@ -540,14 +542,14 @@ export default function ReceiptForm({
                       วันที่รับชำระ{" "}
                       {editing && <span className="ka-pr-req">*</span>}
                     </label>
-                    <input
+                    <DateField
                       id="ka-pr-pd"
-                      type="date"
-                      className="ka-pr-in"
+                      label="วันที่รับชำระ"
                       value={form.values.date}
+                      presets={RECORD_DATE_PRESETS}
                       aria-invalid={Boolean(form.dateError)}
                       aria-describedby="ka-pr-pd-m"
-                      onChange={(event) => form.set("date", event.target.value)}
+                      onChange={(value) => form.set("date", value)}
                     />
                     <span
                       className={form.dateError ? "ka-pr-ferr" : "ka-pr-cap"}

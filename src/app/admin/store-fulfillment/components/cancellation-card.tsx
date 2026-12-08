@@ -13,11 +13,13 @@ import { formatThaiDate } from '@/lib/date-format';
 import { STORE_CANCELLATION_STATUS_TONE } from '@/lib/status-tones';
 import StatusBadge from '@/components/StatusBadge';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import DateField, { type DatePreset } from '@/components/DateField';
 import { holdText, refundCopy } from '../lib/sf-display';
 import SfFold from './sf-fold';
 import SfIcon from './sf-icon';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
+const RECORD_DATE_PRESETS: DatePreset[] = [{ label: 'วันนี้', days: 0 }, { label: 'เมื่อวาน', days: -1 }];
 
 const statusLabels: Record<StoreCancellationStatus, string> = {
   pending: 'รอพิจารณา',
@@ -511,13 +513,13 @@ export function RefundPanel({
                 </span>{' '}
                 เต็มจำนวน ไม่หักค่าธรรมเนียม
               </p>
-              <input
-                type="date"
+              <DateField
+                label="วันที่โอนคืน"
                 value={transfer.transferred_at}
-                onChange={(e) =>
-                  setTransfer({ ...transfer, transferred_at: e.target.value })
+                presets={RECORD_DATE_PRESETS}
+                onChange={(value) =>
+                  setTransfer({ ...transfer, transferred_at: value })
                 }
-                className="ka-input"
               />
               <button
                 type="button"

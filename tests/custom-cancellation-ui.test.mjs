@@ -150,6 +150,7 @@ function cancellation(view, { permissions = EVERY, seed = {}, fail, props = {}, 
       '@/components/ConfirmDialog': 'confirm',
       '@/components/StatusBadge': 'badge',
       '@/components/Modal': 'modal',
+      '@/components/DateField': 'date-field',
       'react-dom': { createPortal: (node, target) => ({ type: 'portal', props: { children: node, target } }) },
     },
     { document: { getElementById: () => null } },
@@ -414,6 +415,23 @@ test('the transfer is not sent without a reference', () => {
   submit(ui.draw());
   assert.deepEqual(ui.posts, []);
   assert.match(text(ui.draw()), /กรุณากรอกเลขอ้างอิงการโอนจากสลิป/);
+});
+
+test('the transfer day is a DateField up to today, and an empty day is not sent (TASK-0392 A4)', () => {
+  const ui = cancellation(viewOf({ current: APPROVED, preview: CLOSED }), {
+    seed: { [SLOT.transfer]: { reference: '2026112600451', date: '' } },
+  });
+  const tree = ui.draw();
+  assert.equal(ofType(tree, 'input').filter((node) => node.props.type === 'date').length, 0);
+  const [field] = ofType(tree, 'date-field');
+  assert.equal(field.props.label, 'วันที่โอน');
+  assert.equal(field.props.required, true);
+  assert.match(field.props.max, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(field.props.presets.map((preset) => preset.label).join(' · '), 'วันนี้ · เมื่อวาน');
+  // DateField reports '' for a typed day after max (TASK-0391 D3), so the form sees an empty day.
+  submit(tree);
+  assert.deepEqual(ui.posts, []);
+  assert.match(text(ui.draw()), /กรุณาเลือกวันที่โอน/);
 });
 
 test('the transfer form needs the receipt permission as well as the reject one', () => {

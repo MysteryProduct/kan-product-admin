@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import DateField from '@/components/DateField';
 import { MAX_DAYS, PRESETS, datesProblem, type PeriodPreset } from '@/components/dashboard/salesPeriod';
 
 interface SalesRangeProps {
@@ -33,26 +34,26 @@ export default function SalesRange({ preset, custom, max, onPreset, onCustom }: 
         <div className="ka-range__custom">
           <label className="ka-field">
             <span className="ka-label">ตั้งแต่วันที่</span>
-            <input
-              type="date"
-              className="ka-input"
+            <DateField
+              label="ตั้งแต่วันที่"
               value={custom.from}
               max={max}
+              presets={[]}
               aria-describedby={problem ? problemId : undefined}
               aria-invalid={problem ? true : undefined}
-              onChange={(event) => onCustom({ ...custom, from: event.target.value })}
+              onChange={(value) => onCustom({ ...custom, from: value })}
             />
           </label>
           <label className="ka-field">
             <span className="ka-label">ถึงวันที่</span>
-            <input
-              type="date"
-              className="ka-input"
+            <DateField
+              label="ถึงวันที่"
               value={custom.to}
               max={max}
+              presets={[]}
               aria-describedby={problem ? problemId : undefined}
               aria-invalid={problem ? true : undefined}
-              onChange={(event) => onCustom({ ...custom, to: event.target.value })}
+              onChange={(value) => onCustom({ ...custom, to: value })}
             />
           </label>
           <p id={problemId} className={problem ? 'ka-error' : 'ka-help'} role={problem ? 'alert' : undefined}>

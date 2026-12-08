@@ -4,6 +4,7 @@ import { KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomSelect, { SelectOption } from '@/components/CustomSelect';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import DateField, { type DatePreset } from '@/components/DateField';
 import DocumentCode from '@/components/DocumentCode';
 import LoadErrorBanner, { loadErrorText } from '@/components/LoadErrorBanner';
 import StatusBadge from '@/components/StatusBadge';
@@ -20,6 +21,7 @@ import { receiptStatusLabel, type Receipt, vatTypeText } from '../lib/pr-display
 
 const LIST_HREF = '/admin/purchase-receipt';
 const purchaseOrderModel = new PurchaseOrderModel();
+const RECORD_DATE_PRESETS: DatePreset[] = [{ label: 'วันนี้', days: 0 }, { label: 'เมื่อวาน', days: -1 }];
 
 // The segmented control's wording for VAT_TYPE_OPTIONS (same values, shorter labels), as on the order form.
 const VAT_SEGMENT_LABEL: Record<VatType, (rate: number) => string> = {
@@ -294,16 +296,16 @@ export default function ReceiptFormPage({ mode, order, receipt }: Props) {
             </div>
             <div className="ka-po-cp ka-po-fields">
               <div className="ka-po-g2">
-                <div className="ka-field ka-pr-date">
+                <div className="ka-field">
                   <label htmlFor={fieldId.date} className="ka-label">
                     วันที่รับสินค้า <span className="ka-req">*</span>
                   </label>
-                  <input
+                  <DateField
                     id={fieldId.date}
-                    type="date"
-                    className="ka-input"
+                    label="วันที่รับสินค้า"
                     value={form.entryDate}
-                    onChange={(event) => form.setEntryDate(event.target.value)}
+                    presets={RECORD_DATE_PRESETS}
+                    onChange={form.setEntryDate}
                     aria-invalid={form.errors.date ? true : undefined}
                     aria-describedby={described('pr-date-be', form.errors.date && `${fieldId.date}-error`)}
                   />

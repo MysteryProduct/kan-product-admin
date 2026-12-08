@@ -9,6 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatThaiDate, todayLocalIso } from "@/lib/date-format";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import DateField, { type DatePreset } from "@/components/DateField";
 import Modal from "@/components/Modal";
 import StatusBadge from "@/components/StatusBadge";
 import { revealAndFocus } from "../lib/so-display";
@@ -40,6 +41,7 @@ const REQUESTED_BY: Record<Cancellation["requestedBy"], string> = {
 
 // How the API's refusal starts when the job's stage is not the one approved on.
 const STAGE_CHANGED = "สถานะงานผลิตเปลี่ยนไปแล้ว";
+const RECORD_DATE_PRESETS: DatePreset[] = [{ label: "วันนี้", days: 0 }, { label: "เมื่อวาน", days: -1 }];
 
 const BTN = "ka-btn max-sm:min-h-11";
 const MUTED = "text-sm text-[var(--ink-muted)]";
@@ -634,17 +636,17 @@ export default function CustomCancellation({
                     ),
                   )}
                   {field("date", "วันที่โอน", refundShown.date, (props) => (
-                    <input
+                    <DateField
                       {...props}
-                      className="ka-input"
-                      type="date"
+                      label="วันที่โอน"
                       // The API takes a day from the approval up to today.
                       max={todayLocalIso()}
                       required
+                      presets={RECORD_DATE_PRESETS}
                       value={transfer.date}
                       disabled={pending}
-                      onChange={(e) =>
-                        setTransfer({ ...transfer, date: e.target.value })
+                      onChange={(value) =>
+                        setTransfer({ ...transfer, date: value })
                       }
                     />
                   ))}

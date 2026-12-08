@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import Modal from '@/components/Modal';
 import Button from '@/components/Button';
+import DateField from '@/components/DateField';
 import { todayLocalIso } from '@/lib/date-format';
 import type { ReviewDetail } from '@/types/custom-review';
 
@@ -141,17 +142,16 @@ export default function JobPanel({
         <label htmlFor="ka-cr-job-date">
           วันเป้าหมาย <span className="ka-cr-req" aria-hidden="true">*</span>
         </label>
-        <input
+        <DateField
           id="ka-cr-job-date"
-          type="date"
-          className="ka-cr-in"
+          label="วันเป้าหมาย"
           required
           disabled={busy !== null}
           aria-invalid={dateErr || undefined}
           aria-describedby={dateErr ? 'ka-cr-job-date-err' : undefined}
           value={targetDate}
-          onChange={(e) => {
-            setTargetDate(e.target.value);
+          onChange={(value) => {
+            setTargetDate(value);
             if (dateErr) setDateErr(false);
           }}
         />
