@@ -1,6 +1,7 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 import { getApiErrorMessage, isLoginRequest } from './api-error';
+import { reportApiFailure } from './error-reporter';
 import {
   clearStoredSession,
   PERMISSIONS_REFRESH_EVENT,
@@ -25,6 +26,9 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
+      // No answer or a 5xx goes to the server log (TASK-0400 R5), with the
+      // library's own wording rather than the text shown to the employee.
+      reportApiFailure(error);
       error.message = getApiErrorMessage(error);
       if (typeof window !== 'undefined' && !isLoginRequest(error.config?.url)) {
         const token = Cookies.get('token');

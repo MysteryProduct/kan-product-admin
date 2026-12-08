@@ -14,6 +14,9 @@ COPY . .
 # address the browser will call must be given here, not at run time.
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# Sent as `version` with browser error reports (TASK-0400 R1/R5).
+ARG NEXT_PUBLIC_APP_VERSION
+ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN npm run build
 
 FROM node:24.22.1-alpine AS runner
