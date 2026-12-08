@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } fr
 import { createPortal } from 'react-dom';
 import BottomSheet from '@/components/BottomSheet';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { placePopover } from '@/lib/popover-position';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const EDGE = 8;
 
 interface PopoverProps {
   open: boolean;
@@ -30,6 +30,7 @@ interface PopoverProps {
 export default function Popover({ open, onClose, anchorRef, title, children, footer, align = 'start', width = 280, role = 'dialog' }: PopoverProps) {
   const isPhone = useIsPhone();
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -39,24 +40,47 @@ export default function Popover({ open, onClose, anchorRef, title, children, foo
   // Placed straight on the element, before paint, so it never flashes at the wrong spot.
   useLayoutEffect(() => {
     if (!open || isPhone) return;
-    const place = () => {
+    const place = (event?: Event) => {
       const anchor = anchorRef.current;
       const panel = panelRef.current;
-      if (!anchor || !panel) return;
-      const rect = anchor.getBoundingClientRect();
-      const left = align === 'end' ? rect.right - panel.offsetWidth : rect.left;
-      const maxLeft = window.innerWidth - panel.offsetWidth - EDGE;
-      let top = rect.bottom + 6;
-      if (top + panel.offsetHeight > window.innerHeight - EDGE && rect.top - panel.offsetHeight - 6 > EDGE) {
-        top = rect.top - panel.offsetHeight - 6;
-      }
-      panel.style.left = `${Math.max(EDGE, Math.min(left, maxLeft))}px`;
-      panel.style.top = `${top}px`;
+      const body = bodyRef.current;
+      if (!anchor || !panel || !body) return;
+      // Scrolling inside the panel does not move the button.
+      if (event?.type === 'scroll' && event.target instanceof Node && panel.contains(event.target)) return;
+      // The height the panel wants: its CSS cap read with the inline limit lifted for a style read only,
+      // and its content read from the body's scroll height. Lifting the limit through a layout instead
+      // would let the browser reset the body's scroll position, which jumped every scroll to the top.
+      const limit = panel.style.maxHeight;
+      panel.style.maxHeight = '';
+      const cap = parseFloat(getComputedStyle(panel).maxHeight);
+      panel.style.maxHeight = limit;
+      const content = panel.offsetHeight - body.clientHeight + body.scrollHeight;
+      const spot = placePopover({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        anchor: anchor.getBoundingClientRect(),
+        panelWidth: panel.offsetWidth,
+        panelHeight: Number.isNaN(cap) ? content : Math.min(content, cap),
+        align,
+      });
+      panel.style.left = `${spot.left}px`;
+      panel.style.top = `${spot.top}px`;
+      panel.style.maxHeight = spot.maxHeight === null ? '' : `${spot.maxHeight}px`;
     };
     place();
+    // Content can change height while open (the calendar's month grid, a list that loads). Placing in the
+    // next frame keeps the size change it may cause out of this observer's own delivery loop.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => place());
+    });
+    if (panelRef.current) observer.observe(panelRef.current);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
@@ -119,7 +143,7 @@ export default function Popover({ open, onClose, anchorRef, title, children, foo
       className="ka-popover"
       style={{ width }}
     >
-      <div className="ka-popover__body">{children}</div>
+      <div ref={bodyRef} className="ka-popover__body">{children}</div>
       {footer && <div className="ka-popover__foot">{footer}</div>}
     </div>,
     document.body,
