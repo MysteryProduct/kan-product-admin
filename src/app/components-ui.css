@@ -569,3 +569,96 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-tl__note { margin: 0; color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
 .ka-tl__all { margin-top: 12px; padding-inline: 0; color: var(--brand-ink); }
 }
+
+/* ---------- DateField: Thai date input + calendar (TASK-0391) ---------- */
+.ka-datefield {
+  display: flex; align-items: center; gap: 2px; width: 100%; min-width: 0; height: var(--control-height); padding: 0 4px 0 12px;
+  border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--ink);
+  transition: border-color var(--ka-fast), box-shadow var(--ka-fast), background-color var(--ka-fast);
+}
+.ka-datefield-group { min-width: 0; }
+.ka-datefield__live:not(:empty) { margin-top: 6px; }
+.ka-datefield:hover { border-color: var(--ink-muted); }
+.ka-datefield:has(.ka-datefield__input:focus-visible) { border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
+.ka-datefield[data-invalid] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-datefield[data-disabled] { border-color: var(--border-control); background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
+.ka-datefield__input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: 400 16px/26px var(--ka-font);
+}
+.ka-datefield__input:focus-visible { outline: none; }
+.ka-datefield__input::placeholder { color: var(--ink-subtle); }
+.ka-datefield__input:disabled { cursor: not-allowed; }
+.ka-datefield__btn {
+  display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink-muted); cursor: pointer; transition: background-color var(--ka-fast), color var(--ka-fast);
+}
+.ka-datefield__btn svg { width: 16px; height: 16px; }
+.ka-datefield__btn--cal svg { width: 18px; height: 18px; }
+.ka-datefield__btn:hover { background: var(--bg-subtle); }
+.ka-datefield__btn[aria-expanded="true"] { background: var(--brand-soft); color: var(--brand-ink); }
+.ka-datefield__btn:disabled { background: transparent; cursor: not-allowed; }
+
+.ka-datecal { padding: 4px 2px; }
+/* 44px days below 768px need more than the shared 420px panel height. */
+.ka-popover:has(.ka-datecal) { max-height: min(480px, calc(100dvh - 16px)); }
+.ka-datecal__head { display: flex; align-items: center; gap: 4px; padding: 0 2px 8px; }
+.ka-datecal__title {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-right: auto; padding: 0 10px; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--ink); font: 600 16px/26px var(--ka-font); cursor: pointer;
+}
+.ka-datecal__caret { display: grid; transition: transform var(--ka-base) var(--ka-ease); }
+.ka-datecal__caret[data-open] { transform: rotate(180deg); }
+.ka-datecal__caret svg, .ka-datecal__nav svg { width: 16px; height: 16px; }
+.ka-datecal__nav svg { width: 18px; height: 18px; }
+.ka-datecal__nav {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.ka-datecal__title:hover, .ka-datecal__nav:hover { background: var(--bg-subtle); }
+/* Only the icon dims (I01 disabled 0.5): the arrow stays focusable, so its focus ring keeps full contrast. */
+.ka-datecal__nav[aria-disabled="true"] { cursor: not-allowed; background: transparent; }
+.ka-datecal__nav[aria-disabled="true"] svg { opacity: 0.5; }
+.ka-datecal__grid { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
+.ka-datecal__grid th { height: 28px; padding: 0; font: 500 13px/20px var(--ka-font); color: var(--ink-muted); }
+.ka-datecal__grid td { padding: 1px 2px; }
+.ka-datecal__day, .ka-datecal__month {
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink);
+  font: 400 15px/1 var(--ka-font); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background-color var(--ka-fast), color var(--ka-fast), transform var(--ka-fast);
+}
+.ka-datecal__day { width: 40px; height: 40px; }
+.ka-datecal__day:hover, .ka-datecal__month:hover { background: var(--bg-subtle); }
+.ka-datecal__day:active, .ka-datecal__month:active { transform: translateY(1px); }
+.ka-datecal__day[data-outside] { color: var(--ink-subtle); }
+.ka-datecal__day[aria-current="date"], .ka-datecal__month[aria-current="date"] { color: var(--brand-ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--border-control); }
+.ka-datecal__day[aria-pressed="true"], .ka-datecal__month[aria-pressed="true"] { background: var(--action); color: var(--on-action); font-weight: 600; box-shadow: none; }
+.ka-datecal__day[aria-pressed="true"]:hover, .ka-datecal__month[aria-pressed="true"]:hover { background: var(--action-hover); }
+.ka-datecal__day:disabled, .ka-datecal__month:disabled { background: transparent; opacity: 0.5; text-decoration: line-through; cursor: not-allowed; transform: none; }
+.ka-datecal__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px 2px 8px; }
+.ka-datecal__month { height: 44px; }
+.ka-datecal__presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding: 10px 2px 0; border-top: 1px solid var(--border); }
+.ka-datecal__chip {
+  min-height: 32px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-pill); background: var(--bg-surface);
+  color: var(--ink); font: 500 14px/22px var(--ka-font); cursor: pointer; transition: background-color var(--ka-fast);
+}
+.ka-datecal__chip:hover { background: var(--bg-subtle); }
+.ka-datecal__clear {
+  min-height: 32px; margin-left: auto; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: transparent;
+  color: var(--brand-ink); font: 500 14px/22px var(--ka-font); cursor: pointer;
+}
+.ka-datecal__clear:hover { background: var(--bg-subtle); }
+@media (max-width: 767px) {
+  .ka-datefield { height: var(--touch-target); }
+  .ka-datefield__btn { width: 40px; height: 40px; }
+  .ka-datecal__day { width: 44px; height: 44px; }
+  .ka-datecal__title, .ka-datecal__nav { height: var(--touch-target); }
+  .ka-datecal__nav { width: var(--touch-target); }
+  .ka-datecal__chip, .ka-datecal__clear { min-height: var(--touch-target); }
+}
+@media (prefers-reduced-motion: reduce) { .ka-datecal__day:active, .ka-datecal__month:active { transform: none; } }
+/* In the phone sheet the grid takes the sheet's width, so 7 days fit down to 320px. */
+@media (max-width: 639px) {
+  .ka-datecal__grid { width: 100%; table-layout: fixed; }
+  .ka-datecal__day { width: 100%; max-width: 48px; margin: 0 auto; }
+  .ka-datecal__chip { flex: 1; }
+}

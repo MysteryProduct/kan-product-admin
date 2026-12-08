@@ -6,6 +6,7 @@ import axios from '@/lib/axios';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import CustomSelect from '@/components/CustomSelect';
+import DateField from '@/components/DateField';
 import Drawer from '@/components/Drawer';
 import Popover from '@/components/Popover';
 import { useToast } from '@/components/Toast';
@@ -513,7 +514,7 @@ export default function JobForm({ mode, job = null, seed = null, lists, onClose,
                 <label htmlFor={`${uid}-date`} className="ka-label">วันที่เป้าหมาย <span className="ka-req" aria-hidden="true">*</span></label>
                 {isEdit && <span className="ka-jo-form__tag">ใหม่ในฟอร์มแก้ไข</span>}
               </span>
-              <input id={`${uid}-date`} type="date" className="ka-input" value={targetDate} aria-required="true" onChange={(event) => { touch(); setTargetDate(event.target.value); }} {...aria('targetDate')} />
+              <DateField id={`${uid}-date`} label="วันที่เป้าหมาย" value={targetDate} required onChange={(value) => { touch(); setTargetDate(value); }} {...aria('targetDate')} />
               <span className="ka-help">{targetDateHelp(targetDate, today)}</span>
               {fieldError('targetDate')}
             </div>
