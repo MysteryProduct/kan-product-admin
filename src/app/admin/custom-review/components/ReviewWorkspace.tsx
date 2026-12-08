@@ -59,6 +59,7 @@ export default function ReviewWorkspace({
   conflict,
   onAct,
   onJob,
+  onRecipeRefreshed,
   onReload,
   onClearConflict,
 }: {
@@ -71,6 +72,7 @@ export default function ReviewWorkspace({
   conflict: string | null;
   onAct: (act: ReviewAct, reason?: string) => Promise<boolean>;
   onJob: (act: JobAct, reason?: string) => Promise<boolean>;
+  onRecipeRefreshed: (next: ReviewDetail) => void;
   onReload: () => void;
   onClearConflict: () => void;
 }) {
@@ -467,7 +469,14 @@ export default function ReviewWorkspace({
                 )}
               </div>
             </div>
-            <JobPanel detail={detail} canCreate={can.createJob} canCancel={can.cancelJob} busy={jobBusy} onJob={onJob} />
+            <JobPanel
+              detail={detail}
+              canCreate={can.createJob}
+              canCancel={can.cancelJob}
+              busy={jobBusy}
+              onJob={onJob}
+              onRecipeRefreshed={onRecipeRefreshed}
+            />
           </>
         ) : form ? (
           <div className="ka-cr-form">

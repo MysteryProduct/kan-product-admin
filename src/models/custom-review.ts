@@ -1,5 +1,5 @@
 import axiosInstance from '@/lib/axios';
-import type { ReviewDetail, ReviewQueueResponse, ReviewStatus } from '@/types/custom-review';
+import type { RecipeRefreshPreview, ReviewDetail, ReviewQueueResponse, ReviewStatus } from '@/types/custom-review';
 
 // TASK-0210. The review requests carry only the revision looked at (and the
 // reason for needs-changes): the reviewer comes from the session, and no file
@@ -47,6 +47,21 @@ class CustomReviewModel {
       revision,
       employee_id: employeeId,
       target_date: targetDate,
+    });
+    return response.data;
+  }
+
+  /** TASK-0390: the recipe on sale against the list the request reserves now. */
+  async previewRecipe(id: string, signal?: AbortSignal) {
+    const response = await axiosInstance.get<RecipeRefreshPreview>(`/custom-request/${id}/materials/refresh`, { signal });
+    return response.data;
+  }
+
+  /** `templateRevision` is the one the dialog showed; a later publish is refused (409). */
+  async refreshRecipe(id: string, revision: number, templateRevision: number) {
+    const response = await axiosInstance.post<ReviewDetail>(`/custom-request/${id}/materials/refresh`, {
+      revision,
+      template_revision: templateRevision,
     });
     return response.data;
   }

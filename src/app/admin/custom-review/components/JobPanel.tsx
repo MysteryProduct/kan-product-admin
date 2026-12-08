@@ -7,6 +7,7 @@ import Button from '@/components/Button';
 import DateField from '@/components/DateField';
 import { todayLocalIso } from '@/lib/date-format';
 import type { ReviewDetail } from '@/types/custom-review';
+import RecipeRefreshDialog from './RecipeRefreshDialog';
 
 const JOB_LABEL: Record<string, string> = {
   pending: 'รอเริ่มผลิต',
@@ -28,6 +29,7 @@ export default function JobPanel({
   canCancel,
   busy,
   onJob,
+  onRecipeRefreshed,
 }: {
   detail: ReviewDetail;
   canCreate: boolean;
@@ -35,8 +37,10 @@ export default function JobPanel({
   busy: JobAct | null;
   /** `text` is the target date (YYYY-MM-DD) for create and the reason for cancel. */
   onJob: (act: JobAct, text?: string) => Promise<boolean>;
+  /** TASK-0390: the request after its materials were read again from the recipe. */
+  onRecipeRefreshed: (next: ReviewDetail) => void;
 }) {
-  const [dialog, setDialog] = useState<JobAct | null>(null);
+  const [dialog, setDialog] = useState<JobAct | 'recipe' | null>(null);
   const [reason, setReason] = useState('');
   const [reasonErr, setReasonErr] = useState(false);
   const [targetDate, setTargetDate] = useState('');
@@ -99,17 +103,23 @@ export default function JobPanel({
             </span>
           </div>
           {canCreate ? (
-            <Button
-              variant="action"
-              disabled={!detail.depositCovered}
-              onClick={() => {
-                // Like the ordinary job form: today, for staff to move.
-                setTargetDate(todayLocalIso());
-                setDialog('create');
-              }}
-            >
-              สร้างงานผลิต
-            </Button>
+            <span className="ka-cr-job__acts">
+              {/* TASK-0390: the way out when the job is refused for its recipe. */}
+              <Button variant="ghost" disabled={busy !== null} onClick={() => setDialog('recipe')}>
+                ดึงสูตรล่าสุด
+              </Button>
+              <Button
+                variant="action"
+                disabled={!detail.depositCovered}
+                onClick={() => {
+                  // Like the ordinary job form: today, for staff to move.
+                  setTargetDate(todayLocalIso());
+                  setDialog('create');
+                }}
+              >
+                สร้างงานผลิต
+              </Button>
+            </span>
           ) : (
             <span className="ka-cr-cap">ไม่มีสิทธิ์สร้างงานผลิต</span>
           )}
@@ -161,6 +171,15 @@ export default function JobPanel({
           </span>
         )}
       </Modal>
+
+      {canCreate && approvedHere && !job && (
+        <RecipeRefreshDialog
+          detail={detail}
+          isOpen={dialog === 'recipe'}
+          onClose={() => setDialog(null)}
+          onRefreshed={onRecipeRefreshed}
+        />
+      )}
 
       <Modal
         isOpen={dialog === 'cancel'}

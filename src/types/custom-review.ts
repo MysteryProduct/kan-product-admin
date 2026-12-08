@@ -109,3 +109,26 @@ export interface ReviewDetail {
   depositCovered: boolean;
   reviews: ReviewHistoryEntry[];
 }
+
+/** TASK-0390: one material line of a request, named for the dialog. */
+export interface RecipeMaterialLine {
+  material_id: string;
+  material_name: string;
+  product_unit_id: number;
+  unit_name: string;
+  quantity: number;
+}
+
+/** TASK-0390: what "ดึงสูตรล่าสุด" would change; nothing is written by reading it. */
+export interface RecipeRefreshPreview {
+  custom_request_code: string;
+  revision: number;
+  template_code: string;
+  /** The template revision on sale that the new list comes from. */
+  template_revision: number;
+  /** An unpublished draft, which the refresh never uses (owner Q6). */
+  draft_revision: number | null;
+  changed: boolean;
+  current: RecipeMaterialLine[];
+  next: RecipeMaterialLine[];
+}

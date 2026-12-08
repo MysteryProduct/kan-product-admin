@@ -137,6 +137,10 @@
   "POST /custom-request/:id/job-order/cancel": {
     "reason": "string"
   },
+  "POST /custom-request/:id/materials/refresh": {
+    "revision": "number",
+    "template_revision": "number"
+  },
   "POST /custom-request/:id/review/approve": {
     "revision": "number"
   },

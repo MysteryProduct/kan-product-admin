@@ -186,6 +186,15 @@ function CustomReviewPage() {
     }
   };
 
+  /** TASK-0390: the dialog wrote the new list; this shows the record it answered with. */
+  const recipeRefreshed = (next: ReviewDetail) => {
+    if (selectedId.current === next.requestId) setLoaded((prev) => ({ key: prev.key, detail: next, error: null }));
+    queue.reload();
+    // Owner Q11: "สร้างงานผลิตได้" only when the deposit lets the job through.
+    const after = next.depositCovered ? ' · สร้างงานผลิตได้' : ' · รอรับมัดจำให้ครบก่อนสร้างงานผลิต';
+    toast({ message: `${next.code} · ดึงสูตรล่าสุดแล้ว${after}`, tone: 'success' });
+  };
+
   const pane = id ? 'review' : 'queue';
 
   return (
@@ -213,6 +222,7 @@ function CustomReviewPage() {
             conflict={conflict}
             onAct={act}
             onJob={jobAct}
+            onRecipeRefreshed={recipeRefreshed}
             onReload={reloadDetail}
             onClearConflict={() => setConflict(null)}
           />
