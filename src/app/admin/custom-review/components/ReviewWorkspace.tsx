@@ -264,9 +264,9 @@ export default function ReviewWorkspace({
           const textOnly = rows.length > 0 && rows.every((r) => r.kind !== 'image');
           return (
             <div key={item.itemNo} className="ka-cr-itm">
+              {/* TASK-0394: name and price are one group; options, the system note and the layers each their own line. */}
               <div className="ka-cr-itm__h">
                 <b className="ka-cr-itm__n">
-              {/* TASK-0394: name and price are one group; options, the system note and the layers each their own line. */}
                   {item.itemNo} · {item.templateName}
                 </b>
                 <span className="ka-cr-itm__p ka-cr-num">
@@ -276,8 +276,6 @@ export default function ReviewWorkspace({
               <p className="ka-cr-opts">
                 {item.options.map((o) => `${o.group} ${o.value}`).join(' · ') || 'ไม่มีตัวเลือก'}
               </p>
-              {rows.length > 0 ? (
-                <ol className="ka-cr-layers" aria-label={`ชั้นงานของรายการ ${item.itemNo}`}>
               {textOnly && (
                 <p className="ka-cr-inote">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -287,6 +285,8 @@ export default function ReviewWorkspace({
                   <span>แบบข้อความล้วน ไม่ต้องมีไฟล์ใน originals/</span>
                 </p>
               )}
+              {rows.length > 0 ? (
+                <ol className="ka-cr-layers" aria-label={`ชั้นงานของรายการ ${item.itemNo}`}>
                   {rows.map((row) => (
                     <li key={row.no}>
                       <span className="k">ชั้น {row.no}</span>
