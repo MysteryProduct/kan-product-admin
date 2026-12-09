@@ -118,6 +118,7 @@ function detailPage({ status = 'pending', order = orderOf('partial'), permission
   const page = sourceLoader(
     {
       react: {
+        useCallback: (fn) => fn,
         useEffect: (fn) => effects.push(fn),
         useRef(initial) {
           const slot = refAt++;
@@ -361,4 +362,29 @@ test('R9: after cancelling, focus lands on the cancelled note', async () => {
     byClass(drawn, 'ka-po-cancelled')[0].props.ref.current = fakeEl(log, 'note');
   });
   assert.deepEqual(log, ['note']);
+});
+
+// TASK-0412: printing is the A4 sheet; print waits for its measured pages.
+const sheetOf = (tree) => nodes(tree).find((node) => typeof node.props?.onReady === 'function');
+test('TASK-0412 R4: the approval prints only while the receipt stands approved; print waits for the sheet', () => {
+  const approval = { at: '2026-10-08', by: 'สมหญิง' };
+  const ui = detailPage({ status: 'approved', patch: { approval } });
+  const sheet = sheetOf(ui.draw());
+  assert.equal(sheet.props.approval, 'วันที่ 2026-10-08 โดย สมหญิง');
+  assert.equal(sheet.props.cancelled, undefined);
+  const printOf = () => nodesOf(workCard(ui.draw()), 'button').find((node) => /พิมพ์/.test(words(node)));
+  assert.equal(printOf().props.disabled, true);
+  sheet.props.onReady();
+  assert.equal(printOf().props.disabled, false);
+
+  const rejected = sheetOf(detailPage({ status: 'rejected', patch: { approval } }).draw());
+  assert.equal(rejected.props.approval, undefined);
+  assert.equal(rejected.props.cancelled, '');
+  // TASK-0412 review F5: the history's reason, actor and date, as the screen's cancelled note.
+  const cancelledUi = detailPage({ status: 'rejected' });
+  only(cancelledUi.draw(), 'history').props.onEntries([{ action: 'rejected', reason: 'ผู้จำหน่ายเลิกผลิต', actor_name: 'สมชาย', created_at: '2026-10-03' }]);
+  assert.equal(sheetOf(cancelledUi.draw()).props.cancelled, 'เหตุผล: ผู้จำหน่ายเลิกผลิต · สมชาย · วันที่ 2026-10-03');
+  const pending = detailPage({ status: 'pending' }).draw();
+  const menuPrint = nodesOf(pending, 'menu')[0].props.items.find((item) => item.label === 'พิมพ์');
+  assert.equal(menuPrint.disabled, true);
 });

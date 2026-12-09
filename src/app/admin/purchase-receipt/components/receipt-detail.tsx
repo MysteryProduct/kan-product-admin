@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Cookies from 'js-cookie';
@@ -40,6 +40,7 @@ import {
   stockEffect,
   vatTypeText,
 } from '../lib/pr-display';
+import GoodsReceiptPrint from './gr-print';
 
 const purchaseReceiptModel = new PurchaseReceiptModel();
 const BASE = '/admin/purchase-receipt';
@@ -107,28 +108,12 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
   const work = receiptWork(status, { approve: canApprove, edit: canEdit });
   const receiveMore = canReceiveMore(status, order?.purchase_order_status, canAdd);
 
-  // Print on paper colours: the dark theme is lifted while the browser prints (button or Ctrl+P).
-  useEffect(() => {
-    const html = document.documentElement;
-    let wasDark = false;
-    const before = () => {
-      wasDark = html.classList.contains('dark');
-      if (wasDark) html.classList.remove('dark');
-    };
-    const after = () => {
-      if (wasDark) html.classList.add('dark');
-      wasDark = false;
-    };
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
+  // TASK-0412: the A4 sheet is built on load (fixed paper colours); printing waits for its measured pages.
+  const [sheetReady, setSheetReady] = useState(false);
+  const markSheetReady = useCallback(() => setSheetReady(true), []);
 
-  // "พิมพ์" in the list's row menu opens this page with ?print=1. The print waits for the page to settle,
-  // and removing the parameter re-runs this effect, so the timer is not tied to it; it
+  // "พิมพ์" in the list's row menu opens this page with ?print=1. The print waits for the sheet's measured
+  // pages (TASK-0412), and removing the parameter re-runs this effect, so the timer is not tied to it; it
   // prints only if the page is still open (TASK-0325 review F2).
   const printed = useRef(false);
   const mounted = useRef(false);
@@ -139,13 +124,13 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
     };
   }, []);
   useEffect(() => {
-    if (params?.get('print') !== '1' || printed.current) return;
+    if (params?.get('print') !== '1' || printed.current || !sheetReady) return;
     printed.current = true;
     window.setTimeout(() => {
       if (mounted.current) window.print();
     }, 300);
     router.replace(`${BASE}/${id}`, { scroll: false });
-  }, [params, router, id]);
+  }, [params, router, id, sheetReady]);
 
   // R9: once the reloaded receipt shows the result, focus lands on it, never on the body. The work card's
   // heading may sit in a closed fold on a phone, so the fold opens first (TASK-0383 F3).
@@ -199,16 +184,29 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
     }
   };
 
-  const print = () => window.print();
+  const print = () => {
+    if (sheetReady) window.print();
+  };
 
   const more: RowMenuItem[] = [];
-  if (status === 'pending') more.push({ label: 'พิมพ์', onSelect: print });
+  if (status === 'pending') more.push({ label: 'พิมพ์', onSelect: print, disabled: !sheetReady });
   if (status === 'pending' && canDelete) more.push({ label: 'ลบ', icon: 'delete', tone: 'danger', onSelect: () => setConfirmDelete(true) });
   if ((status === 'pending' || status === 'approved') && canReject) {
     more.push({ label: 'ยกเลิกเอกสาร', icon: 'cancel', tone: 'danger', onSelect: () => setRejecting(true) });
   }
 
   const title = receipt.purchase_receipt_detail?.trim() || (poCode ? `รับจาก ${poCode}` : 'ใบรับสินค้า');
+  // TASK-0412 R4: the sheet prints the approval only while the receipt stands approved, and the screen's cancelled note.
+  const approvedAt = receipt.approval?.at ?? approval?.at;
+  const approvedBy = receipt.approval ? receipt.approval.by : approval?.by;
+  const printApproval =
+    status === 'approved' && approvedAt ? `${formatThaiDate(approvedAt)}${approvedBy ? ` โดย ${approvedBy}` : ''}` : undefined;
+  const printCancelled =
+    status === 'rejected'
+      ? [cancelEntry?.reason && `เหตุผล: ${cancelEntry.reason}`, cancelEntry?.actor_name, cancelEntry && formatThaiDate(cancelEntry.created_at)]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined;
   const cancelEffect =
     status === 'approved'
       ? `คืนยอดคงเหลือ ${qtyText} ให้ใบสั่งซื้อ ${poCode} และดึงสต็อกที่เพิ่มไว้คืน`
@@ -244,7 +242,7 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
     }
   } else if (work === 'approved') {
     buttons.push(
-      <button key="print" type="button" className="ka-btn" onClick={print}>
+      <button key="print" type="button" className="ka-btn" onClick={print} disabled={!sheetReady} aria-busy={!sheetReady || undefined}>
         <PrintIcon />
         พิมพ์ / PDF
       </button>,
@@ -290,7 +288,7 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
           {(status === 'rejected' || more.length > 0) && (
             <div className="ka-pr-d-dh__acts ka-po-noprint">
               {status === 'rejected' && (
-                <button type="button" className="ka-btn" onClick={print}>
+                <button type="button" className="ka-btn" onClick={print} disabled={!sheetReady} aria-busy={!sheetReady || undefined}>
                   <PrintIcon />
                   พิมพ์ / PDF
                 </button>
@@ -519,6 +517,15 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
           }}
         />
       )}
+      <GoodsReceiptPrint
+        receipt={receipt}
+        order={order}
+        settingsRate={settingsRate}
+        title={title}
+        approval={printApproval}
+        cancelled={printCancelled}
+        onReady={markSheetReady}
+      />
     </div>
   );
 }

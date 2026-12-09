@@ -144,6 +144,7 @@ function detailPage({ status = 'partial', permissions = EVERY, phone = false, fa
   const page = sourceLoader(
     {
       react: {
+        useCallback: (fn) => fn,
         useEffect: (fn) => effects.push(fn),
         useRef(initial) {
           const slot = refAt++;
@@ -477,4 +478,30 @@ test('R9: after cancelling, focus lands on the cancelled note', async () => {
     byClass(drawn, 'ka-po-cancelled')[0].props.ref.current = fakeEl(log, 'note');
   });
   assert.deepEqual(log, ['note']);
+});
+
+// TASK-0412: printing is the A4 sheet; the button waits for its measured pages.
+const sheetOf = (tree) => nodes(tree).find((node) => typeof node.props?.onReady === 'function');
+test('TASK-0412 R1: the sheet gets the order, and print waits until its pages are measured', () => {
+  const ui = detailPage({ status: 'completed' });
+  let tree = ui.draw();
+  const sheet = sheetOf(tree);
+  assert.equal(sheet.props.order.purchase_order_code, 'PO1');
+  assert.equal(sheet.props.vatRate, 7);
+  assert.equal(sheet.props.cancelled, undefined);
+  const printButton = () => nodesOf(byClass(ui.draw(), 'ka-po-d-dh__acts')[0], 'button')[0];
+  assert.equal(printButton().props.disabled, true);
+  sheet.props.onReady();
+  tree = ui.draw();
+  assert.equal(printButton().props.disabled, false);
+  assert.equal(printButton().props['aria-busy'], undefined);
+});
+
+test('TASK-0412 R2: a cancelled order prints its cancelled note', () => {
+  const ui = detailPage({ status: 'inactive' });
+  const tree = ui.draw();
+  assert.equal(sheetOf(tree).props.cancelled, '');
+  // TASK-0412 review F5: the history's reason, actor and date, as the screen's cancelled note.
+  only(tree, 'history').props.onEntries([{ action: 'rejected', reason: 'ผู้จำหน่ายเลิกผลิต', actor_name: 'สมชาย', created_at: '2026-10-03' }]);
+  assert.equal(sheetOf(ui.draw()).props.cancelled, 'เหตุผล: ผู้จำหน่ายเลิกผลิต · สมชาย · วันที่ 2026-10-03');
 });

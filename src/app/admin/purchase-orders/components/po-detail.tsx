@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Cookies from 'js-cookie';
@@ -42,6 +42,7 @@ import {
   vatTypeText,
   workButtons,
 } from '../lib/po-display';
+import PurchaseOrderPrint from './po-print';
 
 const purchaseOrderModel = new PurchaseOrderModel();
 const BASE = '/admin/purchase-orders';
@@ -102,6 +103,14 @@ export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }:
   const cancelEntry = history.find((entry) => entry.action === 'cancelled' || entry.action === 'rejected');
   const latestAction = history[0] ? actionStyle(history[0].action).label : null;
 
+  // TASK-0412 R2: the sheet prints the screen's cancelled note.
+  const printCancelled =
+    status === 'inactive'
+      ? [cancelEntry?.reason && `เหตุผล: ${cancelEntry.reason}`, cancelEntry?.actor_name, cancelEntry && formatThaiDate(cancelEntry.created_at)]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
+
   const work = orderWork(status);
   const steps = orderSteps(status, {
     created: order.purchase_date ? formatThaiDate(order.purchase_date) : undefined,
@@ -109,25 +118,9 @@ export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }:
   });
   const actions = workButtons(status, { edit: canEdit, approve: canApprove, receive: canReceive });
 
-  // Print on paper colours: the dark theme is lifted while the browser prints (button or Ctrl+P).
-  useEffect(() => {
-    const html = document.documentElement;
-    let wasDark = false;
-    const before = () => {
-      wasDark = html.classList.contains('dark');
-      if (wasDark) html.classList.remove('dark');
-    };
-    const after = () => {
-      if (wasDark) html.classList.add('dark');
-      wasDark = false;
-    };
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
+  // TASK-0412: the A4 sheet is built on load (fixed paper colours); printing waits for its measured pages.
+  const [sheetReady, setSheetReady] = useState(false);
+  const markSheetReady = useCallback(() => setSheetReady(true), []);
 
   // R9: once the reloaded order shows the result, focus lands on it, never on the body. A heading in a
   // closed fold opens it first (TASK-0383 F3); without a work card the title takes focus.
@@ -296,7 +289,13 @@ export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }:
           {headActs && (
             <div className="ka-po-d-dh__acts ka-po-noprint">
               {finished && (
-                <button type="button" className="ka-btn" onClick={() => window.print()}>
+                <button
+                  type="button"
+                  className="ka-btn"
+                  onClick={() => window.print()}
+                  disabled={!sheetReady}
+                  aria-busy={!sheetReady || undefined}
+                >
                   <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M7 9V3h10v6M7 17H5v-6h14v6h-2M7 14h10v7H7z" />
                   </svg>
@@ -524,6 +523,7 @@ export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }:
           }}
         />
       )}
+      <PurchaseOrderPrint order={order} vatRate={vatRate} cancelled={printCancelled} onReady={markSheetReady} />
     </div>
   );
 }

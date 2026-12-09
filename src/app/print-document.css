@@ -220,6 +220,18 @@
   padding-top: 12px;
   border-top: 1px solid var(--pr-line);
 }
+.ka-print-parties--2 {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.ka-print-nowrap {
+  white-space: nowrap;
+}
+.ka-print-listhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
 .ka-print-col {
   display: flex;
   flex-direction: column;
