@@ -196,11 +196,14 @@ export default function ReceiptDetail({
   }, []);
 
   const ready = receipts !== null;
+  // `?print=1` prints once the sheet's pages are built from measured heights (TASK-0409 R4).
+  const [sheetReady, setSheetReady] = useState(false);
+  const markSheetReady = useCallback(() => setSheetReady(true), []);
   useEffect(() => {
-    if (!autoPrint || !ready) return;
+    if (!autoPrint || !sheetReady) return;
     const timer = window.setTimeout(() => window.print(), 300);
     return () => window.clearTimeout(timer);
-  }, [autoPrint, ready]);
+  }, [autoPrint, sheetReady]);
 
   const remove = useReceiptDelete({
     onDeleted: useCallback(() => router.push(BASE), [router]),
@@ -421,7 +424,9 @@ export default function ReceiptDetail({
           <button
             type="button"
             className="ka-pr-btn"
-            disabled={!ready}
+            // Enabled once the pages are measured (TASK-0409 F4); Ctrl+P before that prints an unclipped page.
+            disabled={!ready || !sheetReady}
+            aria-busy={ready && !sheetReady ? true : undefined}
             onClick={() => window.print()}
           >
             <Icon name="print" small />
@@ -576,7 +581,9 @@ export default function ReceiptDetail({
         </div>
       </div>
       {/* Without the order's receipts every sum on the sheet would be false, Ctrl+P included. */}
-      {receipts ? <ReceiptPrint receipt={receipt} receipts={receipts} /> : null}
+      {receipts ? (
+        <ReceiptPrint receipt={receipt} receipts={receipts} onReady={markSheetReady} />
+      ) : null}
       {remove.dialogs}
     </div>
   );

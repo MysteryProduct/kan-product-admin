@@ -1,0 +1,328 @@
+/* Shared A4 print sheet (TASK-0409): canvas Kicp3N9HMnAANn1Y3ShCav, page "เอกสาร A4", style E with zebra rows.
+   Paper colours are fixed (Kan Product Admin palette): the sheet never follows the dark theme. */
+.ka-print-doc {
+  --pr-ink: #202833;
+  --pr-muted: #59616b;
+  --pr-code: #b23c1b;
+  --pr-accent: #e4572e;
+  --pr-zebra: #f3f0ed;
+  --pr-line: #e3ded9;
+  /* On screen the sheet takes no room and adds no scroll; it is still laid out so it can be measured. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--pr-ink);
+  font: 400 14px/22px var(--ka-font);
+}
+/* Zero specificity, so a part's own margin (the totals' margin-left: auto) still applies. */
+:where(.ka-print-doc) :where(p, dl, dd) {
+  margin: 0;
+}
+.ka-print-measure {
+  display: flex;
+  flex-direction: column;
+  width: 698px;
+  visibility: hidden;
+}
+.ka-print-page {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 794px;
+  height: 1123px;
+  overflow: hidden;
+  background: #fff;
+  break-after: page;
+}
+.ka-print-page--flow {
+  height: auto;
+  min-height: 1123px;
+  overflow: visible;
+}
+.ka-print-page:last-child {
+  break-after: auto;
+}
+.ka-print-band {
+  flex: none;
+  height: 12px;
+  border-bottom: 4px solid var(--pr-accent);
+  background: var(--pr-ink);
+  background-clip: content-box;
+  box-sizing: content-box;
+}
+.ka-print-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 24px 48px 32px;
+}
+.ka-print-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ka-print-label {
+  color: var(--pr-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.ka-print-code {
+  color: var(--pr-code);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ka-print-gh {
+  color: var(--pr-code);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* letterhead */
+.ka-print-lh {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+.ka-print-lh__shop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 380px;
+}
+.ka-print-lh__logo {
+  width: 144px;
+  height: 56px;
+  object-fit: cover;
+}
+.ka-print-lh__name {
+  font-weight: 600;
+}
+.ka-print-lh__doc {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+.ka-print-lh__title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 34px;
+}
+.ka-print-lh__code {
+  color: var(--pr-code);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.ka-print-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+}
+.ka-print-kv > div {
+  display: contents;
+}
+.ka-print-kv dt {
+  color: var(--pr-muted);
+  font-size: 12px;
+  line-height: 22px;
+}
+.ka-print-kv--end dd {
+  font-weight: 500;
+}
+
+/* continuation header */
+.ka-print-cont {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pr-ink);
+}
+.ka-print-cont img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.ka-print-cont__t {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* line table */
+.ka-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ka-print-table th {
+  padding: 6px 8px;
+  border-top: 2px solid var(--pr-ink);
+  border-bottom: 1px solid var(--pr-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: left;
+}
+.ka-print-table td {
+  padding: 8px;
+  vertical-align: top;
+}
+.ka-print-table tr.ka-print-z td {
+  background: var(--pr-zebra);
+}
+.ka-print-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--pr-ink);
+}
+.ka-print-table .ka-print-end {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.ka-print-table .ka-print-wrap {
+  overflow-wrap: anywhere;
+}
+.ka-print-sub {
+  display: block;
+  color: var(--pr-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* closing parts */
+.ka-print-closing {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ka-print-bottom {
+  margin-top: auto;
+}
+.ka-print-bottom + .ka-print-foot {
+  margin-top: 0;
+}
+.ka-print-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  width: 300px;
+  margin-left: auto;
+}
+.ka-print-sum > div {
+  display: contents;
+}
+.ka-print-sum dt {
+  color: var(--pr-muted);
+}
+.ka-print-sum dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.ka-print-sum__g dt,
+.ka-print-sum__g dd {
+  padding: 6px 0;
+  border-top: 2px solid var(--pr-ink);
+  border-bottom: 4px double var(--pr-ink);
+  color: var(--pr-ink);
+  font-weight: 700;
+}
+.ka-print-sum__g dd {
+  font-size: 18px;
+}
+.ka-print-words {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 12px;
+  background: var(--pr-zebra);
+}
+.ka-print-words__t {
+  font-weight: 600;
+  text-align: right;
+}
+.ka-print-sig {
+  display: flex;
+  gap: 32px;
+}
+.ka-print-sig > div {
+  flex: 1;
+  text-align: center;
+}
+.ka-print-sig i {
+  display: block;
+  height: 40px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed var(--pr-ink);
+}
+.ka-print-stamp {
+  display: inline-block;
+  padding: 0 8px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ka-print-stamp--success {
+  color: #18794e;
+}
+.ka-print-stamp--neutral {
+  color: #454d57;
+}
+.ka-print-stamp--danger {
+  color: #b3261e;
+}
+.ka-print-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--pr-line);
+  color: var(--pr-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html:has(body > .ka-print-doc),
+  body:has(> .ka-print-doc) {
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body:has(> .ka-print-doc) > :not(.ka-print-doc) {
+    display: none !important;
+  }
+  .ka-print-doc {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .ka-print-measure {
+    display: none;
+  }
+}

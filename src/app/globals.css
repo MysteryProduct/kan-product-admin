@@ -4,6 +4,7 @@
 @import "./product-modals.css";
 @import "./document-history.css";
 @import "./job-orders.css";
+@import "./print-document.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Values follow the Kan Product Admin design system (TASK-0049). Light is :root; html.dark is set by ThemeContext. */

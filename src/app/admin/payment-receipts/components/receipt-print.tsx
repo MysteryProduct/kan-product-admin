@@ -1,8 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/date-format";
-import { thaiBahtText } from "@/lib/thai-baht-text";
+import PrintDocument, {
+  PrintAmountWords,
+  PrintGroupHead,
+  PrintLetterhead,
+  PrintSignatures,
+  PrintStamp,
+  PrintTotals,
+} from "@/components/print/PrintDocument";
 import type { PaymentReceipt } from "@/types/payment-receipt";
 import {
   formatBaht,
@@ -32,13 +38,32 @@ interface ReceiptPrintProps {
   receipt: PaymentReceipt;
   /** Every receipt of the order, so the sheet can say what came before this one (R33). */
   receipts: PaymentReceipt[];
+  /** Called once the pages are built, for `?print=1`. */
+  onReady?: () => void;
 }
 
-/** The A4 sheet of `Print`. It takes no room on screen; the print styles show it alone. */
-export default function ReceiptPrint({ receipt, receipts }: ReceiptPrintProps) {
+/** TASK-0409 R7: the stamp beside the payer; a pending receipt has none. */
+function stampOf(receipt: PaymentReceipt, refund: boolean) {
+  if (receipt.payment_status === "cancelled")
+    return <PrintStamp tone="danger">ยกเลิก</PrintStamp>;
+  if (
+    receipt.payment_status === "refunded" ||
+    (refund && receipt.payment_status === "paid")
+  )
+    return <PrintStamp tone="neutral">คืนเงินแล้ว</PrintStamp>;
+  if (receipt.payment_status === "paid")
+    return <PrintStamp tone="success">ชำระแล้ว</PrintStamp>;
+  return null;
+}
+
+/** The A4 sheet of `Print` (boards Doc-RE-1 and Doc-RE-refund). It takes no room on screen. */
+export default function ReceiptPrint({
+  receipt,
+  receipts,
+  onReady,
+}: ReceiptPrintProps) {
   const kind = receiptKind(receipt);
   const refund = kind === "refund";
-  const shop = receipt.shop;
   const order = orderOf(receipt);
   const orderCode = receipt.saleOrder?.sale_order_code ?? "—";
   const amount = Math.abs(Number(receipt.amount_paid));
@@ -49,178 +74,129 @@ export default function ReceiptPrint({ receipt, receipts }: ReceiptPrintProps) {
     sumMoney([total, -before, -Number(receipt.amount_paid)]),
   );
   const net = netAfter(receipt, receipts);
-  const taxLine = [
-    shop?.tax_id && `เลขประจำตัวผู้เสียภาษี ${shop.tax_id}`,
-    shop?.branch_code && `สาขา ${shop.branch_code}`,
-    shop?.phone && `โทร ${shop.phone}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const itemText = refund
     ? "คืนเงินตามใบสั่งขาย"
     : `${ITEM_TEXT[receipt.payment_receipt_type] ?? "รับชำระ"} ตามใบสั่งขาย`;
-  const signatures = refund
-    ? ["ผู้จ่ายเงิน", "ผู้รับเงิน"]
-    : ["ผู้รับเงิน", "ผู้จ่ายเงิน"];
+  const customer = customerOf(receipt);
+  const shipName = receipt.saleOrder?.shipping_address_name;
+  const stamp = stampOf(receipt, refund);
+
+  const head = (
+    <div className="ka-print-closing">
+      <PrintLetterhead
+        shop={receipt.shop}
+        title={refund ? "ใบคืนเงิน" : "ใบเสร็จรับเงิน"}
+        subtitle={refund ? "REFUND" : "RECEIPT"}
+        code={receipt.payment_receipt_code}
+        meta={[
+          ["วันที่", formatThaiDate(receipt.payment_date)],
+          ["อ้างอิงใบสั่งขาย", orderCode],
+        ]}
+      />
+      <div className="ka-pr-print-party">
+        <div className="ka-pr-print-col">
+          <PrintGroupHead>{refund ? "คืนเงินให้" : "ได้รับเงินจาก"}</PrintGroupHead>
+          <p className="ka-pr-print-strong">{customer}</p>
+          {shipName && shipName !== customer ? <p>{shipName}</p> : null}
+        </div>
+        {stamp}
+      </div>
+    </div>
+  );
+
+  const closing = (
+    <>
+      {refund ? (
+        <PrintTotals
+          items={[["ยอดชำระสุทธิหลังคืนเงิน", formatMoney(net)]]}
+          grand={["คืนเงินครั้งนี้ (บาท)", formatMoney(amount)]}
+        />
+      ) : (
+        <PrintTotals
+          items={[
+            ["ชำระก่อนหน้านี้", formatMoney(before)],
+            ["คงค้างหลังรับชำระ", formatMoney(remaining)],
+          ]}
+          grand={["รับชำระครั้งนี้ (บาท)", formatMoney(amount)]}
+        />
+      )}
+      <PrintAmountWords amount={amount} />
+      {!refund && (
+        <div className="ka-pr-print-pay">
+          <PrintGroupHead>ชำระโดย</PrintGroupHead>
+          {kind === "store" ? (
+            <p>
+              {storeMethod(receipt)} · เลขอ้างอิง{" "}
+              <span className="ka-print-num">{receipt.gateway_reference}</span>
+            </p>
+          ) : (
+            <p className="ka-pr-print-methods">
+              <span className="ka-pr-print-cb">
+                <i>{receipt.payment_method === "cash" ? "✓" : ""}</i>เงินสด
+              </span>
+              <span className="ka-pr-print-cb">
+                <i>{receipt.payment_method === "bank" ? "✓" : ""}</i>
+                โอนผ่านธนาคาร
+              </span>
+              {receipt.payment_method === "bank" && (
+                <>
+                  <span className="ka-print-num">{accountText(receipt)}</span>
+                  <span className="ka-print-num">
+                    วันที่โอน {formatThaiDate(receipt.payment_date)}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      {receipt.payment_receipt_remark && (
+        <div className="ka-pr-print-col">
+          <PrintGroupHead>หมายเหตุ</PrintGroupHead>
+          <p className="ka-pr-print-note">{receipt.payment_receipt_remark}</p>
+        </div>
+      )}
+    </>
+  );
 
   return (
-    <section className="ka-pr-pg" aria-hidden="true">
-      <header className="ka-pr-pg__hd">
-        <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-          <Image
-            src="/kan-product-mark.png"
-            alt=""
-            width={48}
-            height={48}
-            className="ka-pr-pg__logo"
-          />
-          <div>
-            {shop?.name && (
-              <div style={{ fontWeight: 700, fontSize: 16 }}>{shop.name}</div>
-            )}
-            <div className="ka-pr-mut" style={{ fontSize: 13 }}>
-              {shop?.address && <div>{shop.address}</div>}
-              {taxLine && <div>{taxLine}</div>}
-            </div>
-          </div>
-        </div>
-        <div style={{ textAlign: "right" }}>
-          <h2 className="ka-pr-pg__ttl">
-            {refund ? "ใบคืนเงิน" : "ใบเสร็จรับเงิน"}
-          </h2>
-          <div className="ka-pr-pg__en">{refund ? "REFUND" : "RECEIPT"}</div>
-          <dl className="ka-pr-pg__meta">
-            <dt>เลขที่</dt>
-            <dd className="ka-pr-code">{receipt.payment_receipt_code}</dd>
-            <dt>วันที่</dt>
-            <dd>{formatThaiDate(receipt.payment_date)}</dd>
-            <dt>อ้างอิงใบสั่งขาย</dt>
-            <dd className="ka-pr-code">{orderCode}</dd>
-          </dl>
-        </div>
-      </header>
-
-      <div className="ka-pr-pg__box">
-        <div className="ka-pr-pg__lb">
-          {refund ? "คืนเงินให้" : "ได้รับเงินจาก"}
-        </div>
-        <div style={{ fontWeight: 600, fontSize: 15 }}>
-          {customerOf(receipt)}
-        </div>
-        {receipt.saleOrder?.shipping_address_name &&
-          receipt.saleOrder.shipping_address_name !== customerOf(receipt) && (
-            <div className="ka-pr-mut">
-              {receipt.saleOrder.shipping_address_name}
-            </div>
-          )}
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th style={{ width: 64 }}>#</th>
-            <th>รายการ</th>
-            <th className="ka-pr-r" style={{ width: 180 }}>
-              จำนวนเงิน (บาท)
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="ka-pr-num">1</td>
-            <td>
-              <div style={{ fontWeight: 600 }}>
-                {itemText} {orderCode}
-              </div>
-              <div className="ka-pr-mut">
+    <PrintDocument
+      title={refund ? "ใบคืนเงิน" : "ใบเสร็จรับเงิน"}
+      code={receipt.payment_receipt_code}
+      head={head}
+      columns={[
+        { label: "#", width: 28 },
+        { label: "รายการ", wrap: true },
+        { label: "จำนวนเงิน (บาท)", width: 150, end: true },
+      ]}
+      rows={[
+        {
+          key: receipt.payment_receipt_id,
+          cells: [
+            <span key="n" className="ka-print-num">
+              1
+            </span>,
+            <>
+              {itemText} {orderCode}
+              <span className="ka-print-sub">
                 {hasSystemName(receipt)
                   ? ""
                   : `${receipt.saleOrder?.sale_order_name} · `}
                 ยอดใบสั่งขาย {formatBaht(total)}
-              </div>
-            </td>
-            <td className="ka-pr-r ka-pr-num">{formatMoney(amount)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div className="ka-pr-pg__tot">
-        {refund ? (
-          <div>
-            <span className="ka-pr-mut">ยอดชำระสุทธิหลังคืนเงิน</span>
-            <span>{formatMoney(net)}</span>
-          </div>
-        ) : (
-          <>
-            <div>
-              <span className="ka-pr-mut">ชำระก่อนหน้านี้</span>
-              <span>{formatMoney(before)}</span>
-            </div>
-            <div>
-              <span className="ka-pr-mut">คงค้างหลังรับชำระ</span>
-              <span>{formatMoney(remaining)}</span>
-            </div>
-          </>
-        )}
-        <div className="ka-pr-pg__g">
-          <span>{refund ? "คืนเงินครั้งนี้" : "รับชำระครั้งนี้"}</span>
-          <span>{formatBaht(amount)}</span>
-        </div>
-      </div>
-
-      <div className="ka-pr-pg__words">({thaiBahtText(amount)})</div>
-
-      {!refund && (
-        <div>
-          <div className="ka-pr-pg__lb">ชำระโดย</div>
-          {kind === "store" ? (
-            <span>
-              {storeMethod(receipt)} · เลขอ้างอิง{" "}
-              <span className="ka-pr-code">{receipt.gateway_reference}</span>
-            </span>
-          ) : (
-            <>
-              <span className="ka-pr-pg__cb">
-                <i>{receipt.payment_method === "cash" ? "✓" : ""}</i>เงินสด
               </span>
-              <span className="ka-pr-pg__cb">
-                <i>{receipt.payment_method === "bank" ? "✓" : ""}</i>
-                โอนผ่านธนาคาร
-                {receipt.payment_method === "bank" &&
-                  ` ${accountText(receipt)}`}
-              </span>
-              {receipt.payment_method === "bank" && (
-                <span className="ka-pr-mut">
-                  วันที่โอน {formatThaiDate(receipt.payment_date)}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      {receipt.payment_receipt_remark && (
-        <div>
-          <div className="ka-pr-pg__lb">หมายเหตุ</div>
-          {receipt.payment_receipt_remark}
-        </div>
-      )}
-
-      <div className="ka-pr-pg__sig">
-        {signatures.map((label) => (
-          <div key={label}>
-            <div className="ka-pr-pg__ln" />
-            {label}
-            <br />
-            <span className="ka-pr-mut">วันที่ ____/____/______</span>
-          </div>
-        ))}
-      </div>
-
-      <footer className="ka-pr-pg__ft">
-        <span>เอกสารนี้ไม่ใช่ใบกำกับภาษี</span>
-        <span>พิมพ์เมื่อ {formatThaiDateTime(new Date())} · หน้า 1/1</span>
-      </footer>
-    </section>
+            </>,
+            formatMoney(amount),
+          ],
+        },
+      ]}
+      closing={closing}
+      bottom={
+        <PrintSignatures
+          labels={refund ? ["ผู้จ่ายเงิน", "ผู้รับเงิน"] : ["ผู้รับเงิน", "ผู้จ่ายเงิน"]}
+        />
+      }
+      footer={`เอกสารนี้ไม่ใช่ใบกำกับภาษี · พิมพ์เมื่อ ${formatThaiDateTime(new Date())}`}
+      onReady={onReady}
+    />
   );
 }

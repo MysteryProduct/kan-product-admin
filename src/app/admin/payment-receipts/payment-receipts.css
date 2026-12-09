@@ -1785,190 +1785,56 @@
     }
   }
 
-  /* ---------- print ---------- */
-  .ka-pr-pg {
-    display: none;
-    flex-direction: column;
-    gap: 24px;
-    width: 794px;
-    min-height: 1123px;
-    padding: 56px 60px;
-    background: var(--bg-surface);
-    color: var(--ink);
-    font: 400 14px/22px var(--ka-font);
-  }
-  .ka-pr-pg__hd {
+  /* ---------- print (TASK-0409: parts and paging in src/app/print-document.css) ---------- */
+  .ka-pr-print-party {
     display: flex;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 24px;
-    padding-bottom: 20px;
-    border-bottom: 3px solid var(--ink);
+    padding-top: 12px;
+    border-top: 1px solid #e3ded9;
   }
-  .ka-pr-pg__logo {
-    flex: none;
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
-    object-fit: contain;
-  }
-  .ka-pr .ka-pr-pg__ttl {
-    margin: 0;
-    font: 700 26px/34px var(--ka-font);
-  }
-  .ka-pr-pg__en {
-    margin-bottom: 8px;
-    color: var(--ink-muted);
-    font-size: 12px;
-    letter-spacing: 0.12em;
-  }
-  .ka-pr-pg__meta {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 2px 16px;
-    margin: 0;
-    font-size: 13px;
-  }
-  .ka-pr-pg__meta dt {
-    color: var(--ink-muted);
-  }
-  .ka-pr-pg__meta dd {
-    margin: 0;
-    font-weight: 600;
-    text-align: right;
-  }
-  .ka-pr-pg__meta .ka-pr-code {
-    line-height: 22px;
-  }
-  .ka-pr-pg__box {
-    padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-  }
-  .ka-pr-pg__lb {
-    margin-bottom: 4px;
-    color: var(--ink-muted);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-  }
-  .ka-pr-pg table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .ka-pr-pg th {
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--ink);
-    background: var(--bg-page);
-    color: var(--ink-muted);
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-  }
-  .ka-pr-pg th.ka-pr-r {
-    text-align: right;
-  }
-  .ka-pr-pg td {
-    padding: 12px 10px;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-  .ka-pr-pg__tot {
+  /* Doc-RE boards: a heading and its lines stack 2px apart. */
+  .ka-pr-print-col {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    width: 300px;
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
+    gap: 2px;
   }
-  .ka-pr-pg__tot > div {
-    display: flex;
-    justify-content: space-between;
-  }
-  .ka-pr-pg__tot > .ka-pr-pg__g {
-    margin-top: 4px;
-    padding-top: 8px;
-    border-top: 2px solid var(--ink);
-    font-size: 18px;
-    font-weight: 700;
-  }
-  .ka-pr-pg__words {
-    padding: 10px 14px;
-    border-radius: var(--radius-control);
-    background: var(--bg-page);
+  .ka-pr-print-strong {
     font-weight: 600;
   }
-  .ka-pr-pg__cb {
+  .ka-pr-print-pay {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 12px;
+    border-top: 1px solid #e3ded9;
+  }
+  .ka-pr-print-methods {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+  }
+  .ka-pr-print-cb {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin-right: 20px;
+    gap: 8px;
   }
-  .ka-pr-pg__cb i {
+  .ka-pr-print-cb i {
     display: inline-grid;
     place-items: center;
     width: 14px;
     height: 14px;
-    border: 1.5px solid var(--ink);
-    border-radius: 3px;
-    font-size: 11px;
+    border: 1px solid #202833;
+    font-size: 12px;
     font-style: normal;
+    font-weight: 700;
     line-height: 1;
   }
-  .ka-pr-pg__sig {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 48px;
-    margin-top: auto;
-    padding-top: 24px;
-  }
-  .ka-pr-pg__sig > div {
-    font-size: 13px;
-    text-align: center;
-  }
-  .ka-pr-pg__ln {
-    margin: 48px 12px 6px;
-    border-top: 1px solid var(--ink);
-  }
-  .ka-pr-pg__ft {
-    display: flex;
-    justify-content: space-between;
-    padding-top: 10px;
-    border-top: 1px solid var(--border);
-    color: var(--ink-muted);
-    font-size: 12px;
-  }
-  @media print {
-    @page {
-      size: A4;
-      margin: 0;
-    }
-    body:has(.ka-pr-pg) .ka-sidebar,
-    body:has(.ka-pr-pg) .ka-header,
-    body:has(.ka-pr-pg) .ka-toasts,
-    .ka-pr:has(.ka-pr-pg) > :not(.ka-pr-pg) {
-      display: none !important;
-    }
-    html:has(.ka-pr-pg),
-    body:has(.ka-pr-pg),
-    body:has(.ka-pr-pg) .h-screen,
-    body:has(.ka-pr-pg) main,
-    body:has(.ka-pr-pg) .overflow-hidden {
-      height: auto !important;
-      overflow: visible !important;
-      background: var(--bg-surface) !important;
-    }
-    body:has(.ka-pr-pg) main {
-      padding: 0 !important;
-    }
-    .ka-pr:has(.ka-pr-pg) {
-      display: block;
-      max-width: none;
-      padding: 0;
-    }
-    .ka-pr > .ka-pr-pg {
-      display: flex;
-      animation: none;
-    }
+  .ka-pr-print-note {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 
   /* TASK-0346 review round 1 */
