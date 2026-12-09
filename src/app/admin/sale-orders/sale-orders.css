@@ -734,18 +734,5 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-savebar .ka-btn--primary { flex: 1 1 100%; }
 }
 
-/* Print / PDF of a detail page: the document only, on A4. */
-@media print {
-  @page { size: A4; margin: 14mm; }
-  body:has(.ka-so-print) .ka-sidebar,
-  body:has(.ka-so-print) .ka-header,
-  body:has(.ka-so-print) .ka-so-noprint,
-  body:has(.ka-so-print) .ka-toasts { display: none !important; }
-  html:has(.ka-so-print), body:has(.ka-so-print), body:has(.ka-so-print) .h-screen, body:has(.ka-so-print) main, body:has(.ka-so-print) .overflow-hidden { height: auto !important; overflow: visible !important; }
-  body:has(.ka-so-print), body:has(.ka-so-print) main, body:has(.ka-so-print) .h-screen { background: var(--bg-surface) !important; }
-  body:has(.ka-so-print) main { padding: 0 !important; }
-  .ka-so.ka-so-print { gap: 12px; }
-  .ka-so-print .ka-so-card { break-inside: avoid; box-shadow: none; }
-  .ka-so-print .ka-so-grid { grid-template-columns: minmax(0, 1fr); }
-}
+/* Printing is the A4 sheet (so-print.tsx, TASK-0411); the screen cards never print. */
 }

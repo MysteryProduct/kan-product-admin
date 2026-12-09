@@ -57,6 +57,8 @@ export interface PrintDocumentProps {
   bottom?: ReactNode;
   /** Left side of the footer; the right side is `หน้า x/N`. */
   footer: ReactNode;
+  /** The last page's footer when it says more (item and piece counts); one line, like `footer`. */
+  footerLast?: ReactNode;
   /** Called once the pages are built from measured heights. */
   onReady?: () => void;
 }
@@ -72,8 +74,18 @@ function sameplan(a: number[][], b: number[][]) {
 }
 
 export default function PrintDocument(props: PrintDocumentProps) {
-  const { title, code, head, columns, rows, closing, bottom, footer, onReady } =
-    props;
+  const {
+    title,
+    code,
+    head,
+    columns,
+    rows,
+    closing,
+    bottom,
+    footer,
+    footerLast,
+    onReady,
+  } = props;
   const [mounted, setMounted] = useState(false);
   const [fonts, setFonts] = useState(false);
   const [plan, setPlan] = useState<number[][]>(() => [rows.map((_, i) => i)]);
@@ -142,7 +154,18 @@ export default function PrintDocument(props: PrintDocumentProps) {
       onReadyRef.current?.();
     }
     // The content props are listed so new data is measured again; the plan check stops the loop.
-  }, [fonts, plan, flowLast, head, columns, rows, closing, bottom, footer]);
+  }, [
+    fonts,
+    plan,
+    flowLast,
+    head,
+    columns,
+    rows,
+    closing,
+    bottom,
+    footer,
+    footerLast,
+  ]);
 
   if (!mounted) return null;
 
@@ -192,7 +215,7 @@ export default function PrintDocument(props: PrintDocumentProps) {
   );
   const pageFoot = (page: number, total: number, measured = false) => (
     <footer className="ka-print-foot" data-m={measured ? "foot" : undefined}>
-      <span>{footer}</span>
+      <span>{page === total && footerLast ? footerLast : footer}</span>
       <span className="ka-print-num">
         หน้า {page}/{total}
       </span>
@@ -392,7 +415,7 @@ export function PrintStamp({
   tone,
   children,
 }: {
-  tone: "success" | "neutral" | "danger";
+  tone: "success" | "neutral" | "warning" | "danger";
   children: ReactNode;
 }) {
   return (

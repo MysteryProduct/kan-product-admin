@@ -194,6 +194,69 @@
 .ka-print-table .ka-print-wrap {
   overflow-wrap: anywhere;
 }
+/* first-page blocks under the letterhead (SO, PO, goods receipt) */
+.ka-print-titlerow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.ka-print-titlerow__t {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.ka-print-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ka-print-parties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pr-line);
+}
+.ka-print-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ka-print-strong {
+  font-weight: 600;
+}
+.ka-print-pre {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ka-print-banner {
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+}
+.ka-print-banner--warning {
+  color: #8a5c00;
+}
+.ka-print-banner--danger {
+  color: #b3261e;
+}
+/* closing row: free text on the left, totals on the right */
+.ka-print-split {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+}
+.ka-print-split > .ka-print-col {
+  flex: 1;
+}
+.ka-print-split > .ka-print-sum {
+  flex: none;
+}
 .ka-print-sub {
   display: block;
   color: var(--pr-muted);
@@ -268,6 +331,9 @@
   margin-bottom: 6px;
   border-bottom: 1px dashed var(--pr-ink);
 }
+.ka-print-sig-gap {
+  padding-top: 24px;
+}
 .ka-print-stamp {
   display: inline-block;
   padding: 0 8px;
@@ -283,6 +349,9 @@
 }
 .ka-print-stamp--neutral {
   color: #454d57;
+}
+.ka-print-stamp--warning {
+  color: #8a5c00;
 }
 .ka-print-stamp--danger {
   color: #b3261e;

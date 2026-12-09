@@ -36,6 +36,8 @@ export interface SaleOrderList {
     product?: { product_name?: string } | null;
     size?: { size_name?: string } | null;
     color?: { color_name?: string } | null;
+    // Loaded with the variant by GET /sale-order/:id; printed after the quantity (TASK-0411).
+    productUnit?: { product_unit_name?: string } | null;
   } | null;
 }
 

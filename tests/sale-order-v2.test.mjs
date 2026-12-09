@@ -558,3 +558,14 @@ test('R3/R7 (A2, A7): the list page gives the queue and the row flags only to so
   const card = readFileSync(new URL('../src/app/admin/sale-orders/components/custom-cancellation-queue.tsx', import.meta.url), 'utf8');
   assert.match(card, /const canView = can\("sale_orders", "reject"\);[\s\S]*if \(!canView\) return;/);
 });
+
+// TASK-0411 review F2: every print entry waits for the sheet's measured pages.
+test('TASK-0411 F2: the print button and the menu item wait for the sheet', () => {
+  const ui = detailPage({}, { phone: true });
+  const sheet = nodes(ui.draw()).find((node) => typeof node.props?.onReady === 'function');
+  assert.equal(sheet.props.order.sale_order_code, 'SO1');
+  const menuPrint = () => menuLabels(ui.draw()).length && nodesOf(ui.draw(), 'menu').flatMap((menu) => menu.props.items).find((item) => item.label === 'พิมพ์');
+  assert.equal(menuPrint().disabled, true);
+  sheet.props.onReady();
+  assert.equal(menuPrint().disabled, false);
+});

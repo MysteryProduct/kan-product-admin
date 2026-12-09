@@ -39,6 +39,7 @@ import {
 import CustomCancellation, { type CancellationState } from './custom-cancellation';
 import CustomPayment, { type CustomPaymentInfo } from './custom-payment';
 import ReturnDialog from './return-dialog';
+import SaleOrderPrint, { type SalePrintFacts } from './so-print';
 
 const paymentReceiptModel = new PaymentReceiptModel();
 const BASE = '/admin/sale-orders';
@@ -126,25 +127,9 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     };
   }, [id, canReadReceipts, status, historyKey]);
 
-  // Print on paper colours: the dark theme is lifted while the browser prints (button or Ctrl+P).
-  useEffect(() => {
-    const html = document.documentElement;
-    let wasDark = false;
-    const before = () => {
-      wasDark = html.classList.contains('dark');
-      if (wasDark) html.classList.remove('dark');
-    };
-    const after = () => {
-      if (wasDark) html.classList.add('dark');
-      wasDark = false;
-    };
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
+  // TASK-0411: the A4 sheet is built on load (fixed paper colours); the print button waits for its measured pages.
+  const [sheetReady, setSheetReady] = useState(false);
+  const markSheetReady = useCallback(() => setSheetReady(true), []);
 
   const lines = orderLines(order);
   const linesSum = lines.reduce((sum, line) => sum + lineTotal(line), 0);
@@ -200,7 +185,9 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
 
   const editHref = canEdit && allows.edit(order) ? `${BASE}/${id}/edit` : null;
   const canReturn = canEdit && allows.return(order);
-  const print = () => window.print();
+  const print = () => {
+    if (sheetReady) window.print();
+  };
 
   const moreItems: RowMenuItem[] = [];
   // Q2: filing a cancellation for the customer is a menu command that opens its form in a dialog.
@@ -208,7 +195,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     moreItems.push({ label: 'บันทึกคำขอยกเลิกแทนลูกค้า', icon: 'cancel', tone: 'danger', onSelect: () => setOpenRequest((n) => n + 1) });
   if (canReject && allows.cancel(order)) moreItems.push({ label: 'ยกเลิกเอกสาร', icon: 'cancel', tone: 'danger', onSelect: () => actions.request('cancel', order) });
   if (canDelete && allows.remove(order)) moreItems.push({ label: 'ลบ', icon: 'delete', tone: 'danger', onSelect: () => actions.request('delete', order) });
-  const moreWithPrint: RowMenuItem[] = [{ label: 'พิมพ์', icon: 'print', onSelect: print }, ...moreItems];
+  const moreWithPrint: RowMenuItem[] = [{ label: 'พิมพ์', icon: 'print', onSelect: print, disabled: !sheetReady }, ...moreItems];
   // Q3: the phone's bottom bar stays for an ordinary order with a main button; otherwise the header's ⋯ holds print.
   const phoneBar = !isCustom && !!(primary || canReturn || editHref);
 
@@ -255,6 +242,32 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     status !== 'cancelled' &&
     (received !== undefined ? Math.abs(received - customInfo.depositRequired) < 0.005 : customAt !== null && customAt < 3);
 
+  // TASK-0411 R2: the sheet's facts are the screen's own values.
+  const printFacts: SalePrintFacts = {
+    vatText: vatTypeText(order),
+    received:
+      depositOnly && customInfo
+        ? `${formatMoney(customInfo.depositRequired)} (มัดจำ)`
+        : received !== undefined && status !== 'pending'
+          ? formatMoney(received)
+          : undefined,
+    stock:
+      !isCustom && status !== 'pending' && status !== 'cancelled'
+        ? `ตัดแล้ว${approvedAt ? ` ${formatThaiDate(approvedAt)}` : ''}`
+        : undefined,
+    creator: createdEntry?.actor_name && !/^[0-9a-f-]{32,}$/i.test(createdEntry.actor_name) ? createdEntry.actor_name : undefined,
+    returns:
+      status === 'partially_returned' || status === 'returned'
+        ? { returned: returnedQty, sold: soldQty, refunded: refunded !== null && refunded > 0 ? refunded : null }
+        : undefined,
+    cancelled:
+      status === 'cancelled'
+        ? [cancelEntry?.reason && `เหตุผล: ${cancelEntry.reason}`, cancelEntry?.actor_name, cancelEntry && formatThaiDate(cancelEntry.created_at)]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined,
+  };
+
   const stateText = (state: StepState) => (state === 'done' ? ' (เสร็จแล้ว)' : state === 'current' ? ' (ขั้นปัจจุบัน)' : '');
   const latestAction = history[0] ? actionStyle(history[0].action).label : null;
   const receiptTotal = receipts?.length;
@@ -274,7 +287,13 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
             <p className="ka-so-cap">{createdText}</p>
           </div>
           <div className="ka-so-dh__acts ka-so-noprint">
-            <button type="button" className="ka-btn ka-btn--ghost ka-so-dh__print" onClick={print}>
+            <button
+              type="button"
+              className="ka-btn ka-btn--ghost ka-so-dh__print"
+              onClick={print}
+              disabled={!sheetReady}
+              aria-busy={!sheetReady || undefined}
+            >
               <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d={PRINT_ICON} />
               </svg>
@@ -658,6 +677,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
         />
       )}
       {actions.dialogs}
+      <SaleOrderPrint order={order} facts={printFacts} onReady={markSheetReady} />
     </div>
   );
 }
