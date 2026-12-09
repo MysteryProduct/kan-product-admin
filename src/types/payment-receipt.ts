@@ -1,5 +1,6 @@
 import { PaginationMeta } from './pagination';
 import { BankAccount } from './bank-account';
+import type { PrintShop } from './print';
 
 // `online_gateway` is written by the Store alone, so a form never offers it.
 export type PaymentReceiptType = 'full' | 'partial' | 'deposit' | 'refund';
@@ -26,13 +27,7 @@ export interface PaymentReceiptSaleOrder {
 }
 
 // The shop's header on a printed receipt; a value not set is null.
-export interface PaymentReceiptShop {
-  name: string | null;
-  address: string | null;
-  tax_id: string | null;
-  branch_code: string | null;
-  phone: string | null;
-}
+export type PaymentReceiptShop = PrintShop;
 
 export interface PaymentReceipt {
   payment_receipt_id: string;

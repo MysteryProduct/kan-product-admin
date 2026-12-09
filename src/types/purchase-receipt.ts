@@ -1,5 +1,6 @@
 import { PaginationMeta } from './pagination';
 import { VatType } from '@/lib/vat';
+import type { PrintApproval, PrintShop } from './print';
 
 export interface PurchaseReceiptListItem {
   purchase_receipt_list_id?: string;
@@ -56,6 +57,11 @@ export interface PurchaseReceipt {
   supplier?: {
     supplier_id: string;
     supplier_name: string;
+    // TASK-0410: printed on the A4 sheet; the API returns the whole supplier row.
+    supplier_address?: string | null;
+    tax_id?: string | null;
+    supplier_phone?: string | null;
+    supplier_contact?: string | null;
   };
   purchaseOrder?: {
     purchase_order_id: string;
@@ -63,6 +69,9 @@ export interface PurchaseReceipt {
     purchase_order_name?: string;
   };
   purchaseReceiptLists?: PurchaseReceiptListItem[];
+  // TASK-0410: detail response only.
+  shop?: PrintShop;
+  approval?: PrintApproval | null;
 }
 
 export interface PurchaseReceiptResponse {

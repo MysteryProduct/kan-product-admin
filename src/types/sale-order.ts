@@ -1,5 +1,6 @@
 import { PaginationMeta } from './pagination';
 import { VatType } from '@/lib/vat';
+import type { PrintShop } from './print';
 
 export interface FetchSaleOrder {
   fetch_sale_order_id: string;
@@ -69,6 +70,10 @@ export interface SaleOrder {
   update_at?: Date;
   update_by?: string;
   saleOrderLists?: SaleOrderList[];
+  // TASK-0410: detail response only — the A4 sheet's letterhead and customer (the shipping address's
+  // name and phone, else the Store order's recipient; null when there is neither).
+  shop?: PrintShop;
+  print_recipient?: { name: string; phone: string | null } | null;
 }
 
 export interface SaleOrderResponse {
