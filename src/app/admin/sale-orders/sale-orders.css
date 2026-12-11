@@ -470,9 +470,11 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .ka-so-pickrow:has(:checked) { border-color: var(--action); background: var(--brand-soft); }
 .ka-so-pickrow .ka-check { margin-top: 3px; }
 
-/* Below 1280px the date joins the name's sub line and the payment sits under the total (R6). */
+/* Below 1280px, and beside docked help, the date joins the name's sub line and the payment sits under the total (R6). */
 @media (min-width: 1280px) {
-  .ka-so-fbar__sort { display: none; }
+  @container ka-page (min-width: 1016px) {
+    .ka-so-fbar__sort { display: none; }
+  }
 }
 @media (max-width: 1279px) {
   .ka-so-lt__date, .ka-so-lt__pay { display: none; }
@@ -480,11 +482,52 @@ a.ka-so-flag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .ka-so-lt__cpay { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 120px; margin-top: 6px; }
   .ka-so-lt__cpay .ka-so-pay { margin-top: 0; text-align: right; }
 }
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 1015px) {
+    .ka-so-lt__date, .ka-so-lt__pay { display: none; }
+    .ka-so-lt__subdate { display: inline; }
+    .ka-so-lt__cpay { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 120px; margin-top: 6px; }
+    .ka-so-lt__cpay .ka-so-pay { margin-top: 0; text-align: right; }
+  }
+}
 
 /* A Large screen next to the sidebar is not wide enough for four figures until about 1280px. */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .ka-so-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ka-so-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 1015px) {
+    .ka-so-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ka-so-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  }
+}
+
+/* Help docked beside the form (TASK-0416): the approved one-column form with the save bar. A product line
+   needs about 1176px of page before it can share the row with the summary. */
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 936px) {
+    .ka-page-area[data-help] .ka-so-work { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container ka-page (max-width: 1015px) {
+    .ka-page-area[data-help] .ka-so-now:not(.ka-so-now--steps) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ka-page-area[data-help] .ka-so-now:not(.ka-so-now--steps) > .ka-so-bsteps { grid-column: 1 / -1; order: 1; }
+  }
+  @container ka-page (max-width: 1175px) {
+    .ka-page-area[data-help] .ka-so-form {
+      .ka-so-grid { grid-template-columns: minmax(0, 1fr); }
+      .ka-so-sum { gap: 12px; }
+      .ka-so-sum__net, .ka-so-sum__acts, .ka-so-sum .ka-so-msg[data-tone="danger"] { display: none; }
+      .ka-so-savebar {
+        position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; margin: 0 -24px -24px; padding: 12px 24px;
+        border-top: 1px solid var(--border); background: var(--bg-surface); box-shadow: 0 -8px 20px color-mix(in srgb, var(--ink) 6%, transparent);
+      }
+      .ka-so-savebar__sum { display: flex; flex-direction: column; min-width: 0; }
+      .ka-so-savebar__v { color: var(--brand-ink); font: 700 24px/32px var(--ka-font); font-variant-numeric: tabular-nums; }
+      .ka-so-savebar__err { color: var(--danger); font: 400 14px/22px var(--ka-font); }
+      .ka-so-savebar__sp { flex: 1; }
+    }
+  }
 }
 
 /* ---------- Medium: 640–1023 ---------- */

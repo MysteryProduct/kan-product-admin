@@ -3,11 +3,19 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { HelpProvider, useHelp } from "@/contexts/HelpContext";
 import { SidebarProvider } from "@/contexts/SidebarContext";
+import HelpPanel from "@/components/help/HelpPanel";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+import NoAccess from "@/components/layout/NoAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { canOpenStock, getMenuNamesFromPath, STOCK_MENUS } from "@/lib/permission-routes";
+
+/** The page's room beside the help panel; `data-help` lets a page lay out for a docked panel. */
+function PageArea({ children }: { children: React.ReactNode }) {
+  return <div className="ka-page-area" data-help={useHelp()?.open ? "open" : undefined}>{children}</div>;
+}
 
 export default function DashboardLayout({
   children,
@@ -79,11 +87,8 @@ export default function DashboardLayout({
           <Sidebar />
           <div className="flex flex-col flex-1 overflow-hidden">
             <Header />
-            <main className="flex-1 overflow-auto bg-[var(--color-bg-secondary)] p-6">
-              <div className="surface max-w-xl rounded-xl p-6">
-                <h2 className="mb-2 text-lg font-semibold text-[var(--color-text-primary)]">ไม่พบสิทธิ์การเข้าถึง</h2>
-                <p className="text-sm text-[var(--color-text-secondary)]">คุณไม่มีสิทธิ์ดูหน้านี้ กรุณาติดต่อผู้ดูแลระบบ</p>
-              </div>
+            <main className="flex-1 overflow-auto bg-[var(--color-bg-secondary)] ">
+              <NoAccess />
             </main>
           </div>
         </div>
@@ -94,15 +99,22 @@ export default function DashboardLayout({
   // ถ้า login แล้ว แสดงผล dashboard พร้อม header และ sidebar
   return (
     <SidebarProvider>
-      <div className="flex h-screen overflow-hidden bg-[var(--color-bg-secondary)]">
-        <Sidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <Header />
-          <main className="flex-1 overflow-auto bg-[var(--color-bg-secondary)]">
-            {children}
-          </main>
+      <HelpProvider>
+        <div className="flex h-screen overflow-hidden bg-[var(--color-bg-secondary)]">
+          <Sidebar />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <Header />
+            <div className="relative flex min-h-0 flex-1">
+              <PageArea>
+                <main className="flex-1 overflow-auto bg-[var(--color-bg-secondary)]">
+                  {children}
+                </main>
+              </PageArea>
+              <HelpPanel />
+            </div>
+          </div>
         </div>
-      </div>
+      </HelpProvider>
     </SidebarProvider>
   );
 }

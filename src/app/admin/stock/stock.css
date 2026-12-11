@@ -278,9 +278,30 @@
   .ka-stock .wt { flex: 1 1 100%; }
   .ka-stock .wk { flex: 1 1 220px; }
 }
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 1015px) {
+    .ka-stock .ovw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ka-stock .work { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 8px; }
+    .ka-stock .wt { flex: 1 1 100%; }
+    .ka-stock .wk { flex: 1 1 220px; }
+  }
+}
 @media (max-width: 1200px) {
   .ka-stock .tnum { font-size: 24px; line-height: 32px; }
   .ka-stock .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 936px) {
+    .ka-stock .tnum { font-size: 24px; line-height: 32px; }
+    .ka-stock .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+}
+/* Help docked beside the page (TASK-0416): the list reads as cards. */
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 1015px) {
+    .ka-page-area[data-help] .ka-stock .tw.list { display: none; }
+    .ka-page-area[data-help] .ka-stock .mlist { display: flex; }
+  }
 }
 @media (max-width: 1023px) {
   .ka-stock { padding: 20px 24px 32px; }

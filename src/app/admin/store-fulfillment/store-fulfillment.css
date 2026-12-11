@@ -394,4 +394,11 @@
     .ka-sf-tile, .ka-sf-tile__icon, .ka-sf-go, .ka-sf-parcel { transition: none; }
     .ka-sf-tile:hover, .ka-sf-tile:hover .ka-sf-tile__icon, tr:hover .ka-sf-go { transform: none; }
   }
+
+  /* Help docked beside the page (TASK-0416): labels stay on one line. */
+  @media (min-width: 1280px) {
+    @container ka-page (max-width: 936px) {
+      .ka-page-area[data-help] .ka-sf-tiles { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  }
 }

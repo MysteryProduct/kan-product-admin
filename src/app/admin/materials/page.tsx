@@ -376,6 +376,7 @@ export default function MaterialsPage() {
 
 				{loading && <LoadingSkeletonProps />}
 				<DataTable
+					cardsBesideHelp
 					data={materials?.data || []}
 					columns={columns}
 					keyField="material_id"

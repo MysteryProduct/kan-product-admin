@@ -734,6 +734,7 @@ export default function ProductsPage() {
         )}
 
         <DataTable
+          cardsBesideHelp
           data={pageProducts}
           columns={visibleColumns}
           keyField="product_id"

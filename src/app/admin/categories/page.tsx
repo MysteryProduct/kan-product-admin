@@ -174,7 +174,7 @@ export default function CategoryPage() {
                                     <th className="text-left px-2 sm:px-3 md:px-6 py-3 sm:py-4 text-[13px] sm:text-sm font-semibold text-[var(--ink)]">
                                         Category Name
                                     </th>
-                                    <th className="text-left px-2 sm:px-3 md:px-6 py-3 sm:py-4 text-[13px] sm:text-sm font-semibold text-[var(--ink)]">
+                                    <th className="whitespace-nowrap text-left px-2 sm:px-3 md:px-6 py-3 sm:py-4 text-[13px] sm:text-sm font-semibold text-[var(--ink)]">
                                         Size ที่เชื่อมโยง
                                     </th>
                                     <th className="text-left px-2 sm:px-3 md:px-6 py-3 sm:py-4 text-[13px] sm:text-sm font-semibold text-[var(--ink)] lg:w-50 md:w-40 ">Action</th>

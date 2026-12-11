@@ -1602,6 +1602,32 @@
     }
   }
 
+  /* ---------- Help docked beside the page (TASK-0416) ---------- */
+  @media (min-width: 1280px) {
+    @container ka-page (max-width: 1015px) {
+      .ka-page-area[data-help] .ka-pr-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ka-page-area[data-help] .ka-pr-grid:has(.ka-pr-opt) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ka-page-area[data-help] .ka-pr-tw {
+        display: none;
+      }
+      .ka-page-area[data-help] .ka-pr-mlist {
+        display: flex;
+      }
+    }
+    @container ka-page (max-width: 936px) {
+      .ka-page-area[data-help] .ka-pr-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ka-page-area[data-help] .ka-pr-aside {
+        position: static;
+      }
+    }
+  }
+
   /* ---------- Medium and below ---------- */
   @media (max-width: 1023px) {
     .ka-pr-stats {

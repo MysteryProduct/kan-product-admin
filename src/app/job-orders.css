@@ -583,3 +583,11 @@
   .ka-jo-form__acts { flex-direction: column-reverse; align-items: stretch; }
   .ka-jo-form__acts > .ka-btn, .ka-jo-form__acts > .ka-btn--primary { min-height: 48px; padding: 0 20px; font-size: 16px; }
 }
+
+/* Help docked beside the board (TASK-0416): a job number keeps one line. */
+@media (min-width: 1280px) {
+  @container ka-page (max-width: 1015px) {
+    .ka-page-area[data-help] .ka-jo-card__top { flex-wrap: wrap; }
+    .ka-page-area[data-help] .ka-jo-card__code { white-space: nowrap; }
+  }
+}

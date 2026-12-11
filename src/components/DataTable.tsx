@@ -7,7 +7,8 @@ import Button from '@/components/Button';
 import FilterChip from '@/components/FilterChip';
 import Popover from '@/components/Popover';
 import RowMenu, { type RowMenuItem } from '@/components/RowMenu';
-import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useIsPhone, useMediaQuery, usePageAtMost } from '@/hooks/useMediaQuery';
+import { useHelp } from '@/contexts/HelpContext';
 import { PaginationMeta } from '@/types/pagination';
 
 export interface DataTableColumn<T> {
@@ -64,6 +65,8 @@ export interface DataTableProps<T> {
   loading?: boolean;
   /** Below 640px rows become cards (default). `scroll` keeps the table and scrolls it sideways. */
   mobileLayout?: 'cards' | 'scroll';
+  /** A table too wide to sit beside the docked help panel: rows become cards while it is open. */
+  cardsBesideHelp?: boolean;
   /** The column that names a row on its card (a code or a name). Defaults to the first column. */
   cardTitleKey?: keyof T;
   /** Adds a "คอลัมน์" button that shows or hides columns. */
@@ -120,6 +123,7 @@ function DataTableInner<T>(
     selection,
     loading = false,
     mobileLayout = 'cards',
+    cardsBesideHelp = false,
     cardTitleKey,
     columnPicker = false,
     rowActions,
@@ -141,7 +145,11 @@ function DataTableInner<T>(
     const tableScrollRef = React.useRef<HTMLDivElement | null>(null);
 
     const isPhone = useIsPhone();
-    const isCards = isPhone && mobileLayout === 'cards';
+    const isWide = useMediaQuery('(min-width: 1280px)');
+    // 1176px is the page a 1440px screen gives these tables with help closed.
+    const narrowPage = usePageAtMost(1175);
+    const helpDocked = Boolean(useHelp()?.open) && isWide;
+    const isCards = mobileLayout === 'cards' && (isPhone || (helpDocked && cardsBesideHelp && narrowPage));
     const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(
       () => new Set(columns.filter((col) => col.defaultHidden).map((col) => String(col.key))),
     );

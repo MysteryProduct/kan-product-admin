@@ -43,6 +43,11 @@ export const adminMenu: AdminMenuSection[] = [
         icon: icon('M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'),
         href: '/admin/sales-dashboard',
       },
+      {
+        title: 'คู่มือการใช้งาน',
+        icon: icon('M12 6.5C10.5 5.3 8.4 4.8 4 5v13c4.4-.2 6.5.3 8 1.5 1.5-1.2 3.6-1.7 8-1.5V5c-4.4-.2-6.5.3-8 1.5Zm0 0v13'),
+        href: '/admin/manual',
+      },
     ],
   },
   {

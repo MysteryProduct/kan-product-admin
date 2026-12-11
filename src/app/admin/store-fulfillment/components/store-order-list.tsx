@@ -366,6 +366,7 @@ export default function StoreOrderList({
       ) : (
         <div className="ka-sf-flat ka-sf-list">
           <DataTable
+            cardsBesideHelp
             data={result?.data ?? []}
             columns={columns}
             keyField="storeOrderId"

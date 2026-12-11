@@ -40,6 +40,14 @@
     span.ka-cp-narrow { display: block; }
     a.ka-cp-narrow { display: inline-flex; margin-top: 4px; }
   }
+  @media (min-width: 1280px) {
+    @container ka-page (max-width: 1015px) {
+      .ka-cp-list th:nth-child(3), .ka-cp-list td:nth-child(3),
+      .ka-cp-list th:nth-child(6), .ka-cp-list td:nth-child(6) { display: none; }
+      span.ka-cp-narrow { display: block; }
+      a.ka-cp-narrow { display: inline-flex; margin-top: 4px; }
+    }
+  }
   /* Three tiles fit a phone side by side, so all three counts show without the parcel page's sideways strip. */
   @media (max-width: 767px) {
     .ka-cp-tiles { display: grid; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; overflow: visible; }

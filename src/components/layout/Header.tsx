@@ -8,6 +8,7 @@ import HeaderSearch from '@/components/layout/HeaderSearch';
 import Link from 'next/link';
 import { getMenuTrail } from '@/lib/admin-menu';
 import { useCurrentCrumb } from '@/lib/page-crumb';
+import HelpButton from '@/components/help/HelpButton';
 import NotificationPanel from '@/components/layout/NotificationPanel';
 import { summarizePending } from '@/components/dashboard/PendingWork';
 import { usePendingWork } from '@/hooks/usePendingWork';
@@ -48,6 +49,8 @@ export default function Header() {
       )}
 
       <HeaderSearch />
+
+      <HelpButton />
 
       <NotificationPanel urgent={summarizePending(pendingWork)?.urgent ?? 0} />
 

@@ -70,6 +70,7 @@ export default function ColumnMenu({
         <div
           id={panelId}
           role="group"
+          data-takes-esc=""
           aria-label="เลือกคอลัมน์ที่แสดง"
           className="ka-motion-enter absolute right-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-raise)]"
         >

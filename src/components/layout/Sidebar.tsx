@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useHelp } from '@/contexts/HelpContext';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePendingWork } from '@/hooks/usePendingWork';
@@ -32,10 +33,14 @@ export default function Sidebar() {
   const { isOpen, closeSidebar, compact } = useSidebar();
   // TASK-0210 v2: a page in split view asks for the 72px icon rail at 1024–1279px. A group
   // icon there opens the full menu over the page ("peek"); choosing a page closes it.
-  const railWidth = useMediaQuery('(min-width: 1024px) and (max-width: 1279px)');
+  const mediumWidth = useMediaQuery('(min-width: 1024px) and (max-width: 1279px)');
+  // The help panel needs the room at every desktop width (TASK-0416).
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const helpOpen = useHelp()?.open ?? false;
+  const railed = (compact && mediumWidth) || (helpOpen && desktop);
   const [peek, setPeek] = useState(false);
-  const rail = compact && railWidth && !peek;
-  const peeking = compact && railWidth && peek;
+  const rail = railed && !peek;
+  const peeking = railed && peek;
   useEffect(() => {
     if (!peeking) return;
     const onKey = (event: KeyboardEvent) => {
@@ -168,11 +173,11 @@ export default function Sidebar() {
 
   return (
     <>
-      <div className="ka-drawer-scrim" onClick={closeSidebar} aria-hidden="true" />
+      <div className="ka-drawer-scrim" data-takes-esc={desktop ? undefined : ''} onClick={closeSidebar} aria-hidden="true" />
       {peeking && (
         <>
           <div className="ka-rail-spacer" aria-hidden="true" />
-          <div className="ka-rail-scrim" onClick={() => setPeek(false)} aria-hidden="true" />
+          <div className="ka-rail-scrim" data-takes-esc="" onClick={() => setPeek(false)} aria-hidden="true" />
         </>
       )}
       <aside
