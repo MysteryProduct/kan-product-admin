@@ -72,6 +72,12 @@ export function orderOf(receipt: PaymentReceipt): SaleOrder | null {
 
 const EDITABLE_ORDER = ["approved", "partial", "paid", "partially_returned"];
 
+/** Why a receipt is kept as it is while its order is in one of these statuses. */
+const ORDER_LOCKS = new Map([
+  ["cancelled", "ใบสั่งขายของใบนี้ถูกยกเลิกแล้ว จึงแก้ไขหรือลบไม่ได้"],
+  ["pending", "ใบสั่งขายของใบนี้ยังไม่อนุมัติ จึงแก้ไขหรือลบไม่ได้"],
+]);
+
 /** R9: the API answers 400 when the order is in any other status. */
 export function canEditReceipt(receipt: PaymentReceipt): boolean {
   return (
@@ -81,8 +87,13 @@ export function canEditReceipt(receipt: PaymentReceipt): boolean {
   );
 }
 
+/** The API refuses to delete one whose order is cancelled or not yet approved (TASK-0422). */
 export function canDeleteReceipt(receipt: PaymentReceipt): boolean {
-  return receiptKind(receipt) === "regular" && !receipt.before_return;
+  return (
+    receiptKind(receipt) === "regular" &&
+    !receipt.before_return &&
+    !ORDER_LOCKS.has(receipt.saleOrder?.sale_order_status ?? "")
+  );
 }
 
 /** Why a receipt offers no edit or delete; the same words stand in its menu and on its page. */
@@ -97,7 +108,7 @@ export function lockNote(receipt: PaymentReceipt): string | undefined {
   if (kind === "store") return "ใบจากหน้าร้านออนไลน์ดูและพิมพ์ได้เท่านั้น";
   if (receipt.before_return)
     return "ใบนี้รับเงินไว้ก่อนการคืนสินค้า จึงแก้ไขหรือลบไม่ได้";
-  return undefined;
+  return ORDER_LOCKS.get(receipt.saleOrder?.sale_order_status ?? "");
 }
 
 /** The longer words of `DetailVariants`, for the note on a receipt's own page. */

@@ -11,7 +11,7 @@ const path = process.env.RECEIPT_DISPLAY || join(here, '../src/app/admin/payment
 const { outputText } = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } });
 const stub = `data:text/javascript,${encodeURIComponent('export const formatBaht = String, payable = (o) => o.sale_order_subtotal, valueKept = (o) => o.value_kept, paymentState = () => null;')}`;
 const code = outputText.replace('@/app/admin/sale-orders/lib/so-display', stub);
-const { customerOf, netAfter, owedAfter } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+const { canDeleteReceipt, canEditReceipt, customerOf, editLock, lockNote, netAfter, owedAfter, pageLockNote } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
 
 const receipt = (id, code, date, amount) => ({ payment_receipt_id: id, payment_receipt_code: code, payment_date: date, amount_paid: amount });
 const paid = receipt('a', 'RE1', '2026-10-01', '1000.00');
@@ -51,4 +51,22 @@ test('TASK-0421: the printed balance counts the goods returned, and a receipt fr
   assert.equal(owedAfter(late, [early, back, late]), 0);
   // A second return later: what the order was worth between the two is not known, so nothing is stated.
   assert.equal(owedAfter({ ...late, before_return: true }, [early, back, late]), null);
+});
+
+test('TASK-0422: a receipt of a cancelled or unapproved order offers no edit or delete and says why', () => {
+  const of = (status, more) => ({ ...receipt('a', 'RE1', '2026-12-11', '100.00'), payment_receipt_type: 'partial', saleOrder: { sale_order_status: status }, ...more });
+  for (const [status, reason] of [
+    ['cancelled', 'ใบสั่งขายของใบนี้ถูกยกเลิกแล้ว จึงแก้ไขหรือลบไม่ได้'],
+    ['pending', 'ใบสั่งขายของใบนี้ยังไม่อนุมัติ จึงแก้ไขหรือลบไม่ได้'],
+  ]) {
+    assert.deepEqual([canEditReceipt(of(status)), canDeleteReceipt(of(status))], [false, false], status);
+    for (const say of [lockNote, pageLockNote, editLock]) assert.equal(say(of(status)), reason);
+  }
+  for (const status of ['approved', 'partial', 'paid', 'partially_returned']) {
+    assert.deepEqual([canEditReceipt(of(status)), canDeleteReceipt(of(status))], [true, true], status);
+    for (const say of [lockNote, pageLockNote]) assert.equal(say(of(status)), undefined);
+  }
+  // A receipt that was locked already keeps its own reason.
+  assert.match(lockNote(of('cancelled', { custom_linked: true })), /Custom/);
+  assert.match(lockNote(of('cancelled', { gateway_reference: 'chrg_1' })), /หน้าร้านออนไลน์/);
 });
