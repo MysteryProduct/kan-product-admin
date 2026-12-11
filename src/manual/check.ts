@@ -1,16 +1,17 @@
-import { GUIDE_PAGES, OVERVIEW_PAGE, type GuidePage } from './guides';
+import { GUIDE_PAGES, guideMenus, OVERVIEW_PAGE, type GuidePage } from './guides';
 import type { ManualArticle } from './types';
 
 export interface ManualFacts {
   pages?: GuidePage[];
-  menuOfPath: (path: string) => string | null;
+  /** The menus that open a path: any one of them is enough. Empty for an ungated path. */
+  menusOfPath: (path: string) => string[];
   fileExists: (src: string) => boolean;
   /** Whether the app has this route; `*` stands for a dynamic segment. */
   routeExists: (path: string) => boolean;
 }
 
 /** Every mistake in the manual's content, each naming its article or page. Used by the test only. */
-export function manualMistakes(articles: ManualArticle[], { pages = GUIDE_PAGES, menuOfPath, fileExists, routeExists }: ManualFacts): string[] {
+export function manualMistakes(articles: ManualArticle[], { pages = GUIDE_PAGES, menusOfPath, fileExists, routeExists }: ManualFacts): string[] {
   const mistakes: string[] = [];
   const ids = new Set(articles.map((article) => article.id));
   const keys = new Set([OVERVIEW_PAGE, ...pages.map((page) => page.key)]);
@@ -26,9 +27,10 @@ export function manualMistakes(articles: ManualArticle[], { pages = GUIDE_PAGES,
   });
 
   for (const page of pages) {
-    const menu = menuOfPath(page.path);
-    if (menu === null || !routeExists(page.path)) mistakes.push(`${page.key}: unknown route "${page.path}"`);
-    else if (menu !== page.menu) mistakes.push(`${page.key}: menu "${page.menu}" but the route checks "${menu}"`);
+    const menus = guideMenus(page).join(', ');
+    const checked = menusOfPath(page.path).join(', ');
+    if (!checked || !routeExists(page.path)) mistakes.push(`${page.key}: unknown route "${page.path}"`);
+    else if (menus !== checked) mistakes.push(`${page.key}: menu "${menus}" but the route checks "${checked}"`);
     for (const [route, id] of Object.entries(page.articleRoutes ?? {})) {
       if (!route.startsWith(`${page.path}/`) || !routeExists(route)) mistakes.push(`${page.key}: unknown route "${route}"`);
       if (!ids.has(id)) mistakes.push(`${page.key}: route opens unknown article "${id}"`);

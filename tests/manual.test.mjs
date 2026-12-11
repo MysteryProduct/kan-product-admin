@@ -9,8 +9,8 @@ const load = sourceLoader({ 'react/jsx-runtime': { jsx: () => null, jsxs: () => 
 const { articles } = load('src/manual/content.ts');
 const { manualMistakes } = load('src/manual/check.ts');
 const { GUIDE_PAGES, guideFor } = load('src/manual/guides.ts');
-const { articleGroups, articlesOn, canReadArticle, searchArticles } = load('src/manual/library.ts');
-const { getMenuNameFromPath, getMenuNamesFromPath } = load('src/lib/permission-routes.ts');
+const { articleGroups, articlesOn, canReadArticle, readableGuide, searchArticles } = load('src/manual/library.ts');
+const { getMenuNamesFromPath, STOCK_MENUS } = load('src/lib/permission-routes.ts');
 const { adminMenu, getMenuTrail } = load('src/lib/admin-menu.tsx');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +24,7 @@ const routes = new Set(
 );
 const facts = {
   routeExists: (route) => routes.has(route),
-  menuOfPath: getMenuNameFromPath,
+  menusOfPath: getMenuNamesFromPath,
   fileExists: (src) => fs.existsSync(path.join(root, 'public', src)),
 };
 // Arrays made inside the loader's VM have another Array prototype.
@@ -50,6 +50,9 @@ test('each kind of broken content is reported with its article or page', () => {
   const [page, ...rest] = plain(GUIDE_PAGES);
   assert.deepEqual(mistakes(articles, [{ ...page, path: '/admin/none', articleRoutes: {} }, ...rest]), [`${page.key}: unknown route "/admin/none"`]);
   assert.deepEqual(mistakes(articles, [{ ...page, menu: 'colors' }, ...rest]), [`${page.key}: menu "colors" but the route checks "sale_orders"`]);
+  assert.deepEqual(mistakes(articles, plain(GUIDE_PAGES).map((item) => (item.key === 'stock' ? { ...item, menu: STOCK_MENUS[0] } : item))), [
+    `stock: menu "${STOCK_MENUS[0]}" but the route checks "${STOCK_MENUS.join(', ')}"`,
+  ]);
   assert.deepEqual(
     mistakes(articles, [{ ...page, articleRoutes: { [`${page.path}/new`]: 'none' } }, ...rest]),
     [`${page.key}: route opens unknown article "none"`],
@@ -71,6 +74,10 @@ test('a create page opens on its article, other pages on the list, pages without
   assert.equal(guideFor('/admin/sale-orders/new').articleId, 'sale-order-create');
   assert.equal(guideFor('/admin/sale-orders').articleId, null);
   assert.equal(guideFor('/admin/sale-orders/12/edit').page.key, 'sale-orders');
+  for (const path of ['/admin/stock', '/admin/stock/product/12']) {
+    assert.equal(guideFor(path).page.key, 'stock');
+    assert.equal(guideFor(path).articleId, null);
+  }
   assert.equal(guideFor('/admin/sale-orders-old'), null);
   assert.equal(guideFor('/admin/employees'), null);
 });
@@ -84,6 +91,20 @@ test('articles follow the menu permission of their own page', () => {
   assert.ok(!ids(articlesOn(readable, 'sale-orders')).includes('receive-payment'));
   assert.ok(!ids(searchArticles(readable, 'รับชำระเงิน')).includes('receive-payment'));
   assert.ok(canReadArticle({ ...first, page: 'overview' }, () => false));
+});
+
+test('viewing any one of the stock page menus gives its article; none of them does not', () => {
+  const readable = (menus) => ids(articlesOn(articles.filter((article) => canReadArticle(article, (menu) => menus.includes(menu))), 'stock'));
+  for (const menu of ['stock_material', 'stock_product', 'store_fulfillment']) assert.deepEqual(readable([menu]), ['stock-view'], menu);
+  assert.deepEqual(readable(['products', 'materials', 'sale_orders']), []);
+});
+
+test('a page has help only for those who may read its articles; add on stock alone opens the page without it', () => {
+  const allow = (...granted) => (menu, action) => granted.includes(`${menu}:${action}`);
+  for (const menu of STOCK_MENUS) assert.equal(readableGuide('/admin/stock', allow(`${menu}:view`)).page.key, 'stock', menu);
+  assert.equal(readableGuide('/admin/stock', allow('stock_material:add', 'stock_product:add')), null);
+  assert.equal(readableGuide('/admin/sale-orders/new', allow('sale_orders:view')).articleId, 'sale-order-create');
+  assert.equal(readableGuide('/admin/employees', () => true), null);
 });
 
 test('search reads titles first, then steps without their label marks', () => {

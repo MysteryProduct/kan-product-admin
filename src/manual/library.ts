@@ -1,13 +1,21 @@
-import { GUIDE_PAGES, guidePage, OVERVIEW_PAGE } from './guides';
+import { GUIDE_PAGES, guideFor, guideMenus, guidePage, OVERVIEW_PAGE, type Guide, type GuidePage } from './guides';
 import type { ManualArticle } from './types';
 
 type Can = (menu: string, action: 'view') => boolean;
+
+const canReadPage = (page: GuidePage, can: Can) => guideMenus(page).some((menu) => can(menu, 'view'));
+
+/** The help for an Admin path, or null when the page has none this person may read. */
+export function readableGuide(pathname: string, can: Can): Guide | null {
+  const guide = guideFor(pathname);
+  return guide && canReadPage(guide.page, can) ? guide : null;
+}
 
 /** An article follows its page's menu permission; overview articles are for everyone signed in. */
 export function canReadArticle(article: ManualArticle, can: Can): boolean {
   if (article.page === OVERVIEW_PAGE) return true;
   const page = guidePage(article.page);
-  return Boolean(page && can(page.menu, 'view'));
+  return Boolean(page && canReadPage(page, can));
 }
 
 export const plainText = (text: string) => text.replaceAll('**', '');

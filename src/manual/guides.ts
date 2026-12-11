@@ -1,3 +1,5 @@
+import { STOCK_MENUS } from '@/lib/permission-routes';
+
 /**
  * The Admin pages that have help. This small list loads with every page; the articles do not
  * (see `useManual`). Add a page here when it gets its first article.
@@ -6,8 +8,8 @@ export interface GuidePage {
   key: string;
   title: string;
   path: string;
-  /** The menu permission that shows this page's articles. */
-  menu: string;
+  /** The menu permission that shows this page's articles; of a list, any one is enough. */
+  menu: string | string[];
   /** Routes under `path` that open on one article; `*` stands for one path segment. */
   articleRoutes?: Record<string, string>;
 }
@@ -35,6 +37,12 @@ export const GUIDE_PAGES: GuidePage[] = [
     title: 'ผลิตสินค้า',
     path: '/admin/job-orders',
     menu: 'job_orders',
+  },
+  {
+    key: 'stock',
+    title: 'สต็อก',
+    path: '/admin/stock',
+    menu: STOCK_MENUS,
   },
   {
     key: 'store-fulfillment',
@@ -92,6 +100,8 @@ export const GUIDE_PAGES: GuidePage[] = [
     menu: 'bank_accounts',
   },
 ];
+
+export const guideMenus = (page: GuidePage): string[] => (Array.isArray(page.menu) ? page.menu : [page.menu]);
 
 export const guidePage = (key: string): GuidePage | undefined => GUIDE_PAGES.find((page) => page.key === key);
 

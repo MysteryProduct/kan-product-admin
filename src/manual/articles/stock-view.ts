@@ -3,7 +3,7 @@ import type { ManualArticle } from '../types';
 const article: ManualArticle = {
   id: 'stock-view',
   title: 'ดูสต็อกและเปิดล็อตขาย',
-  page: 'products',
+  page: 'stock',
   kind: 'task',
   requires: [
     { text: 'งานผลิตแบบ ขายบน Website ที่ผลิตเสร็จแล้ว', article: 'job-order-finish' },
