@@ -35,7 +35,3 @@ export interface ApiSupplierResponse {
     meta: PaginationMeta;
 }
 
-export interface ApiSupplierWithPaymentResponse {
-    data: SupplierWithPayment[];
-    meta: PaginationMeta;
-}

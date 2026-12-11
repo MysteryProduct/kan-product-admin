@@ -4,8 +4,6 @@ import {
     SupplierUpdate,
     SupplierWithPayment, 
     ApiSupplierResponse, 
-    ApiSupplierWithPaymentResponse, 
-    Payment 
 } from '@/types/supplier';
 import { VatType } from '@/lib/vat';
 
@@ -65,29 +63,6 @@ export default class SupplierModel {
             return response.data;
         } catch (error) {
             console.error('Error fetching suppliers:', error);
-            throw error;
-        }
-    };
-
-    /**
-     * Get all suppliers with their payment information
-     */
-    getSuppliersWithPayments = async (
-        page: number = 1,
-        limit: number = 10,
-        search?: string
-    ): Promise<ApiSupplierWithPaymentResponse> => {
-        try {
-            const response = await axiosInstance.get<ApiSupplierWithPaymentResponse>('/supplier/with-payments/', {
-                params: {
-                    page,
-                    limit,
-                    ...(search && { search }),
-                },
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching suppliers with payments:', error);
             throw error;
         }
     };
@@ -155,63 +130,6 @@ export default class SupplierModel {
             await axiosInstance.delete(`/supplier/${supplier_id}`);
         } catch (error) {
             console.error('Error deleting supplier:', error);
-            throw error;
-        }
-    };
-
-    /**
-     * Get payment information for a specific supplier
-     */
-    getSupplierPayments = async (supplier_id: string): Promise<Payment[]> => {
-        try {
-            const response = await axiosInstance.get<Payment[]>(`/supplier/${supplier_id}/payments`);
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching supplier payments:', error);
-            throw error;
-        }
-    };
-
-    /**
-     * Add payment information to a supplier
-     */
-    addSupplierPayment = async (supplier_id: string, paymentData: Omit<Payment, 'supplier_id'>): Promise<Payment> => {
-        try {
-            const response = await axiosInstance.post<Payment>(
-                `/supplier/${supplier_id}/payments`, 
-                paymentData
-            );
-            return response.data;
-        } catch (error) {
-            console.error('Error adding supplier payment:', error);
-            throw error;
-        }
-    };
-
-    /**
-     * Update payment information for a supplier
-     */
-    updateSupplierPayment = async (supplier_id: string, payment_id: string, paymentData: Partial<Payment>): Promise<Payment> => {
-        try {
-            const response = await axiosInstance.patch<Payment>(
-                `/supplier/${supplier_id}/payments/${payment_id}`, 
-                paymentData
-            );
-            return response.data;
-        } catch (error) {
-            console.error('Error updating supplier payment:', error);
-            throw error;
-        }
-    };
-
-    /**
-     * Delete payment information for a supplier
-     */
-    deleteSupplierPayment = async (supplier_id: string, payment_id: string): Promise<void> => {
-        try {
-            await axiosInstance.delete(`/supplier/${supplier_id}/payments/${payment_id}`);
-        } catch (error) {
-            console.error('Error deleting supplier payment:', error);
             throw error;
         }
     };
