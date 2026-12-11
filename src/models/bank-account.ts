@@ -43,15 +43,6 @@ class BankAccountModel {
     }
   }
 
-  async getBankAccountById(id: string): Promise<BankAccount> {
-    try {
-      const response = await axiosInstance.get<BankAccount | SingleBankAccountResponse>(`/bank-account/${id}`);
-      return unwrapBankAccount(response.data);
-    } catch (error) {
-      throw error;
-    }
-  }
-
   async createBankAccount(data: CreateBankAccountDto): Promise<BankAccount> {
     try {
       const response = await axiosInstance.post<BankAccount | SingleBankAccountResponse>('/bank-account', data);
