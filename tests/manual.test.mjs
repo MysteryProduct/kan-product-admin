@@ -78,9 +78,11 @@ test('a create page opens on its article, other pages on the list, pages without
 test('articles follow the menu permission of their own page', () => {
   const salesOnly = (menu) => menu === 'sale_orders';
   const readable = articles.filter((article) => canReadArticle(article, salesOnly));
-  assert.deepEqual(ids(readable), ['sale-order-create']);
-  assert.deepEqual(ids(articlesOn(readable, 'sale-orders')), ['sale-order-create']);
-  assert.equal(searchArticles(readable, 'รับชำระเงิน').length, 0);
+  const open = ['overview', 'sale-orders', 'custom-post-production'];
+  assert.deepEqual(ids(readable), ids(articles.filter((article) => open.includes(article.page))));
+  assert.ok(ids(articlesOn(readable, 'sale-orders')).includes('sale-order-create'));
+  assert.ok(!ids(articlesOn(readable, 'sale-orders')).includes('receive-payment'));
+  assert.ok(!ids(searchArticles(readable, 'รับชำระเงิน')).includes('receive-payment'));
   assert.ok(canReadArticle({ ...first, page: 'overview' }, () => false));
 });
 

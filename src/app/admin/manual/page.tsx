@@ -10,8 +10,8 @@ import { useManual } from '@/manual/useManual';
 /** The sales flow; a card links to its article once that article exists and this employee may read it. */
 const FLOW = [
   { title: 'ผลิตสินค้า', result: 'ได้สินค้าพร้อมขาย', article: 'job-order-create' },
-  { title: 'สร้างใบสั่งขาย', result: 'จองสินค้า', article: 'sale-order-create' },
-  { title: 'อนุมัติ', result: 'ตัดสต็อก', article: 'sale-order-approve' },
+  { title: 'สร้างใบสั่งขาย', result: 'กันสินค้าไว้', article: 'sale-order-create' },
+  { title: 'อนุมัติ', result: 'ยืนยันการขาย', article: 'sale-order-approve' },
   { title: 'รับชำระเงิน', result: 'ออกใบเสร็จ', article: 'receive-payment' },
 ];
 const SETUP_ARTICLE = 'setup-order';
