@@ -509,7 +509,6 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
           title={`ยกเลิก ${code}: ${cancelEffect}`}
           onClose={() => setRejecting(false)}
           onConfirm={async (reason) => {
-            // The same call as DocumentCancellationAction: POST /purchase-receipt/{id}/reject.
             await axiosInstance.post(`/purchase-receipt/${id}/reject`, { reason });
             toast({ message: `ยกเลิกใบรับสินค้า ${code} แล้ว`, tone: 'success' });
             focusNext.current = 'rejected';
