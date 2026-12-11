@@ -105,8 +105,8 @@ export function useReceiptForm({ mode, order, receipt }: Options) {
     mode === 'edit' && receipt ? toDateInputValue(receipt.entry_date) : todayLocalIso(),
   );
   const [detail, setDetailState] = useState(() => (mode === 'edit' ? receipt?.purchase_receipt_detail ?? '' : ''));
-  const orderVat: VatType = unregistered ? 'none' : source.vat_type || source.supplier?.vat_type || 'none';
-  const [vatType, setVatTypeState] = useState<VatType>(() => (mode === 'edit' && receipt?.vat_type ? receipt.vat_type : orderVat));
+  const orderVat: VatType = unregistered ? 'none' : source.vat_type || 'none';
+  const [vatType, setVatTypeState] = useState<VatType>(() => (mode === 'edit' && !unregistered && receipt?.vat_type ? receipt.vat_type : orderVat));
   const [lines, setLines] = useState<ReceiptLineDraft[]>(() => buildLines(order, receipt, mode));
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<ReceiptFieldErrors>({});

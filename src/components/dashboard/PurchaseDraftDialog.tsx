@@ -10,7 +10,7 @@ import MaterialModel from "@/models/material";
 import PurchaseOrderModel from "@/models/purchase-order";
 import SupplierModel from "@/models/supplier";
 import { ProductUnitModel } from "@/models/product-unit";
-import { calculateVatSummary, type VatType } from "@/lib/vat";
+import { calculateVatSummary, supplierVatType } from "@/lib/vat";
 import useVatRate from "@/hooks/useVatRate";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { Material } from "@/types/material";
@@ -72,7 +72,7 @@ export default function PurchaseDraftDialog({ isOpen, onClose, materials }: Purc
   const quantity = Number(qty);
   const price = Number(material?.material_price ?? 0);
   const supplier = suppliers.find((item) => item.supplier_id === supplierId);
-  const vatType = (supplier?.vat_type ?? "none") as VatType;
+  const vatType = supplierVatType(supplier?.is_vat_register) ?? "none";
   const summary = calculateVatSummary(Number.isInteger(quantity) && quantity > 0 ? quantity * price : 0, vatType, vatRate);
   const name = materials.find((item) => item.material_id === materialId)?.material_name ?? material?.material_name ?? "";
 

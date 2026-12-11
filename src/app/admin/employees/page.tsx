@@ -160,6 +160,8 @@ export default function EmployeesPage() {
             render: (_: unknown, row: Employee) => {
               const disabled = !!row.employee_disabled_at;
               const isOwn = row.employee_id === user?.employee_id;
+              // Holding someone's account is holding their rights; the API refuses it too (TASK-0428).
+              const mayControl = isOwn || canAssignLicense;
               return (
                 <div className="flex flex-wrap items-center gap-1">
                   <button
@@ -170,18 +172,20 @@ export default function EmployeesPage() {
                   >
                     แก้ไข
                   </button>
-                  <button
-                    type="button"
-                    className="ka-btn"
-                    onClick={() => setEmployeeForPassword(row)}
-                    aria-label={`ตั้งรหัสผ่านใหม่ ${row.employee_username}`}
-                  >
-                    ตั้งรหัสผ่านใหม่
-                  </button>
+                  {mayControl && (
+                    <button
+                      type="button"
+                      className="ka-btn"
+                      onClick={() => setEmployeeForPassword(row)}
+                      aria-label={`ตั้งรหัสผ่านใหม่ ${row.employee_username}`}
+                    >
+                      ตั้งรหัสผ่านใหม่
+                    </button>
+                  )}
                   {isOwn && !disabled ? (
                     // Disabling one's own account would lock the admin out, so the API refuses it too.
                     <span className="text-sm text-[var(--ink-muted)]">บัญชีของคุณ</span>
-                  ) : (
+                  ) : mayControl ? (
                     <button
                       type="button"
                       className="ka-btn"
@@ -190,7 +194,7 @@ export default function EmployeesPage() {
                     >
                       {disabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
                     </button>
-                  )}
+                  ) : null}
                 </div>
               );
             },

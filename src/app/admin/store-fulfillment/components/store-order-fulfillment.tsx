@@ -28,6 +28,7 @@ import CreateParcelModal from "./create-parcel-modal";
 import ParcelCard from "./parcel-card";
 import PickupWork, { PickupFollowUpCards, PickupWindow, usePickupAction } from "./pickup-card";
 import CancellationCard from "./cancellation-card";
+import LatePaymentCard from "./late-payment-card";
 import DeliveryConversionCard from "./delivery-conversion-card";
 import TaxInvoiceCard from "./tax-invoice-card";
 import ReturnCard from "./return-card";
@@ -339,8 +340,12 @@ export default function StoreOrderFulfillment({
               </div>
             )}
           </dl>
-          {isPickup && !paid && (
-            <p className="ka-sf-sub">คำสั่งซื้อยังไม่ชำระเงิน จึงยังแจ้งพร้อมรับหรือส่งมอบไม่ได้</p>
+          {isPickup && !paid && !cancellationAt && (
+            <p className="ka-sf-sub">
+              {order.status === "awaiting_review"
+                ? "รอร้านตัดสินใจเรื่องการชำระเงิน จึงยังแจ้งพร้อมรับหรือส่งมอบไม่ได้"
+                : "คำสั่งซื้อยังไม่ชำระเงิน จึงยังแจ้งพร้อมรับหรือส่งมอบไม่ได้"}
+            </p>
           )}
           {/* D6 ข: an order not paid yet has no work box; where it stands stays in its header. */}
           {isDelivery && !paid && !cancellationAt && <StepBars steps={steps} brief={phone} />}
@@ -365,6 +370,13 @@ export default function StoreOrderFulfillment({
         )}
 
         {(work === "cancel" || work === "refund") && cancellationCard(false)}
+        {work === "late" && (
+          <LatePaymentCard
+            storeOrderId={order.storeOrderId}
+            saleOrderCode={order.saleOrderCode}
+            onDecided={(decision) => saved(decision === "refund" ? "cancellation" : "header")}
+          />
+        )}
         {deliveryWork}
         {(work === "pickup-ready" || work === "pickup-handover") && (
           <PickupWork kind={work} storeOrderId={order.storeOrderId} action={pickupAction} />

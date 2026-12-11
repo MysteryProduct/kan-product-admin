@@ -388,3 +388,17 @@ test('TASK-0412 R4: the approval prints only while the receipt stands approved; 
   const menuPrint = nodesOf(pending, 'menu')[0].props.items.find((item) => item.label === 'พิมพ์');
   assert.equal(menuPrint.disabled, true);
 });
+
+test('TASK-0425: a receipt an invoice refers to offers no cancel and names the invoices; the rest still do', () => {
+  const labels = (tree) => (only(tree, 'menu')?.props.items ?? []).map((item) => item.label);
+  const blocked = detailPage({ status: 'approved', patch: { invoice_codes: ['IS1', 'IS2'] } }).draw();
+  assert.ok(!labels(blocked).includes('ยกเลิกเอกสาร'));
+  assert.match(words(blocked), /ยกเลิกเอกสารไม่ได้มีใบชำระหนี้ IS1, IS2/);
+  for (const patch of [{}, { invoice_codes: [] }]) {
+    const free = detailPage({ status: 'approved', patch }).draw();
+    assert.ok(labels(free).includes('ยกเลิกเอกสาร'));
+    assert.doesNotMatch(words(free), /ยกเลิกเอกสารไม่ได้/);
+  }
+  const cancelled = detailPage({ status: 'rejected', patch: { invoice_codes: ['IS1'] } }).draw();
+  assert.doesNotMatch(words(cancelled), /ยกเลิกเอกสารไม่ได้/);
+});

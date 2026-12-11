@@ -43,13 +43,19 @@ export function lineTotal(line: PurchaseOrderItem): number {
   return Number(line.purchase_order_list_total) || Number(line.purchase_order_list_qty) * Number(line.purchase_order_list_price);
 }
 
+/** The rate an order was saved with; one saved before the API kept it uses today's setting. */
+export function orderVatRate(order: PurchaseOrder, fallbackRate: number): number {
+  const saved = Number(order.vat_rate);
+  return order.vat_rate !== null && order.vat_rate !== undefined && Number.isFinite(saved) ? saved : fallbackRate;
+}
+
 /**
  * The API saves `purchase_order_total` as the sum of the lines before VAT and works VAT out from it,
  * so the screen does the same with the shared calculateVatSummary.
  */
-export function orderVatSummary(order: PurchaseOrder, vatRate: number): VatSummary {
+export function orderVatSummary(order: PurchaseOrder, fallbackRate: number): VatSummary {
   const base = Number(order.purchase_order_total) || orderLines(order).reduce((sum, line) => sum + lineTotal(line), 0);
-  return calculateVatSummary(base, (order.vat_type || 'none') as VatType, vatRate);
+  return calculateVatSummary(base, (order.vat_type || 'none') as VatType, orderVatRate(order, fallbackRate));
 }
 
 const moneyFormat = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

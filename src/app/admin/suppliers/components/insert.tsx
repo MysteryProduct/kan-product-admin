@@ -1,10 +1,10 @@
 'use client';
 import { useState, useCallback } from 'react';
-import { SupplierWithPayment, Payment } from '@/types/supplier';
+import { Payment } from '@/types/supplier';
 import SupplierModel, { CreateSupplierDto } from '@/models/supplier';
 import Modal from '@/components/Modal';
 import ActionResultDialog from '@/components/ActionResultDialog';
-import { VAT_TYPE_OPTIONS } from '@/lib/vat';
+import { SUPPLIER_VAT_OPTIONS } from '@/lib/vat';
 import CustomSelect from '@/components/CustomSelect';
 
 interface SupplierInsertFormProps {
@@ -14,14 +14,13 @@ interface SupplierInsertFormProps {
 }
 
 export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: SupplierInsertFormProps) {
-    const [formData, setFormData] = useState<Omit<SupplierWithPayment, 'payments'>>({
-        supplier_id: '',
+    const [formData, setFormData] = useState({
         supplier_name: '',
         supplier_contact: '',
         supplier_address: '',
         supplier_phone: '',
         tax_id: '',
-        vat_type: 'none',
+        vat_registered: '',
     });
 
     const [payments, setPayments] = useState<Omit<Payment, 'supplier_id'>[]>([{
@@ -65,6 +64,10 @@ export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: Suppl
             newErrors.tax_id = 'Tax ID must be 13 digits';
         }
 
+        if (!formData.vat_registered) {
+            newErrors.vat_registered = 'กรุณาเลือกการจด VAT';
+        }
+
         // Payment validation - must have at least 1 payment
         if (payments.length === 0) {
             newErrors.payments = 'At least one payment method is required';
@@ -106,7 +109,7 @@ export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: Suppl
                 supplier_address: formData.supplier_address,
                 supplier_phone: formData.supplier_phone,
                 tax_id: formData.tax_id,
-                vat_type: formData.vat_type || 'none',
+                is_vat_register: formData.vat_registered === 'true',
                 payments: payments.map(payment => ({
                     account_name: payment.account_name,
                     account_number: payment.account_number,
@@ -119,13 +122,12 @@ export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: Suppl
 
             // Reset form
             setFormData({
-                supplier_id: '',
                 supplier_name: '',
                 supplier_contact: '',
                 supplier_address: '',
                 supplier_phone: '',
                 tax_id: '',
-                vat_type: 'none',
+                vat_registered: '',
             });
             setPayments([{
                 account_name: '',
@@ -305,17 +307,23 @@ export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: Suppl
                                         <svg className="w-4 h-4 text-[var(--ink-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .672-3 1.5S10.343 11 12 11s3 .672 3 1.5S13.657 14 12 14s-3 .672-3 1.5S10.343 17 12 17m0-9v9" />
                                         </svg>
-                                        <span>รูปแบบ VAT</span>
+                                        <span>การจด VAT <span className="text-[var(--danger)]">*</span></span>
                                     </span>
                                 </label>
                                 <CustomSelect
-                                  value={formData.vat_type || 'none'}
-                                  onChange={(value) => setFormData((prev) => ({
-                                            ...prev,
-                                            vat_type: value as SupplierWithPayment['vat_type'],
-                                        }))}
-                                  options={VAT_TYPE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+                                  value={formData.vat_registered}
+                                  onChange={(value) => {
+                                    setFormData((prev) => ({ ...prev, vat_registered: value }));
+                                    setErrors((prev) => ({ ...prev, vat_registered: '' }));
+                                  }}
+                                  options={SUPPLIER_VAT_OPTIONS}
+                                  aria-label="การจด VAT"
+                                  aria-invalid={Boolean(errors.vat_registered)}
+                                  placeholder="เลือก…"
                                 />
+                                {errors.vat_registered && (
+                                    <p className="text-[var(--danger)] text-sm" role="alert">{errors.vat_registered}</p>
+                                )}
                             </div>
                             <div className="space-y-2">
                                 <label className="block text-sm font-semibold text-[var(--ink)] mb-2">

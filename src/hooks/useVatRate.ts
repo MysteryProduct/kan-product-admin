@@ -12,8 +12,7 @@ export default function useVatRate(initialVatRate: number = DEFAULT_VAT_RATE_PER
 
     const loadVatRate = async () => {
       try {
-        const settings = await settingsModel.getSettings();
-        const parsedVatRate = Number(settings?.vat_rate);
+        const parsedVatRate = Number(await settingsModel.getVatRate());
         const nextVatRate = Number.isFinite(parsedVatRate)
           ? parsedVatRate
           : DEFAULT_VAT_RATE_PERCENT;

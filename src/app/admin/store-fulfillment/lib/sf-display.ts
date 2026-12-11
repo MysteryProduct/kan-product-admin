@@ -16,6 +16,8 @@ export type SfWork =
   | 'cancel'
   /** An approved one: its card, with the refund, takes the work box's place (D6 จ). */
   | 'refund'
+  /** Paid after its time ran out: send the goods or return the money (TASK-0423). */
+  | 'late'
   /** A paid delivery order: parcels recorded so far and the button for the next (R3). */
   | 'delivery'
   /** A paid pickup order not yet announced as ready (D6 ค). */
@@ -38,6 +40,7 @@ export function workKind(order: OrderShape, can: SfPermissions): SfWork | null {
   const cancellation = order.cancellation?.status;
   if (cancellation === 'pending') return 'cancel';
   if (cancellation === 'approved') return 'refund';
+  if (order.status === 'awaiting_review') return can.canEdit ? 'late' : null;
   if (order.status !== 'paid') return null;
   if (order.fulfillmentMethod === 'delivery') return 'delivery';
   if (order.fulfillmentMethod !== 'pickup' || !order.pickup || !can.canEdit) return null;

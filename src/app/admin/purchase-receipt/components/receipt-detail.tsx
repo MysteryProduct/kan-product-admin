@@ -191,7 +191,9 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
   const more: RowMenuItem[] = [];
   if (status === 'pending') more.push({ label: 'พิมพ์', onSelect: print, disabled: !sheetReady });
   if (status === 'pending' && canDelete) more.push({ label: 'ลบ', icon: 'delete', tone: 'danger', onSelect: () => setConfirmDelete(true) });
-  if ((status === 'pending' || status === 'approved') && canReject) {
+  const cancellable = (status === 'pending' || status === 'approved') && canReject;
+  const invoiceCodes = receipt.invoice_codes ?? [];
+  if (cancellable && invoiceCodes.length === 0) {
     more.push({ label: 'ยกเลิกเอกสาร', icon: 'cancel', tone: 'danger', onSelect: () => setRejecting(true) });
   }
 
@@ -332,6 +334,18 @@ export default function ReceiptDetail({ receipt, order, onChanged }: Props) {
           </div>
         </dl>
       </section>
+
+      {cancellable && invoiceCodes.length > 0 && (
+        <div className="ka-banner ka-po-cancelled ka-po-noprint" role="note">
+          <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01" />
+          </svg>
+          <span>
+            <strong>ยกเลิกเอกสารไม่ได้</strong>
+            <span className="ka-po-cancelled__why">มีใบชำระหนี้ {invoiceCodes.join(', ')} ต้องลบก่อน</span>
+          </span>
+        </div>
+      )}
 
       {status === 'rejected' && (
         <div ref={cancelNote} tabIndex={-1} className="ka-banner ka-pr-outcome--neutral ka-po-cancelled" role="note">

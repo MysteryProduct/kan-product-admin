@@ -72,6 +72,8 @@ export interface PurchaseReceipt {
   // TASK-0410: detail response only.
   shop?: PrintShop;
   approval?: PrintApproval | null;
+  /** The supplier invoices that refer to this receipt; one that has any cannot be cancelled. */
+  invoice_codes?: string[];
 }
 
 export interface PurchaseReceiptResponse {

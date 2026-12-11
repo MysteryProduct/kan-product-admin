@@ -79,6 +79,7 @@ const PICKUP_STATUSES = ['awaiting_ready', 'ready', 'rescheduled', 'overdue', 'p
 function expectedWork({ method, status, pickup, cancellation, can }) {
   if (cancellation === 'pending') return 'cancel';
   if (cancellation === 'approved') return 'refund';
+  if (status === 'awaiting_review') return can.canEdit ? 'late' : null;
   if (status !== 'paid') return null;
   if (method === 'delivery') return 'delivery';
   if (method !== 'pickup' || !pickup || !can.canEdit) return null;
@@ -90,7 +91,7 @@ function expectedWork({ method, status, pickup, cancellation, can }) {
 test('D6: the work box for every method, order status, pickup status, cancellation and permission', () => {
   let cases = 0;
   for (const method of ['delivery', 'pickup', 'courier?']) {
-    for (const status of ['paid', 'awaiting_payment', 'expired', 'mystery']) {
+    for (const status of ['paid', 'awaiting_payment', 'awaiting_review', 'expired', 'mystery']) {
       for (const pickup of [null, ...PICKUP_STATUSES, 'lost?']) {
         for (const cancellation of [null, 'pending', 'approved', 'rejected', 'odd?']) {
           for (const can of [ALL, NONE, { canAdd: true, canEdit: false }, { canAdd: false, canEdit: true }]) {
@@ -111,7 +112,7 @@ test('D6: the work box for every method, order status, pickup status, cancellati
       }
     }
   }
-  assert.equal(cases, 3 * 4 * 8 * 5 * 4);
+  assert.equal(cases, 3 * 5 * 8 * 5 * 4);
   // The named cases of D6, spelled out.
   assert.equal(display.workKind(orderOf({ status: 'awaiting_payment' }), ALL), null, 'D6 ข');
   assert.equal(display.workKind(orderOf(), NONE), 'delivery', 'D6 ก: shown without add, the button is left out');

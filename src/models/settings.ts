@@ -26,6 +26,12 @@ class SettingsModel {
     }
   }
 
+  // Open to every employee: an order form needs it without the settings menu.
+  async getVatRate(): Promise<number | string> {
+    const response = await axiosInstance.get<{ vat_rate: number | string }>('/settings/vat-rate');
+    return response.data.vat_rate;
+  }
+
   // Used only when the database has no settings row yet; afterwards the row is edited.
   async createSettings(payload: CreateSettingsDto): Promise<AppSettings> {
     const response = await axiosInstance.post<AppSettings | SettingsPayload>('/settings', payload);

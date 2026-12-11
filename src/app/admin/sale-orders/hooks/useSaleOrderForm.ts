@@ -6,7 +6,7 @@ import axiosInstance from '@/lib/axios';
 import SaleOrderModel from '@/models/sale-order';
 import type { FetchSaleOrder, SaleOrder } from '@/types/sale-order';
 import useVatRate from '@/hooks/useVatRate';
-import { calculateVatSummary, type VatType } from '@/lib/vat';
+import { calculateVatSummary, editVatRate, type VatType } from '@/lib/vat';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { buildSaleOrderBody } from '../lib/so-body';
 
@@ -90,8 +90,8 @@ interface Options {
 /** Everything the create and edit pages share: the typed values, the sums, the checks and the save. */
 export function useSaleOrderForm({ mode, source, readyIds = [] }: Options) {
   const settingsVatRate = useVatRate();
-  // An edited order is recalculated by the API at the rate it was saved with and keeps its shipping.
-  const vatRate = source?.vat_rate !== undefined && source?.vat_rate !== null ? Number(source.vat_rate) : settingsVatRate;
+  // The API works an edited order out at this rate, and keeps its shipping.
+  const vatRate = editVatRate(source, settingsVatRate);
   const shippingFee = Number(source?.sale_order_shipping_fee ?? 0);
 
   const initial = useMemo(

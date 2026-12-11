@@ -92,6 +92,9 @@ export default function CancellationCard({
 
   const refund = cancellation.refund;
   const shippingRefunds = cancellation.shippingRefunds ?? [];
+  // Nobody asked for this one: staff returned a payment that could not be settled (TASK-0423).
+  const byStaff = cancellation.requestedBy === 'employee';
+  const title = byStaff ? 'ร้านคืนเงินคำสั่งซื้อ' : 'คำขอยกเลิกจากลูกค้า';
   const account = cancellation.refundAccount ?? null;
   const badge = (
     <StatusBadge tone={STORE_CANCELLATION_STATUS_TONE[cancellation.status]}>
@@ -102,15 +105,17 @@ export default function CancellationCard({
     <>
       <dl className="ka-sf-dl">
         <div className="ka-sf-wide">
-          <dt>เหตุผลของลูกค้า</dt>
+          <dt>{byStaff ? 'เหตุผล' : 'เหตุผลของลูกค้า'}</dt>
           <dd>{cancellation.reason}</dd>
         </div>
+        {!byStaff && (
+          <div>
+            <dt>ยื่นคำขอเมื่อ</dt>
+            <dd>{formatThaiDate(cancellation.createdAt)}</dd>
+          </div>
+        )}
         <div>
-          <dt>ยื่นคำขอเมื่อ</dt>
-          <dd>{formatThaiDate(cancellation.createdAt)}</dd>
-        </div>
-        <div>
-          <dt>พิจารณาเมื่อ</dt>
+          <dt>{byStaff ? 'ตัดสินใจเมื่อ' : 'พิจารณาเมื่อ'}</dt>
           <dd>
             {cancellation.decidedAt
               ? formatThaiDate(cancellation.decidedAt)
@@ -157,7 +162,7 @@ export default function CancellationCard({
 
   if (fold) {
     return (
-      <SfFold title="คำขอยกเลิกจากลูกค้า" meta={badge} headingRef={headingRef}>
+      <SfFold title={title} meta={badge} headingRef={headingRef}>
         {body}
       </SfFold>
     );
@@ -166,7 +171,7 @@ export default function CancellationCard({
     <section className="ka-sf-card ka-sf-card__pad ka-sf-d-card">
       <div className="ka-sf-row ka-sf-row--wrap ka-sf-row--between">
         <h2 ref={headingRef} tabIndex={-1} className="ka-sf-d-h2">
-          คำขอยกเลิกจากลูกค้า
+          {title}
         </h2>
         {badge}
       </div>

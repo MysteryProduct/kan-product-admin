@@ -7,7 +7,9 @@ import {
   CreateParcelDto,
   CreateStoreReturnDto,
   DecideCancellationDto,
+  DecideLatePaymentDto,
   RecordManualRefundDto,
+  StoreLatePayment,
   StoreRefund,
   EditParcelAddressDto,
   HandoverDto,
@@ -173,6 +175,26 @@ class StoreFulfillmentModel {
       refund?: StoreRefund;
     }>(`/fulfillment/cancellations/${requestId}/decision`, pickDefined(dto, DECISION_FIELDS));
     return response.data;
+  }
+
+  // TASK-0423: null once the payment has been decided about.
+  async getLatePayment(storeOrderId: string): Promise<StoreLatePayment | null> {
+    const response = await axiosInstance.get<{ payment: StoreLatePayment | null }>(
+      `/fulfillment/late-payments/${storeOrderId}`,
+    );
+    return response.data.payment;
+  }
+
+  // A card refund is started at once; PromptPay waits for the transfer to be
+  // recorded, as for a cancellation.
+  async decideLatePayment(
+    storeOrderId: string,
+    dto: DecideLatePaymentDto,
+  ): Promise<void> {
+    await axiosInstance.post(
+      `/fulfillment/late-payments/${storeOrderId}/decision`,
+      pickDefined(dto, DECISION_FIELDS),
+    );
   }
 
   // Retry for a refund that failed or is still pending at the gateway. Safe

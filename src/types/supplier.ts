@@ -1,5 +1,4 @@
 import { PaginationMeta } from "./pagination";
-import { VatType } from '@/lib/vat';
 
 export interface Supplier {
     supplier_code?: string;
@@ -9,7 +8,7 @@ export interface Supplier {
     supplier_address: string;
     supplier_phone: string;
     tax_id: string;
-    vat_type?: VatType;
+    is_vat_register?: boolean;
 }
 export interface SupplierUpdate extends Supplier {
     payments?: PaymentUpdate[];

@@ -10,7 +10,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { DataTable, DataTableColumn } from '@/components/DataTable';
 import { usePermissions } from '@/hooks/usePermissions';
 import ActionResultDialog from '@/components/ActionResultDialog';
-import { VAT_TYPE_LABELS } from '@/lib/vat';
+import { supplierVatLabel } from '@/lib/vat';
 
 type SupplierTableRow = SupplierWithPayment & {
     rowNumber: number;
@@ -269,11 +269,11 @@ export default function SupplierPage() {
                 ),
             },
             {
-                key: 'vat_type',
+                key: 'is_vat_register',
                 label: 'VAT',
                 render: (value) => (
                     <span className="inline-flex rounded-full border border-[var(--border)] bg-[var(--neutral-soft)] px-3 py-1 text-[13px] font-semibold text-[var(--neutral)]">
-                        {VAT_TYPE_LABELS[(value as SupplierWithPayment['vat_type']) || 'none']}
+                        {supplierVatLabel(value as boolean | undefined)}
                     </span>
                 ),
             },

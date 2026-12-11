@@ -174,7 +174,8 @@ export interface StoreCancellation {
   requestId: string;
   status: StoreCancellationStatus;
   reason: string;
-  requestedBy: 'customer' | 'guest';
+  // 'employee': staff returned a payment made after the order's time ran out (TASK-0423).
+  requestedBy: 'customer' | 'guest' | 'employee';
   decisionNote: string | null;
   decidedAt: string | null;
   decidedBy: string | null;
@@ -196,6 +197,19 @@ export interface StoreRefundPreview {
 
 export interface DecideCancellationDto {
   decision: 'approve' | 'reject';
+  note?: string;
+}
+
+/** The payment an `awaiting_review` order waits on (TASK-0423). `paidAt` is null when the provider gave no time. */
+export interface StoreLatePayment {
+  amount: number;
+  paidAt: string | null;
+  paymentMethod: 'promptpay' | 'card';
+  why: 'late' | 'sold_out' | 'time_unknown';
+}
+
+export interface DecideLatePaymentDto {
+  decision: 'fulfil' | 'refund';
   note?: string;
 }
 

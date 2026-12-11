@@ -30,6 +30,7 @@ import {
   lineTotal,
   orderLines,
   orderSteps,
+  orderVatRate,
   orderVatSummary,
   orderWork,
   receiveHref,
@@ -61,7 +62,7 @@ const STEP_STATE_TEXT = { done: ' (เสร็จแล้ว)', current: ' (�
 export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }: PurchaseOrderDetailProps) {
   const router = useRouter();
   const toast = useToast();
-  const vatRate = useVatRate();
+  const settingsRate = useVatRate();
   const phone = useIsPhone();
   const { can } = usePermissions();
   const canApprove = can('purchase_orders', 'approve');
@@ -91,6 +92,7 @@ export default function PurchaseOrderDetail({ purchaseOrder: order, onChanged }:
   usePageCrumb({ back: { label: 'ใบสั่งซื้อ', href: BASE }, current: code });
 
   const lines = orderLines(order);
+  const vatRate = orderVatRate(order, settingsRate);
   const vat = orderVatSummary(order, vatRate);
   const supplierName = order.supplier?.supplier_name ?? '-';
 

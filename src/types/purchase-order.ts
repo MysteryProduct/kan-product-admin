@@ -30,7 +30,6 @@ export interface PurchaseOrder {
   supplier?:{
     supplier_id:  string;
     supplier_name: string;
-    vat_type?: VatType;
     // TASK-0410: printed on the A4 sheet; the API returns the whole supplier row.
     supplier_address?: string | null;
     tax_id?: string | null;
@@ -40,6 +39,8 @@ export interface PurchaseOrder {
   supplier_id: string;
   purchaseOrderLists?: PurchaseOrderItem[];
   vat_type?: VatType;
+  /** The rate the order was saved with; 0 when it has no VAT. */
+  vat_rate?: number | string | null;
   purchase_order_subtotal?: number;
   purchase_order_vat_amount?: number;
   purchase_order_total: number;

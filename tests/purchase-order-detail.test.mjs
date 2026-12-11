@@ -133,7 +133,7 @@ function orderOf(status, patch = {}) {
   };
 }
 
-function detailPage({ status = 'partial', permissions = EVERY, phone = false, fail = false, patch = {} } = {}) {
+function detailPage({ status = 'partial', permissions = EVERY, phone = false, fail = false, rate = 7, patch = {} } = {}) {
   const slots = {};
   const refs = {};
   let at = 0;
@@ -178,7 +178,7 @@ function detailPage({ status = 'partial', permissions = EVERY, phone = false, fa
       },
       '@/hooks/usePermissions': { usePermissions: () => ({ can: (menu, action = 'view') => permissions.includes(`${menu}:${action}`) }) },
       '@/hooks/useMediaQuery': { useIsPhone: () => phone },
-      '@/hooks/useVatRate': () => 7,
+      '@/hooks/useVatRate': () => rate,
       '@/lib/page-crumb': { usePageCrumb() {} },
       '@/lib/date-format': { formatThaiDate: (value) => `วันที่ ${value}` },
       '@/lib/api-error': { getApiErrorMessage: () => 'ขัดข้อง' },
@@ -495,6 +495,14 @@ test('TASK-0412 R1: the sheet gets the order, and print waits until its pages ar
   tree = ui.draw();
   assert.equal(printButton().props.disabled, false);
   assert.equal(printButton().props['aria-busy'], undefined);
+});
+
+test('TASK-0424: a saved order shows and prints its own VAT rate, not the setting of today', () => {
+  const tree = detailPage({ rate: 10, patch: { vat_type: 'exclude', vat_rate: '7.00', purchase_order_total: 1000 } }).draw();
+  assert.match(words(tree), /VAT 7%/);
+  assert.ok(!/10%/.test(words(tree)));
+  assert.match(words(tree), /1,070\.00/);
+  assert.equal(sheetOf(tree).props.vatRate, 7);
 });
 
 test('TASK-0412 R2: a cancelled order prints its cancelled note', () => {

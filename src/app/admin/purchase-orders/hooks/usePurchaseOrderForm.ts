@@ -8,7 +8,7 @@ import { ProductUnitModel } from '@/models/product-unit';
 import SupplierModel from '@/models/supplier';
 import useVatRate from '@/hooks/useVatRate';
 import { loadErrorText } from '@/components/LoadErrorBanner';
-import { calculateVatSummary, VatType } from '@/lib/vat';
+import { calculateVatSummary, editVatRate, VatType, supplierVatType } from '@/lib/vat';
 import type { Material } from '@/types/material';
 import type { PurchaseOrder } from '@/types/purchase-order';
 import type { SupplierWithPayment } from '@/types/supplier';
@@ -99,15 +99,20 @@ export type PoFieldErrors = Record<string, string>;
 
 /** State, lookups, totals, validation and saving shared by the create and edit pages. */
 export function usePurchaseOrderForm({ mode, source, seedMaterial }: Options) {
-  const vatRate = useVatRate();
+  const settingsVatRate = useVatRate();
+  const vatRate = editVatRate(mode === 'edit' ? source : null, settingsVatRate);
   const copying = mode === 'create' && Boolean(source);
 
   const [name, setNameState] = useState(() => (source ? `${source.purchase_order_name}${copying ? ' (สั่งซ้ำ)' : ''}` : ''));
   const [detail, setDetailState] = useState(() => source?.purchase_order_detail ?? '');
   const [supplierId, setSupplierIdState] = useState(() => source?.supplier_id || source?.supplier?.supplier_id || '');
-  const [vatType, setVatTypeState] = useState<VatType>(() => source?.vat_type || 'none');
-  // A VAT the user picked, or one an existing order already has, is never replaced by the supplier default.
-  const [vatChosen, setVatChosen] = useState(Boolean(source));
+  // Picked by the user or saved on the order, and null when nobody chose: a "none" that only an
+  // unregistered supplier forced is not a choice, so it must not follow the order to another supplier.
+  const [chosenVat, setChosenVat] = useState<VatType | null>(() => {
+    if (!source) return null;
+    const vat = source.vat_type || 'none';
+    return vat === 'none' && (source.supplier as FormSupplier | undefined)?.is_vat_register === false ? null : vat;
+  });
   const [lines, setLines] = useState<PoLineDraft[]>(() => {
     if (!seedMaterial) return sourceLines(source);
     const price = Number(seedMaterial.material_price);
@@ -121,6 +126,8 @@ export function usePurchaseOrderForm({ mode, source, seedMaterial }: Options) {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [units, setUnits] = useState<ProductUnitOption[]>([]);
   const [suppliers, setSuppliers] = useState<FormSupplier[]>([]);
+  // A search replaces `suppliers`, so the picked one is kept apart from it.
+  const [pickedSupplier, setPickedSupplier] = useState<FormSupplier | null>(null);
   const [loadErrors, setLoadErrors] = useState<{ materials?: string; units?: string; suppliers?: string }>({});
 
   const fetchMaterials = useCallback(async (search: string) => {
@@ -178,18 +185,16 @@ export function usePurchaseOrderForm({ mode, source, seedMaterial }: Options) {
   const supplier: FormSupplier | null = useMemo(() => {
     const listed = suppliers.find((item) => item.supplier_id === supplierId);
     if (listed) return listed;
+    if (pickedSupplier?.supplier_id === supplierId) return pickedSupplier;
     if (source?.supplier && source.supplier.supplier_id === supplierId) return source.supplier as FormSupplier;
     return null;
-  }, [suppliers, supplierId, source]);
+  }, [suppliers, supplierId, source, pickedSupplier]);
 
   /** The VAT the API saves for this supplier when the form leaves it alone, if known. */
-  const supplierDefaultVat: VatType | null = supplier?.vat_type
-    ? supplier.vat_type
-    : supplier?.is_vat_register === false
-      ? 'none'
-      : supplier?.is_vat_register === true
-        ? 'exclude'
-        : null;
+  const supplierDefaultVat = supplierVatType(supplier?.is_vat_register);
+  // The API saves no VAT for an unregistered supplier, whatever was chosen.
+  const unregistered = supplier?.is_vat_register === false;
+  const vatType: VatType = unregistered ? 'none' : (chosenVat ?? supplierDefaultVat ?? 'none');
 
   const touch = () => {
     setDirty(true);
@@ -220,17 +225,14 @@ export function usePurchaseOrderForm({ mode, source, seedMaterial }: Options) {
     touch();
     clearError('supplier');
     setSupplierIdState(value);
-    const picked = suppliers.find((item) => item.supplier_id === value);
-    const pickedDefault = picked?.vat_type ?? (picked?.is_vat_register === false ? 'none' : picked?.is_vat_register === true ? 'exclude' : null);
-    // An unregistered supplier is always saved without VAT by the API, so the form follows it.
-    if (picked?.is_vat_register === false) setVatTypeState('none');
-    else if (!vatChosen && pickedDefault) setVatTypeState(pickedDefault);
+    // The picked supplier stays on offer when a search leaves it out, and may be picked again.
+    setPickedSupplier((value === supplierId ? supplier : suppliers.find((item) => item.supplier_id === value)) ?? null);
   };
 
   const setVatType = (value: VatType) => {
+    if (unregistered) return;
     touch();
-    setVatChosen(true);
-    setVatTypeState(value);
+    setChosenVat(value);
   };
 
   const addLine = (): PoLineDraft => {

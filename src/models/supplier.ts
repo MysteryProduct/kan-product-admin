@@ -5,7 +5,6 @@ import {
     SupplierWithPayment, 
     ApiSupplierResponse, 
 } from '@/types/supplier';
-import { VatType } from '@/lib/vat';
 
 export interface CreateSupplierDto {
     supplier_name: string;
@@ -13,7 +12,7 @@ export interface CreateSupplierDto {
     supplier_address: string;
     supplier_phone: string;
     tax_id: string;
-    vat_type?: VatType;
+    is_vat_register: boolean;
     payments: {
         account_name: string;
         account_number: string;
@@ -29,7 +28,7 @@ export interface UpdateSupplierDto {
     supplier_address: string;
     supplier_phone: string;
     tax_id: string;
-    vat_type?: VatType;
+    is_vat_register: boolean;
     payments: {
         payment_id: string;
         account_name: string;
