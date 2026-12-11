@@ -3,6 +3,7 @@ import {
   formatBaht,
   payable,
   paymentState,
+  valueKept,
 } from "@/app/admin/sale-orders/lib/so-display";
 import type { SaleOrder } from "@/types/sale-order";
 import type {
@@ -69,18 +70,19 @@ export function orderOf(receipt: PaymentReceipt): SaleOrder | null {
   return receipt.saleOrder ? asOrder(receipt.saleOrder) : null;
 }
 
-const EDITABLE_ORDER = ["approved", "partial", "paid"];
+const EDITABLE_ORDER = ["approved", "partial", "paid", "partially_returned"];
 
 /** R9: the API answers 400 when the order is in any other status. */
 export function canEditReceipt(receipt: PaymentReceipt): boolean {
   return (
     receiptKind(receipt) === "regular" &&
+    !receipt.before_return &&
     EDITABLE_ORDER.includes(receipt.saleOrder?.sale_order_status ?? "")
   );
 }
 
 export function canDeleteReceipt(receipt: PaymentReceipt): boolean {
-  return receiptKind(receipt) === "regular";
+  return receiptKind(receipt) === "regular" && !receipt.before_return;
 }
 
 /** Why a receipt offers no edit or delete; the same words stand in its menu and on its page. */
@@ -93,6 +95,8 @@ export function lockNote(receipt: PaymentReceipt): string | undefined {
   if (kind === "custom")
     return "ใบนี้ผูกกับคำขอ Custom จึงแก้ไขหรือลบที่นี่ไม่ได้ จัดการที่ใบสั่งขาย Custom";
   if (kind === "store") return "ใบจากหน้าร้านออนไลน์ดูและพิมพ์ได้เท่านั้น";
+  if (receipt.before_return)
+    return "ใบนี้รับเงินไว้ก่อนการคืนสินค้า จึงแก้ไขหรือลบไม่ได้";
   return undefined;
 }
 
@@ -251,6 +255,36 @@ export function paidBefore(
             other.payment_receipt_code < receipt.payment_receipt_code),
       )
       .map((other) => Number(other.amount_paid)),
+  );
+}
+
+/**
+ * What the order still owed once this receipt was taken, as its printed sheet says. A receipt from before any
+ * return is measured against the order's amount of that day; one from between two returns against an amount
+ * nothing keeps, so it is not stated (null).
+ */
+export function owedAfter(
+  receipt: PaymentReceipt,
+  all: PaymentReceipt[],
+): number | null {
+  const order = orderOf(receipt);
+  if (!order) return 0;
+  const taken = new Date(receipt.create_date ?? 0).getTime();
+  const returnedEarlier = all.some(
+    (other) =>
+      receiptKind(other) === "refund" &&
+      !other.gateway_reference &&
+      new Date(other.create_date ?? 0).getTime() < taken,
+  );
+  if (receipt.before_return && returnedEarlier) return null;
+  const total = receipt.before_return ? payable(order) : valueKept(order);
+  return Math.max(
+    0,
+    sumMoney([
+      total,
+      -paidBefore(receipt, all),
+      -Number(receipt.amount_paid),
+    ]),
   );
 }
 

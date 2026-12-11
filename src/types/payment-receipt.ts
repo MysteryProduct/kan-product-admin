@@ -22,6 +22,8 @@ export interface PaymentReceiptSaleOrder {
   sale_order_subtotal: string;
   sale_order_total: string;
   amount_paid: number;
+  // The payable amount less the goods returned (TASK-0421).
+  value_kept: number;
   shipping_address_name: string | null;
   customer_name: string | null;
 }
@@ -51,6 +53,8 @@ export interface PaymentReceipt {
   update_by?: string;
   // On rows of the list and on one receipt; null when the order is gone.
   saleOrder?: PaymentReceiptSaleOrder | null;
+  // Taken before its order's latest return: it no longer changes (TASK-0421).
+  before_return?: boolean;
   custom_linked?: boolean;
   bankAccount?: BankAccount;
   // On one receipt only.

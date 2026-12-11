@@ -488,7 +488,7 @@ function SaleOrdersList() {
           {kpiBody('warning', KPI_ICONS.clock, 'รออนุมัติ', summary ? `${count(summary.counts.pending)} ใบ` : '–', summary ? `รวม ${formatBaht(summary.pending_total)} · กันสินค้าไว้แล้ว` : '')}
         </button>
         <div className="ka-so-kpi">
-          {kpiBody('brand', KPI_ICONS.cash, 'ยอดค้างรับ', summary ? formatBaht(summary.outstanding_total) : '–', summary ? `จาก ${count(summary.outstanding_count)} ใบที่อนุมัติแล้ว` : '')}
+          {kpiBody('brand', KPI_ICONS.cash, 'ยอดค้างรับ', summary ? formatBaht(summary.outstanding_total) : '–', summary ? `จาก ${count(summary.outstanding_count)} ใบที่ยังรับไม่ครบ` : '')}
         </div>
         <div className="ka-so-kpi">
           {kpiBody(

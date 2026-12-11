@@ -137,6 +137,8 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const shipping = Number(order.sale_order_shipping_fee) || 0;
   const received = receipts ? Math.round(receipts.reduce((sum, receipt) => sum + Number(receipt.amount_paid), 0) * 100) / 100 : undefined;
   const pay = paymentState(order, received);
+  // What is owed is known without the receipts only where the status alone says it.
+  const dueKnown = received !== undefined || status === 'pending' || status === 'approved' || status === 'returned';
   const refunded = receipts ? Math.abs(receipts.filter((receipt) => Number(receipt.amount_paid) < 0).reduce((sum, receipt) => sum + Number(receipt.amount_paid), 0)) : null;
   const returnedQty = lines.reduce((sum, line) => sum + Number(line.returned_qty ?? 0), 0);
   const soldQty = lines.reduce((sum, line) => sum + Number(line.sale_order_list_qty), 0);
@@ -148,11 +150,14 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
 
   const readyGoods = soldFromReadyGoods(order);
   const steps: { label: string; state: StepState; note?: string }[] = (() => {
-    const done = status === 'pending' ? 0 : status === 'approved' || status === 'partial' ? 2 : 4;
+    const owes = status === 'approved' || status === 'partial' || (status === 'partially_returned' && pay.due > 0);
+    const done = status === 'pending' ? 0 : owes ? 2 : 4;
+    // Whether a partly returned order is settled is not known without its receipts: name no current step.
+    const unknown = status === 'partially_returned' && !dueKnown;
     const notes = [
       order.create_date ? formatThaiDate(order.create_date) : undefined,
       approvedAt ? formatThaiDate(approvedAt) : undefined,
-      status === 'partial' || (status === 'approved' && received && received > 0)
+      received !== undefined && (status === 'partial' || ((status === 'approved' || status === 'partially_returned') && received > 0))
         ? `รับแล้ว ${pay.percent}%${receiptCount ? ` · ${receiptCount} ครั้ง` : ''}`
         : undefined,
       undefined,
@@ -160,7 +165,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     const labels = [readyGoods ? 'สร้างและกันสินค้า' : 'สร้างและจองสินค้า', readyGoods ? 'อนุมัติ' : 'อนุมัติ ตัดสต็อก', 'รับชำระ', 'ชำระครบ'];
     return labels.map((label, index) => ({
       label,
-      state: index < done ? 'done' : index === done ? 'current' : 'todo',
+      state: index < done ? 'done' : index === done && !unknown ? 'current' : 'todo',
       note: index <= done ? notes[index] : undefined,
     }));
   })();
@@ -181,7 +186,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const primary: { label: string; busy?: string; onClick: () => void } | null =
     canApprove && allows.approve(order)
       ? { label: 'อนุมัติ', busy: 'กำลังอนุมัติ…', onClick: () => actions.request('approve', order) }
-      : canReceive && !isCustom && allows.pay(order)
+      : canReceive && !isCustom && allows.pay(order, received) && (dueKnown || status !== 'partially_returned')
         ? { label: 'รับชำระ', onClick: () => actions.request('pay', order) }
         : null;
 
@@ -217,7 +222,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     return `สร้าง ${date}${by}${updated}${request}`;
   }, [order.create_date, order.update_date, createdEntry, customInfo?.code]);
 
-  const dueLabel = status === 'pending' ? 'ยอดที่ต้องชำระ' : pay.due > 0 ? 'ยอดค้างรับ' : 'รับชำระครบแล้ว';
+  const dueLabel = status === 'pending' ? 'ยอดที่ต้องชำระ' : !dueKnown || pay.due > 0 ? 'ยอดค้างรับ' : 'รับชำระครบแล้ว';
   const dueValue = status === 'pending' ? payable(order) : pay.due;
 
   const TILE_TONES = ['brand', 'info', 'warning', 'success'];
@@ -413,7 +418,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
           {primary && (
           <div className="ka-so-now__due">
             <h2 id="so-due" className="ka-so-now__k">{dueLabel}</h2>
-            <p className="ka-so-now__v">{formatBaht(dueValue)}</p>
+            <p className="ka-so-now__v">{dueKnown ? formatBaht(dueValue) : '—'}</p>
             {received !== undefined && status !== 'pending' ? (
               <>
                 <div className="ka-so-meter2" data-tone={pay.tone} role="progressbar" aria-label="รับชำระแล้ว" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pay.percent}>
@@ -427,7 +432,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
               </>
             ) : (
               <p className="ka-so-cap">
-                {status === 'pending' ? 'ยังไม่เปิดรับชำระ ต้องอนุมัติใบสั่งขายก่อน' : 'ยอดรับชำระดูได้เฉพาะผู้มีสิทธิ์ดูใบเสร็จรับเงิน'}
+                {status === 'pending' ? 'ยังไม่เปิดรับชำระ ต้องอนุมัติใบสั่งขายก่อน' : canReadReceipts ? (receiptsError ?? 'กำลังโหลดยอดรับชำระ') : 'ยอดรับชำระดูได้เฉพาะผู้มีสิทธิ์ดูใบเสร็จรับเงิน'}
               </p>
             )}
           </div>
@@ -458,7 +463,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
                 </svg>
                 {primary.busy && actions.busy === 'approve'
                   ? primary.busy
-                  : `${primary.label}${primary.label === 'รับชำระ' && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}`}
+                  : `${primary.label}${primary.label === 'รับชำระ' && dueKnown && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}`}
               </button>
             </div>
           )}
@@ -662,7 +667,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
           {primary ? (
             <button type="button" className="ka-btn ka-btn--primary" onClick={primary.onClick} disabled={actions.busy !== null}>
               {primary.label}
-              {primary.label === 'รับชำระ' && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}
+              {primary.label === 'รับชำระ' && dueKnown && pay.due > 0 ? ` ${formatBaht(pay.due)}` : ''}
             </button>
           ) : canReturn ? (
             <button type="button" className="ka-btn ka-btn--primary" onClick={() => setReturning(true)}>คืนสินค้า</button>
@@ -677,9 +682,11 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
       {returning && (
         <ReturnDialog
           order={order}
+          received={received}
           onClose={closeReturn}
           onReturned={(refund) => {
-            toast({ message: `บันทึกการคืนสินค้า ${code} แล้ว คืนเงินประมาณ ${formatBaht(refund)}`, tone: 'success' });
+            const money = refund === undefined ? '' : ` คืนเงิน ${formatBaht(refund)}`;
+            toast({ message: `บันทึกการคืนสินค้า ${code} แล้ว${money}`, tone: 'success' });
             closeReturn();
             changed();
           }}

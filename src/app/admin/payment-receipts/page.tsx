@@ -28,6 +28,7 @@ import type {
 } from "@/types/payment-receipt";
 import type { SaleOrder, SaleOrderSummary } from "@/types/sale-order";
 import {
+  allows,
   formatBaht,
   formatMoney,
   paymentState,
@@ -88,7 +89,7 @@ const readTab = (value: string | null): PaymentReceiptTab =>
 const readSort = (value: string | null): ReceiptSort =>
   value && Object.hasOwn(SORTS, value) ? (value as ReceiptSort) : "newest";
 
-/** Every approved or part-paid order, oldest first; only those still owing stay in the queue (R5, R6). */
+/** Every order that can still be paid, oldest first; only those still owing stay in the queue (R5, R6). */
 async function loadQueue(): Promise<SaleOrder[]> {
   const all: SaleOrder[] = [];
   for (let page = 1; ; page += 1) {
@@ -100,13 +101,17 @@ async function loadQueue(): Promise<SaleOrder[]> {
       "ASC",
       undefined,
       {
-        statuses: ["approved", "partial"],
+        statuses: ["approved", "partial", "partially_returned"],
       },
     );
     all.push(...(response.data ?? []));
     if (page >= (response.meta?.last_page ?? 1)) break;
   }
-  return all.filter((order) => paymentState(order).due > 0);
+  return all.filter(
+    (order) =>
+      paymentState(order).due > 0 &&
+      (order.sale_order_status !== "partially_returned" || allows.pay(order)),
+  );
 }
 
 function ChangeLine({

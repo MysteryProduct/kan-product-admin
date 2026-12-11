@@ -14,17 +14,18 @@ import {
   formatBaht,
   formatMoney,
   payable,
+  valueKept,
 } from "@/app/admin/sale-orders/lib/so-display";
 import {
   accountText,
   hasSystemName,
   customerOf,
-  orderOf,
   netAfter,
+  orderOf,
+  owedAfter,
   paidBefore,
   receiptKind,
   storeMethod,
-  sumMoney,
 } from "../lib/receipt-display";
 
 const ITEM_TEXT: Record<string, string> = {
@@ -64,15 +65,15 @@ export default function ReceiptPrint({
 }: ReceiptPrintProps) {
   const kind = receiptKind(receipt);
   const refund = kind === "refund";
-  const order = orderOf(receipt);
   const orderCode = receipt.saleOrder?.sale_order_code ?? "—";
   const amount = Math.abs(Number(receipt.amount_paid));
-  const total = order ? payable(order) : 0;
+  const order = orderOf(receipt);
+  // A receipt taken after a return is for what the customer kept, and says so; an earlier one is as it was issued.
+  const afterReturn =
+    order?.sale_order_status === "partially_returned" && !receipt.before_return;
+  const total = !order ? 0 : afterReturn ? valueKept(order) : payable(order);
   const before = paidBefore(receipt, receipts);
-  const remaining = Math.max(
-    0,
-    sumMoney([total, -before, -Number(receipt.amount_paid)]),
-  );
+  const remaining = owedAfter(receipt, receipts);
   const net = netAfter(receipt, receipts);
   const itemText = refund
     ? "คืนเงินตามใบสั่งขาย"
@@ -115,7 +116,14 @@ export default function ReceiptPrint({
         <PrintTotals
           items={[
             ["ชำระก่อนหน้านี้", formatMoney(before)],
-            ["คงค้างหลังรับชำระ", formatMoney(remaining)],
+            ...(remaining === null
+              ? []
+              : [
+                  ["คงค้างหลังรับชำระ", formatMoney(remaining)] as [
+                    string,
+                    string,
+                  ],
+                ]),
           ]}
           grand={["รับชำระครั้งนี้ (บาท)", formatMoney(amount)]}
         />
@@ -182,7 +190,8 @@ export default function ReceiptPrint({
                 {hasSystemName(receipt)
                   ? ""
                   : `${receipt.saleOrder?.sale_order_name} · `}
-                ยอดใบสั่งขาย {formatBaht(total)}
+                ยอดใบสั่งขาย{afterReturn ? "หลังคืนสินค้า" : ""}{" "}
+                {formatBaht(total)}
               </span>
             </>,
             formatMoney(amount),

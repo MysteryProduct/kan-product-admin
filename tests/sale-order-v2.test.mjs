@@ -53,7 +53,7 @@ test('a returned order owes nothing more than the goods it kept (review F3)', ()
   const paidThenReturned = display.paymentState(order({ sale_order_status: 'partially_returned', saleOrderLists: [line] }), 800);
   assert.deepEqual([paidThenReturned.due, paidThenReturned.total, paidThenReturned.percent, paidThenReturned.tone], [0, 800, 100, 'refund']);
   assert.equal(paidThenReturned.text, 'คืนสินค้า ฿200.00 · รับครบ');
-  // Approved, 300 paid of 1000, then 4 of 5 units (800) came back: the API refunded only 100 (capped at 300),
+  // Approved, 300 paid of 1000, then 4 of 5 units (800) came back: the API refunded only 100, what is more than 200,
   // so the row never claims an 800 refund (review F8).
   const fourBack = { ...line, returned_qty: 4 };
   const underPaid = display.paymentState(order({ sale_order_status: 'partially_returned', saleOrderLists: [fourBack] }), 200);
@@ -65,6 +65,25 @@ test('a returned order owes nothing more than the goods it kept (review F3)', ()
   assert.match(unpaidThenReturned.text, /คืนสินค้า ฿200\.00 · ค้าง ฿800\.00/);
   // VAT added on top is returned too, as the API refunds it.
   assert.equal(display.returnedValue(order({ vat_type: 'exclude', vat_rate: 7, saleOrderLists: [line] })), 214);
+});
+
+test('TASK-0421: a return refunds only what was received beyond the goods kept', () => {
+  const x = order({ saleOrderLists: [{ sale_order_list_id: 'l1', sale_order_list_qty: 5, returned_qty: 0, sale_order_list_price: 100 }], sale_order_subtotal: 500 });
+  for (const [received, qty, refund] of [[500, 2, 200], [300, 2, 0], [400, 2, 100], [100, 2, 0], [0, 2, 0], [300, 5, 300]])
+    assert.equal(display.refundOf(x, { l1: qty }, received), refund, `${received} received, ${qty} returned`);
+  const twice = { ...x, saleOrderLists: [{ ...x.saleOrderLists[0], returned_qty: 2 }] };
+  assert.equal(display.refundOf(twice, { l1: 1 }, 300), 100);
+  assert.equal(display.refundOf({ ...x, sale_order_subtotal: 535, vat_type: 'exclude', vat_rate: 7 }, { l1: 2 }, 535), 214);
+});
+
+test('TASK-0421: an order partly returned takes a payment while it owes, and a receipt\'s order needs no lines', () => {
+  const x = order({ sale_order_status: 'partially_returned', saleOrderLists: undefined, sale_order_subtotal: 500, value_kept: 300, amount_paid: 100 });
+  assert.deepEqual([display.paymentState(x).due, display.returnedValue(x)], [200, 200]);
+  assert.ok(display.allows.pay(x));
+  assert.ok(!display.allows.pay(x, 300));
+  assert.ok(!display.allows.pay({ ...x, sale_order_type: 'store' }));
+  assert.ok(!display.allows.pay({ ...x, sale_order_type: 'custom' }));
+  assert.ok(!display.allows.pay({ ...x, sale_order_status: 'returned', value_kept: 0 }));
 });
 
 test('before-VAT is the payable amount less the stored VAT', () => {
@@ -417,6 +436,33 @@ const only = (tree, type) => nodesOf(tree, type)[0];
 const SLOT_EL = { id: 'slot' };
 const menuLabels = (tree) => nodesOf(tree, 'menu').map((menu) => menu.props.items.map((item) => item.label));
 const REQUEST_FOR_CUSTOMER = 'บันทึกคำขอยกเลิกแทนลูกค้า';
+
+test('TASK-0421 R6: a partly returned order that owes keeps its payment step open; without receipts no amount is shown', () => {
+  const patch = {
+    sale_order_status: 'partially_returned',
+    sale_order_type: 'order',
+    sale_order_subtotal: 500,
+    saleOrderLists: [{ sale_order_list_id: 'l1', product_variant_id: 'v1', product_name: 'แก้ว', sale_order_list_qty: 5, returned_qty: 2, sale_order_list_price: 100 }],
+  };
+  const states = (tree) => nodes(byClass(tree, 'ka-so-bsteps')[0]).filter((node) => node.type === 'li').map((node) => node.props['data-state']);
+  const due = (tree) => words(byClass(tree, 'ka-so-now__v')[0]);
+  const pay = (tree) => nodesOf(tree, 'button').map(words).find((text) => text.includes('รับชำระ'));
+
+  const owing = detailPage(patch, { receipts: [{ amount_paid: '100.00' }] }).draw();
+  assert.deepEqual(states(owing), ['done', 'done', 'current', 'todo']);
+  assert.equal(due(owing), '฿200.00');
+  assert.match(pay(owing), /รับชำระ ฿200\.00/);
+
+  const settled = detailPage(patch, { receipts: [{ amount_paid: '300.00' }] }).draw();
+  assert.deepEqual(states(settled), ['done', 'done', 'done', 'done']);
+  assert.equal(pay(settled), undefined);
+
+  const blind = detailPage(patch, { permissions: ['sale_orders:edit', 'payment_receipts:add'] }).draw();
+  assert.equal(due(blind), '');
+  assert.deepEqual(states(blind), ['done', 'done', 'todo', 'todo']);
+  assert.equal(pay(blind), undefined);
+  assert.doesNotMatch(words(blind), /300|200/);
+});
 
 test('TASK-0383 F1: a payment saved on the page reads the cancellation again, with the history and the order', () => {
   const ui = detailPage();

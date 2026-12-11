@@ -77,15 +77,15 @@ export function paymentState(order: SaleOrder, received?: number): PaymentState 
   const paid = round2(Number(received ?? order.amount_paid ?? 0)) || 0;
   const status = order.sale_order_status;
   // The API keeps the order's amount after a return and records the refund as a negative receipt, so what is
-  // still owed is measured against the value kept: the payable amount less the returned goods.
+  // still owed is measured against the value kept.
   const returned = returnedValue(order);
-  const total = Math.max(0, round2(payable(order) - returned));
+  const total = valueKept(order);
   const due = Math.max(0, round2(total - paid));
   const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((paid / total) * 100))) : 100;
   if (status === 'cancelled') return { percent: 0, paid, due: 0, total, text: 'ยกเลิกก่อนอนุมัติ', tone: 'none' };
   if (status === 'pending') return { percent: 0, paid, due, total, text: 'ยังไม่เปิดรับชำระ', tone: 'none' };
   if (status === 'partially_returned' || status === 'returned') {
-    // The refund itself is capped at what had been received, so the row names the goods' value, not a refund.
+    // The refund is only what was received beyond the value kept, so the row names the goods' value, not a refund.
     const text = due > 0 ? `คืนสินค้า ${formatBaht(returned)} · ค้าง ${formatBaht(due)}` : `คืนสินค้า ${formatBaht(returned)} · รับครบ`;
     return { percent, paid, due, total, text, tone: 'refund' };
   }
@@ -94,11 +94,32 @@ export function paymentState(order: SaleOrder, received?: number): PaymentState 
   return { percent, paid, due, total, text: `รับแล้ว ${percent}% · ค้าง ${formatBaht(due)}`, tone: 'part' };
 }
 
+/** What the order is worth now: the payable amount less returned goods, 0 once they all came back (TASK-0421). */
+export function valueKept(order: SaleOrder): number {
+  if (order.value_kept != null) return Number(order.value_kept);
+  if (order.sale_order_status === 'returned') return 0;
+  return Math.max(0, round2(payable(order) - returnedValue(order)));
+}
+
 /**
- * The value of the goods that came back, as the API refunds it: quantity × price, plus VAT when the order adds
- * VAT on top (`exclude`). The refund receipt is this amount, capped at what had been received.
+ * What a return would pay back: the part of the money received that is more than the goods the customer then
+ * keeps. The same rule as the API's `returnItems` (TASK-0421 R1).
+ */
+export function refundOf(order: SaleOrder, quantities: Record<string, number>, received: number): number {
+  const saleOrderLists = orderLines(order).map((line) => ({
+    ...line,
+    returned_qty: Number(line.returned_qty ?? 0) + (quantities[line.sale_order_list_id ?? ''] ?? 0),
+  }));
+  const all = saleOrderLists.every((line) => line.returned_qty === Number(line.sale_order_list_qty));
+  const kept = all ? 0 : valueKept({ ...order, saleOrderLists });
+  return Math.max(0, round2(received - kept));
+}
+
+/**
+ * The value of the goods that came back: quantity × price, plus VAT when the order adds VAT on top (`exclude`).
  */
 export function returnedValue(order: SaleOrder): number {
+  if (order.value_kept != null) return Math.max(0, round2(payable(order) - Number(order.value_kept)));
   const base = orderLines(order).reduce((sum, line) => sum + Number(line.returned_qty ?? 0) * Number(line.sale_order_list_price ?? 0), 0);
   const rate = Number(order.vat_rate ?? 0);
   return round2(order.vat_type === 'exclude' ? base * (1 + rate / 100) : base);
@@ -143,9 +164,14 @@ export const allows = {
   approve: (order: SaleOrder) =>
     order.sale_order_status === 'pending' && order.sale_order_type !== 'custom' && order.sale_order_type !== 'store',
   cancel: (order: SaleOrder) => order.sale_order_status === 'pending' && order.sale_order_type !== 'store',
-  /** A custom order is paid through its own deposit flow, not a generic receipt. */
-  pay: (order: SaleOrder) =>
-    (order.sale_order_status === 'approved' || order.sale_order_status === 'partial') && order.sale_order_type !== 'custom',
+  /**
+   * A custom order is paid through its own deposit flow, not a generic receipt. A back-office order partly
+   * returned is paid while it still owes (TASK-0421); `received` is the net amount when the order does not carry it.
+   */
+  pay: (order: SaleOrder, received?: number) =>
+    order.sale_order_status === 'partially_returned'
+      ? !NO_DIRECT_RETURN.includes(order.sale_order_type ?? '') && paymentState(order, received).due > 0
+      : (order.sale_order_status === 'approved' || order.sale_order_status === 'partial') && order.sale_order_type !== 'custom',
   return: (order: SaleOrder) =>
     ['approved', 'partial', 'paid', 'partially_returned'].includes(order.sale_order_status) &&
     !NO_DIRECT_RETURN.includes(order.sale_order_type ?? '') &&

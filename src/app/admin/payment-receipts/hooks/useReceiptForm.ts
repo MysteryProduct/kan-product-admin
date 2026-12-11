@@ -16,6 +16,7 @@ import type {
 } from "@/types/payment-receipt";
 import type { SaleOrder } from "@/types/sale-order";
 import {
+  allows,
   formatBaht,
   formatMoney,
   paymentState,
@@ -25,7 +26,8 @@ import { orderOf, sumMoney } from "../lib/receipt-display";
 const receiptModel = new PaymentReceiptModel();
 const saleOrderModel = new SaleOrderModel();
 const bankModel = new BankAccountModel();
-const OPTIONS_PER_REQUEST = 20;
+const OPTIONS_PER_REQUEST = 100;
+const OPTIONS_WANTED = 20;
 
 export type FormType = Exclude<PaymentReceiptType, "refund">;
 
@@ -43,10 +45,32 @@ export type OrderRefusal =
   | { kind: "missing" };
 
 const receivable = (order: SaleOrder) =>
-  (order.sale_order_status === "approved" ||
-    order.sale_order_status === "partial") &&
-  order.sale_order_type !== "custom" &&
-  paymentState(order).due > 0;
+  allows.pay(order) && paymentState(order).due > 0;
+
+/**
+ * Orders that can be paid, oldest first. The API cannot tell which still owe, and a returned order keeps its
+ * status once settled, so pages are read until enough of them can be picked.
+ */
+export async function findReceivable(term?: string): Promise<SaleOrder[]> {
+  const found: SaleOrder[] = [];
+  for (let page = 1; ; page += 1) {
+    const response = await saleOrderModel.getSaleOrders(
+      page,
+      OPTIONS_PER_REQUEST,
+      term,
+      "create_date",
+      "ASC",
+      undefined,
+      { statuses: ["approved", "partial", "partially_returned"] },
+    );
+    found.push(...(response.data ?? []).filter(receivable));
+    if (
+      found.length >= OPTIONS_WANTED ||
+      page >= (response.meta?.last_page ?? 1)
+    )
+      return found;
+  }
+}
 
 /** One order with what it has received; `GET /sale-order/:id` carries no `amount_paid` of its own. */
 export async function loadOrder(id: string): Promise<SaleOrder> {
@@ -139,18 +163,8 @@ export function useReceiptForm({ mode, receipt, presetOrderId }: Options) {
   }, []);
 
   const search = useCallback((term?: string) => {
-    return saleOrderModel
-      .getSaleOrders(
-        1,
-        OPTIONS_PER_REQUEST,
-        term,
-        "create_date",
-        "ASC",
-        undefined,
-        { statuses: ["approved", "partial"] },
-      )
-      .then((response) => {
-        const found = (response.data ?? []).filter(receivable);
+    return findReceivable(term)
+      .then((found) => {
         setOptions((current) => {
           const known = new Set(current.map((item) => item.sale_order_id));
           return [
@@ -213,27 +227,6 @@ export function useReceiptForm({ mode, receipt, presetOrderId }: Options) {
       active = false;
     };
   }, [editing, presetOrderId, pick]);
-
-  // Editing: read the order itself when allowed, so returned goods count in what is still owed.
-  const receiptOrderId = receipt?.sale_order_id;
-  useEffect(() => {
-    if (!editing || !receiptOrderId) return;
-    let active = true;
-    loadOrder(receiptOrderId)
-      .then((loaded) => {
-        if (active && loaded?.sale_order_id) setOrder(loaded);
-      })
-      .catch(() => {
-        // The API still refuses too much; the page only cannot subtract returned goods from its own limit.
-        if (active)
-          setLoadError(
-            "โหลดใบสั่งขายไม่สำเร็จ ยอดสูงสุดที่แสดงอาจยังไม่หักสินค้าคืน",
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [editing, receiptOrderId]);
 
   const pay = order ? paymentState(order) : null;
   const original = receipt ? Number(receipt.amount_paid) : 0;

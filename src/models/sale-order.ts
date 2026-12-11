@@ -148,7 +148,7 @@ class SaleOrderModel {
     return unwrapSaleOrder(response.data);
   }
 
-  async returnSaleOrderItems(id: string, return_reference: string, items: { sale_order_list_id: string; quantity: number }[]): Promise<SaleOrder> {
+  async returnSaleOrderItems(id: string, return_reference: string, items: { sale_order_list_id: string; quantity: number }[]): Promise<SaleOrder & { refund_amount?: number }> {
     const response = await axiosInstance.post<SaleOrder | SingleSaleOrderResponse>(`/sale-order/${id}/return`, { return_reference, items });
     return unwrapSaleOrder(response.data);
   }

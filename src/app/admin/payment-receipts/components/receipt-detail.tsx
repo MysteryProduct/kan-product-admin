@@ -14,6 +14,7 @@ import PaymentReceiptModel from "@/models/payment-receipt";
 import type { PaymentReceipt } from "@/types/payment-receipt";
 import type { SaleOrder } from "@/types/sale-order";
 import {
+  allows,
   formatBaht,
   paymentState,
   payable,
@@ -228,8 +229,7 @@ export default function ReceiptDetail({
   const canReceive =
     canAdd &&
     Boolean(pay && pay.due > 0) &&
-    (orderStatus === "approved" || orderStatus === "partial") &&
-    receipt.saleOrder?.sale_order_type !== "custom";
+    Boolean(order && allows.pay(order, received));
   const editable = canEdit && canEditReceipt(receipt);
   const state = receiptStatus(receipt);
   const note = pageLockNote(receipt);

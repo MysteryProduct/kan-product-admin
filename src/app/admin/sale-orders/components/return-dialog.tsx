@@ -5,15 +5,17 @@ import Modal from '@/components/Modal';
 import SaleOrderModel from '@/models/sale-order';
 import type { SaleOrder } from '@/types/sale-order';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { formatBaht, orderLines, returnableQty, variantText } from '../lib/so-display';
+import { formatBaht, orderLines, refundOf, returnableQty, variantText } from '../lib/so-display';
 
 const saleOrderModel = new SaleOrderModel();
 
 interface Props {
   order: SaleOrder;
+  /** Net received so far; undefined for someone who may not see receipts, who is told no amount. */
+  received?: number;
   onClose: () => void;
   /** After the return was saved; the page reloads the order and shows its own message. */
-  onReturned: (refund: number) => void;
+  onReturned: (refund: number | undefined) => void;
 }
 
 /** Whole quantity: digits only, empty is not a number (the line is simply not returned). */
@@ -26,7 +28,7 @@ function parseQty(text: string): number | null {
  * "คืนสินค้า": the quantity to take back for each line that was sold. The reference is made once when the
  * dialog opens, so pressing the button twice, or retrying after a timeout, is one return and not two.
  */
-export default function ReturnDialog({ order, onClose, onReturned }: Props) {
+export default function ReturnDialog({ order, received, onClose, onReturned }: Props) {
   const [reference] = useState(() => crypto.randomUUID());
   const idBase = useId();
   const lines = useMemo(() => orderLines(order).filter((line) => returnableQty(line) > 0 && line.sale_order_list_id), [order]);
@@ -34,9 +36,6 @@ export default function ReturnDialog({ order, onClose, onReturned }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-
-  // What the API refunds: price × quantity, with VAT added on top of an excluded-VAT price.
-  const factor = order.vat_type === 'exclude' ? 1 + (Number(order.vat_rate) || 0) / 100 : 1;
 
   const rows = lines.map((line) => {
     const key = line.sale_order_list_id as string;
@@ -49,9 +48,14 @@ export default function ReturnDialog({ order, onClose, onReturned }: Props) {
     return { line, key, text, value: value ?? 0, max, problem };
   });
   const chosen = rows.filter((row) => row.value > 0 && !row.problem);
-  const refund = chosen.reduce((sum, row) => sum + row.value * Number(row.line.sale_order_list_price) * factor, 0);
   const invalid = rows.some((row) => row.problem);
   const nothing = chosen.length === 0;
+  const refund =
+    received === undefined
+      ? undefined
+      : nothing
+        ? 0
+        : refundOf(order, Object.fromEntries(chosen.map((row) => [row.key, row.value])), received);
 
   const submit = async () => {
     setTouched(true);
@@ -59,12 +63,13 @@ export default function ReturnDialog({ order, onClose, onReturned }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await saleOrderModel.returnSaleOrderItems(
+      const saved = await saleOrderModel.returnSaleOrderItems(
         order.sale_order_id,
         reference,
         chosen.map((row) => ({ sale_order_list_id: row.key, quantity: row.value })),
       );
-      onReturned(Math.round(refund * 100) / 100);
+      // Money may have come in or gone since the page was read: say what was recorded, not what was worked out here.
+      onReturned(received === undefined ? undefined : saved.refund_amount);
     } catch (failure) {
       // The quantities stay as typed so the person can fix them or try again.
       setError(`คืนสินค้าไม่สำเร็จ ${getApiErrorMessage(failure)} ข้อมูลที่กรอกยังอยู่ ลองอีกครั้งได้`);
@@ -136,11 +141,13 @@ export default function ReturnDialog({ order, onClose, onReturned }: Props) {
           );
         })}
       </ul>
-      <p className="ka-so-ret__sum" style={{ marginTop: 12 }}>
-        <span>ยอดคืนเงินโดยประมาณ</span>
-        <span className="numeric">{formatBaht(Math.round(refund * 100) / 100)}</span>
-      </p>
-      <p className="ka-so-cap" style={{ marginTop: 6 }}>ระบบคำนวณยอดคืนเงินจริงจากราคาและ VAT ของใบนี้ และไม่เกินยอดที่รับไว้</p>
+      {refund !== undefined && (
+        <p className="ka-so-ret__sum" style={{ marginTop: 12 }}>
+          <span>ยอดคืนเงิน</span>
+          <span className="numeric">{formatBaht(refund)}</span>
+        </p>
+      )}
+      <p className="ka-so-cap" style={{ marginTop: 6 }}>คืนเฉพาะเงินที่รับไว้เกินมูลค่าสินค้าที่ลูกค้าเก็บไว้</p>
     </Modal>
   );
 }
