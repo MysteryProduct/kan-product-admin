@@ -376,45 +376,6 @@ export default function SupplierPage() {
                     </div>
                 </div>
 
-                {/* <div className="ka-card p-6">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-[var(--ink-muted)] text-sm font-medium mb-1">Pending Orders</p>
-                            <p className="text-3xl font-bold text-[var(--ink)]">12</p>
-                            <div className="flex items-center mt-2 text-[var(--ink-muted)] text-[13px]">
-                                <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-                                </svg>
-                                Awaiting approval
-                            </div>
-                        </div>
-                        <div className="p-3 bg-[var(--brand-soft)] rounded-xl">
-                            <svg className="w-8 h-8 text-[var(--brand-ink)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="ka-card p-6">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-[var(--ink-muted)] text-sm font-medium mb-1">This Month</p>
-                            <p className="text-3xl font-bold text-[var(--ink)]">+{Math.floor(Math.random() * 10) + 1}</p>
-                            <div className="flex items-center mt-2 text-[var(--ink-muted)] text-[13px]">
-                                <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                </svg>
-                                New suppliers
-                            </div>
-                        </div>
-                        <div className="p-3 bg-[var(--brand-soft)] rounded-xl">
-                            <svg className="w-8 h-8 text-[var(--brand-ink)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                        </div>
-                    </div>
-                </div> */}
             </div>
 
             {/* Main Content Card */}
