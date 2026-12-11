@@ -115,6 +115,16 @@ export function returnableQty(line: SaleOrderList): number {
   return Math.max(0, Number(line.sale_order_list_qty) - Number(line.returned_qty ?? 0));
 }
 
+/**
+ * A back-office order sold only from ready-to-sell goods of finished jobs (TASK-0418). Those goods leave
+ * สินค้าพร้อมขาย when the order is saved and never pass through product stock, so nothing is cut on approval.
+ */
+export function soldFromReadyGoods(order: SaleOrder): boolean {
+  if (order.sale_order_type === 'store' || order.sale_order_type === 'custom') return false;
+  const lines = orderLines(order);
+  return lines.some((line) => line.job_order_id) && lines.every((line) => !line.product_variant_id);
+}
+
 /** Why the edit page shows a note instead of the form, read after the order's code. */
 export function editRefusal(order: SaleOrder): string {
   if (order.sale_order_type === 'store') return 'เป็นใบหน้าร้าน แก้ไขไม่ได้ ยอดต้องเป็นยอดที่ลูกค้าชำระผ่านหน้าร้านเท่านั้น';

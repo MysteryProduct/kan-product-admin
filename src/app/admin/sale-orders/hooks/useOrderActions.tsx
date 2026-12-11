@@ -10,7 +10,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import CancellationDialog from '@/components/CancellationDialog';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { formatBaht, payable } from '../lib/so-display';
+import { formatBaht, payable, soldFromReadyGoods } from '../lib/so-display';
 
 const saleOrderModel = new SaleOrderModel();
 
@@ -56,7 +56,7 @@ export function useOrderActions({ onChanged, onDeleted }: Options): {
       const user = Cookies.get('user') ? JSON.parse(Cookies.get('user') as string) : null;
       if (!user) throw new Error('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่');
       await saleOrderModel.approveSaleOrder(order.sale_order_id, user.employee_id);
-      toast({ message: `อนุมัติใบสั่งขาย ${label(order)} แล้ว ตัดสต็อกเรียบร้อย`, tone: 'success' });
+      toast({ message: `อนุมัติใบสั่งขาย ${label(order)} แล้ว${soldFromReadyGoods(order) ? '' : ' ตัดสต็อกเรียบร้อย'}`, tone: 'success' });
       onChanged();
     } catch (error) {
       toast({ message: `อนุมัติ ${label(order)} ไม่สำเร็จ ${getApiErrorMessage(error)}`, tone: 'danger' });
@@ -80,6 +80,7 @@ export function useOrderActions({ onChanged, onDeleted }: Options): {
   };
 
   const order = pending?.order ?? null;
+  const ready = order !== null && soldFromReadyGoods(order);
   return {
     request,
     busy,
@@ -88,8 +89,8 @@ export function useOrderActions({ onChanged, onDeleted }: Options): {
         <ConfirmDialog
           isOpen={pending?.action === 'approve'}
           title="อนุมัติใบสั่งขาย"
-          message={`อนุมัติ ${order ? label(order) : ''} “${order?.sale_order_name ?? ''}” ยอด ${order ? formatBaht(payable(order)) : ''} ระบบจะตัดสต็อกตามจำนวนที่จองไว้ และแก้ไขใบนี้ไม่ได้อีก`}
-          confirmLabel="อนุมัติและตัดสต็อก"
+          message={`อนุมัติ ${order ? label(order) : ''} “${order?.sale_order_name ?? ''}” ยอด ${order ? formatBaht(payable(order)) : ''} ${ready ? 'สินค้าออกจากสินค้าพร้อมขายแล้ว อนุมัติแล้วแก้ไขใบนี้ไม่ได้อีก' : 'ระบบจะตัดสต็อกตามจำนวนที่จองไว้ และแก้ไขใบนี้ไม่ได้อีก'}`}
+          confirmLabel={ready ? 'อนุมัติใบสั่งขาย' : 'อนุมัติและตัดสต็อก'}
           cancelLabel="ยังไม่อนุมัติ"
           tone="neutral"
           bottom_className="ka-btn ka-btn--primary min-h-11"
@@ -99,7 +100,7 @@ export function useOrderActions({ onChanged, onDeleted }: Options): {
         <ConfirmDialog
           isOpen={pending?.action === 'delete'}
           title="ลบใบสั่งขาย"
-          message={`ลบ ${order ? label(order) : ''} “${order?.sale_order_name ?? ''}” และคืนยอดจองสินค้า ลบแล้วกู้คืนไม่ได้`}
+          message={`ลบ ${order ? label(order) : ''} “${order?.sale_order_name ?? ''}” ${ready ? 'และนำสินค้ากลับไปที่สินค้าพร้อมขาย' : 'และคืนยอดจองสินค้า'} ลบแล้วกู้คืนไม่ได้`}
           confirmLabel="ลบใบสั่งขาย"
           cancelLabel="ไม่ลบ"
           onCancel={close}
@@ -111,7 +112,7 @@ export function useOrderActions({ onChanged, onDeleted }: Options): {
             onClose={close}
             onConfirm={async (reason) => {
               await axiosInstance.post(`/sale-order/${order.sale_order_id}/cancel`, { reason });
-              toast({ message: `ยกเลิกใบสั่งขาย ${label(order)} แล้ว คืนยอดจองแล้ว`, tone: 'success' });
+              toast({ message: `ยกเลิกใบสั่งขาย ${label(order)} แล้ว ${ready ? 'สินค้ากลับไปที่สินค้าพร้อมขายแล้ว' : 'คืนยอดจองแล้ว'}`, tone: 'success' });
               onChanged();
             }}
           />

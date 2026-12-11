@@ -569,3 +569,16 @@ test('TASK-0411 F2: the print button and the menu item wait for the sheet', () =
   sheet.props.onReady();
   assert.equal(menuPrint().disabled, false);
 });
+
+test('only a back-office order of ready goods drops the stock wording (TASK-0418)', () => {
+  const ready = { job_order_id: 'j1', product_variant_id: null };
+  const stock = { job_order_id: null, product_variant_id: 'v1' };
+  const says = (sale_order_type, saleOrderLists) => display.soldFromReadyGoods(order({ sale_order_type, saleOrderLists }));
+  assert.equal(says('order', [ready]), true);
+  assert.equal(says('online', [ready]), true);
+  assert.equal(says('order', [stock]), false);
+  assert.equal(says('order', [ready, stock]), false);
+  assert.equal(says('store', [ready]), false);
+  assert.equal(says('custom', [ready]), false);
+  assert.equal(says('order', []), false);
+});

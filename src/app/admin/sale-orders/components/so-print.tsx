@@ -47,6 +47,8 @@ export interface SalePrintFacts {
   received?: string;
   /** "ตัดแล้ว 26 ก.ย. 2569"; absent when the screen shows no stock line. */
   stock?: string;
+  /** "สินค้าพร้อมขาย" for an order of ready-to-sell goods, which cuts no stock (TASK-0418). */
+  source?: string;
   creator?: string;
   /** Returned pieces, sold pieces and the refunded amount when the order has returns. */
   returns?: { returned: number; sold: number; refunded: number | null };
@@ -125,6 +127,7 @@ export default function SaleOrderPrint({
   const factList: [string, string][] = [["รูปแบบ VAT", facts.vatText]];
   if (facts.received) factList.push(["รับชำระแล้ว", facts.received]);
   if (facts.stock) factList.push(["ตัดสต็อก", facts.stock]);
+  if (facts.source) factList.push(["ที่มาสินค้า", facts.source]);
   if (facts.creator) factList.push(["ผู้สร้าง", facts.creator]);
   if (updated) factList.push(["แก้ไขล่าสุด", updated]);
   if (order.legacy_code) factList.push(["เลขเดิม", order.legacy_code]);

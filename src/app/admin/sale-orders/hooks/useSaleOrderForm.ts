@@ -25,7 +25,7 @@ export interface SoLineDraft {
   qty: string;
   price: string;
   cost: number;
-  /** What can be sold: the ready-to-sell quantity, or the line's own quantity when editing. */
+  /** What can be sold: the ready-to-sell quantity; when editing, the line's own plus what its job still has ready. */
   max: number;
 }
 
@@ -150,6 +150,37 @@ export function useSaleOrderForm({ mode, source, readyIds = [] }: Options) {
     // The ids are read once on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, readyKey]);
+
+  // Editing may raise a line to what its job still has ready (TASK-0418). Until that is known, or when it
+  // cannot be read, the line keeps its own quantity as the most it can be; the API decides either way.
+  useEffect(() => {
+    if (mode !== 'edit' || !source) return;
+    const readyLines = (source.saleOrderLists ?? []).filter((line) => line.job_order_id && !line.product_variant_id);
+    const jobs = [...new Set(readyLines.map((line) => line.job_order_id))];
+    let active = true;
+    for (const job of jobs) {
+      const own = new Map(
+        readyLines.filter((line) => line.job_order_id === job).map((line) => [line.sale_order_list_id, Number(line.sale_order_list_qty || 0)]),
+      );
+      axiosInstance
+        .get<FetchSaleOrder[] | { data: FetchSaleOrder[] }>(`/fetch-sale-order/job-order/${job}`)
+        .then((response) => {
+          const rows = Array.isArray(response.data) ? response.data : response.data.data;
+          const left = rows.reduce((sum, row) => sum + Number(row.fetch_sale_order_qty || 0), 0);
+          if (!active || left === 0) return;
+          setLines((current) =>
+            current.map((line) => {
+              const held = line.sale_order_list_id ? own.get(line.sale_order_list_id) : undefined;
+              return held === undefined ? line : { ...line, max: held + left };
+            }),
+          );
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      active = false;
+    };
+  }, [mode, source]);
 
   const snapshot = JSON.stringify([name, type, vatType, address, detail, lines.map((line) => [line.fetch_sale_order_id, line.qty, line.price])]);
   if (baseline === null && !loadingReady) setBaseline(snapshot);

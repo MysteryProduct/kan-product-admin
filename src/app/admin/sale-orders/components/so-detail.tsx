@@ -30,6 +30,7 @@ import {
   orderLines,
   paymentState,
   payable,
+  soldFromReadyGoods,
   statusLabel,
   statusTone,
   typeLabel,
@@ -145,6 +146,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const cancelEntry = history.find((entry) => entry.action === 'cancelled' || entry.action === 'rejected');
   const receiptCount = receipts?.filter((receipt) => Number(receipt.amount_paid) > 0).length;
 
+  const readyGoods = soldFromReadyGoods(order);
   const steps: { label: string; state: StepState; note?: string }[] = (() => {
     const done = status === 'pending' ? 0 : status === 'approved' || status === 'partial' ? 2 : 4;
     const notes = [
@@ -155,7 +157,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
         : undefined,
       undefined,
     ];
-    const labels = ['สร้างและจองสินค้า', 'อนุมัติ ตัดสต็อก', 'รับชำระ', 'ชำระครบ'];
+    const labels = [readyGoods ? 'สร้างและกันสินค้า' : 'สร้างและจองสินค้า', readyGoods ? 'อนุมัติ' : 'อนุมัติ ตัดสต็อก', 'รับชำระ', 'ชำระครบ'];
     return labels.map((label, index) => ({
       label,
       state: index < done ? 'done' : index === done ? 'current' : 'todo',
@@ -245,6 +247,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   // TASK-0411 R2: the sheet's facts are the screen's own values.
   const printFacts: SalePrintFacts = {
     vatText: vatTypeText(order),
+    source: readyGoods ? 'สินค้าพร้อมขาย' : undefined,
     received:
       depositOnly && customInfo
         ? `${formatMoney(customInfo.depositRequired)} (มัดจำ)`
@@ -252,7 +255,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
           ? formatMoney(received)
           : undefined,
     stock:
-      !isCustom && status !== 'pending' && status !== 'cancelled'
+      !isCustom && !readyGoods && status !== 'pending' && status !== 'cancelled'
         ? `ตัดแล้ว${approvedAt ? ` ${formatThaiDate(approvedAt)}` : ''}`
         : undefined,
     creator: createdEntry?.actor_name && !/^[0-9a-f-]{32,}$/i.test(createdEntry.actor_name) ? createdEntry.actor_name : undefined,
@@ -348,10 +351,16 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
               </div>
             )
           )}
-          {!isCustom && status !== 'pending' && status !== 'cancelled' && (
+          {!isCustom && !readyGoods && status !== 'pending' && status !== 'cancelled' && (
             <div>
               <dt>ตัดสต็อก</dt>
               <dd className="ka-so-ok">ตัดแล้ว{approvedAt ? ` ${formatThaiDate(approvedAt)}` : ''}</dd>
+            </div>
+          )}
+          {readyGoods && (
+            <div>
+              <dt>ที่มาสินค้า</dt>
+              <dd>สินค้าพร้อมขาย</dd>
             </div>
           )}
           {order.legacy_code && (

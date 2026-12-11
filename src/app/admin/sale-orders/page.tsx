@@ -471,7 +471,7 @@ function SaleOrdersList() {
       <div className="ka-so-ph">
         <div className="ka-so-ph__main">
           <h1 className="ka-ph__title">ใบสั่งขาย</h1>
-          <p className="ka-so-ph__sub ka-so-ph__sub--wide">จองสินค้า อนุมัติตัดสต็อก รับชำระ และคืนสินค้า ในที่เดียว</p>
+          <p className="ka-so-ph__sub ka-so-ph__sub--wide">สร้าง อนุมัติ รับชำระ และคืนสินค้า ในที่เดียว</p>
           {summary && (
             <p className="ka-so-ph__sub ka-so-ph__sub--phone">
               {count(summary.counts.all)} ใบ · {count(summary.counts.pending)} ใบรออนุมัติ
@@ -485,7 +485,7 @@ function SaleOrdersList() {
 
       <div className="ka-so-kpis">
         <button type="button" className="ka-so-kpi" aria-pressed={tab === 'pending'} onClick={() => pickTab('pending')}>
-          {kpiBody('warning', KPI_ICONS.clock, 'รออนุมัติ', summary ? `${count(summary.counts.pending)} ใบ` : '–', summary ? `รวม ${formatBaht(summary.pending_total)} · จองสต็อกไว้แล้ว` : '')}
+          {kpiBody('warning', KPI_ICONS.clock, 'รออนุมัติ', summary ? `${count(summary.counts.pending)} ใบ` : '–', summary ? `รวม ${formatBaht(summary.pending_total)} · กันสินค้าไว้แล้ว` : '')}
         </button>
         <div className="ka-so-kpi">
           {kpiBody('brand', KPI_ICONS.cash, 'ยอดค้างรับ', summary ? formatBaht(summary.outstanding_total) : '–', summary ? `จาก ${count(summary.outstanding_count)} ใบที่อนุมัติแล้ว` : '')}
