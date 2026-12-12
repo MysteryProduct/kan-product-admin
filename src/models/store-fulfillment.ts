@@ -21,6 +21,8 @@ import {
   StoreOrderListFilters,
   StoreOrderWithParcels,
   StoreTaxInvoiceRequestList,
+  StoreHeldCardRequest,
+  CloseHeldCardRequestResult,
 } from '@/types/store-fulfillment';
 
 // The API rejects unknown body fields, so each request carries only these.
@@ -54,6 +56,7 @@ const CUSTOM_RETURN_FIELDS = [
 const APPOINTMENT_FIELDS = ['scheduled_at', 'note'] as const;
 const CONTACT_LOG_FIELDS = ['channel', 'outcome', 'note'] as const;
 const HANDOVER_FIELDS = ['phone', 'recipient_name'] as const;
+const CLOSE_CARD_REQUEST_FIELDS = ['reason'] as const;
 
 class StoreFulfillmentModel {
   // TASK-0038: newest first, for staff to find orders waiting on a document.
@@ -64,6 +67,21 @@ class StoreFulfillmentModel {
     const response = await axiosInstance.get<StoreTaxInvoiceRequestList>(
       '/fulfillment/tax-invoices',
       { params: { page, limit } },
+    );
+    return response.data;
+  }
+
+  // TASK-0436: held shipping card requests, oldest first.
+  async listHeldCardRequests(): Promise<StoreHeldCardRequest[]> {
+    const response = await axiosInstance.get<StoreHeldCardRequest[]>('/fulfillment/card-requests/held');
+    return response.data;
+  }
+
+  // TASK-0436: the API searches Omise again before it closes; it may link the charge instead.
+  async closeHeldCardRequest(requestId: string, reason: string): Promise<CloseHeldCardRequestResult> {
+    const response = await axiosInstance.post<CloseHeldCardRequestResult>(
+      `/fulfillment/card-requests/${requestId}/close`,
+      pickDefined({ reason }, CLOSE_CARD_REQUEST_FIELDS),
     );
     return response.data;
   }

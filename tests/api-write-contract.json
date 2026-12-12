@@ -186,6 +186,9 @@
     "reference": "string",
     "transferred_at": "string"
   },
+  "POST /fulfillment/card-requests/:requestId/close": {
+    "reason": "string"
+  },
   "POST /fulfillment/late-payments/:storeOrderId/decision": {
     "decision": "string",
     "note": "string"

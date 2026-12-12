@@ -244,6 +244,30 @@ export interface StoreTaxInvoiceRequestListItem extends StoreTaxInvoiceRequest {
   orderStatus: string;
 }
 
+/**
+ * TASK-0436: a shipping charge paid by card whose outcome the system cannot
+ * settle by itself. The customer cannot pay that charge until staff close it.
+ */
+export interface StoreHeldCardRequest {
+  requestId: string;
+  storeOrderId: string;
+  saleOrderCode: string | null;
+  shippingChargeId: string;
+  shippingAmount: number;
+  shippingStatus: string;
+  createdAt: string;
+  /** `amount_mismatch`: Omise holds a charge of another amount under it; `refunded`: one of the right amount, refunded; otherwise older than the 6-hour retry window. */
+  reason: 'amount_mismatch' | 'refunded' | 'past_trusted_time';
+  providerCheckedAt: string | null;
+  providerCheck: 'not_found' | 'amount_mismatch' | 'refunded' | null;
+  providerChargeId: string | null;
+}
+
+/** `linked`: the fresh search found the charge, so it was settled instead of closed. */
+export interface CloseHeldCardRequestResult {
+  outcome: 'closed' | 'linked';
+}
+
 export interface StoreTaxInvoiceRequestList {
   data: StoreTaxInvoiceRequestListItem[];
   meta: { total: number; page: number; limit: number; last_page: number };

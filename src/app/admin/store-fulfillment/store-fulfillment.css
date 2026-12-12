@@ -79,6 +79,10 @@
   /* Tabs and filters */
   .ka-sf-tabs { padding: 8px 12px 0; overflow-y: hidden; }
   .ka-sf-tabs.ka-tabs > button { min-height: 44px; padding: 0 12px; font: 600 15px/24px var(--ka-font); }
+  .ka-sf-tabs.ka-tabs > button > span.ka-sf-tabs__warn, .ka-sf-tabs__item > span.ka-sf-tabs__warn { background: var(--warning-soft); color: var(--warning); }
+  .ka-sf-tabs.ka-tabs > .ka-sf-tabs__more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+  .ka-sf-tabs__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+  .ka-sf-tabs__item > span { padding: 0 7px; border-radius: var(--radius-pill); background: var(--neutral-soft); color: var(--neutral); font: 500 12px/20px var(--ka-font); }
   .ka-sf-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .ka-sf-search { position: relative; flex: 1 1 280px; max-width: 420px; min-width: 0; }
   .ka-sf-search .ka-input { width: 100%; height: var(--control-height); padding-left: 36px; }
@@ -394,6 +398,46 @@
     .ka-sf-tile, .ka-sf-tile__icon, .ka-sf-go, .ka-sf-parcel { transition: none; }
     .ka-sf-tile:hover, .ka-sf-tile:hover .ka-sf-tile__icon, tr:hover .ka-sf-go { transform: none; }
   }
+
+  /* Held shipping card requests (TASK-0436, canvas PQ6zHXvBV3uNewVUuvMY7n). The table needs about 880px,
+     so below 900px of its own width the same rows show as cards: nothing scrolls sideways. */
+  .ka-sf-hc { container: ka-sf-hc / inline-size; }
+  .ka-sf-hc-intro { display: grid; gap: 4px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .ka-sf-hc-intro > p:first-child { margin: 0; font: 400 15px/24px var(--ka-font); }
+  .ka-sf-hc-notice { margin: 16px 24px 0; }
+  .ka-sf-hc-notice:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ka-sf-hc-skel { display: grid; gap: 16px; padding: 16px 24px; }
+  .ka-sf-hc-table { width: 100%; border-collapse: collapse; font: 400 15px/24px var(--ka-font); }
+  .ka-sf-hc-table th { padding: 10px 16px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; }
+  .ka-sf-hc-table td { padding: 12px 16px; border-top: 1px solid var(--border); vertical-align: top; }
+  .ka-sf-hc-table th:first-child, .ka-sf-hc-table td:first-child { padding-left: 24px; }
+  .ka-sf-hc-table th:last-child, .ka-sf-hc-table td:last-child { padding-right: 24px; }
+  .ka-sf-hc-table td:last-child .ka-btn { white-space: nowrap; }
+  .ka-sf-hc-num { text-align: right !important; }
+  .ka-sf-hc-code { white-space: nowrap; }
+  .ka-sf-hc-when, .ka-sf-hc-check { display: block; }
+  .ka-sf-hc-when > span { white-space: nowrap; }
+  .ka-sf-hc-cards { display: none; margin: 0; padding: 0; list-style: none; }
+  .ka-sf-hc-cards > li { padding: 16px; border-top: 1px solid var(--border); }
+  .ka-sf-hc-cards p { margin: 0; font: 400 15px/24px var(--ka-font); }
+  .ka-sf-hc-full { width: 100%; min-height: var(--touch-target); }
+  @container ka-sf-hc (max-width: 899px) {
+    .ka-sf-hc-table { display: none; }
+    .ka-sf-hc-cards { display: block; }
+    .ka-sf-hc-intro, .ka-sf-hc-skel { padding: 16px; }
+    .ka-sf-hc-notice { margin: 16px 16px 0; }
+  }
+  .ka-sf-hc-body { display: grid; gap: 16px; }
+  .ka-sf-hc-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; font: 400 15px/24px var(--ka-font); }
+  .ka-sf-hc-facts dt { color: var(--ink-muted); }
+  .ka-sf-hc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .ka-sf-hc-search { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .ka-sf-hc-search code { font: 400 14px/22px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .ka-sf-hc-explain { display: grid; gap: 4px; padding: 12px 16px; border-radius: var(--radius-control); background: var(--bg-subtle); }
+  .ka-sf-hc-explain > p { margin: 0; font: 400 15px/24px var(--ka-font); }
+  .ka-sf-hc-explain > p.ka-sf-cap { font-size: 14px; line-height: 22px; }
+  .ka-sf-hc-field { display: grid; gap: 4px; }
+  .ka-sf-hc-field .ka-textarea[aria-invalid="true"] { border-color: var(--danger); }
 
   /* Help docked beside the page (TASK-0416): labels stay on one line. */
   @media (min-width: 1280px) {

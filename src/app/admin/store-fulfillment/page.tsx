@@ -13,17 +13,20 @@ import SfIcon from "./components/sf-icon";
 import StoreOrderFulfillment from "./components/store-order-fulfillment";
 import StoreOrderList from "./components/store-order-list";
 import TaxInvoiceRequestList from "./components/tax-invoice-request-list";
+import HeldCardRequestList from "./components/held-card-request-list";
+import ViewTabs from "./components/view-tabs";
 import WorkTiles from "./components/work-tiles";
 import "./store-fulfillment.css";
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
 const PAGE_PATH = "/admin/store-fulfillment";
 
-type Tab = "orders" | "tax";
+type Tab = "orders" | "tax" | "card";
 
 function StoreFulfillmentContent() {
   const { can } = usePermissions();
   const canView = can("store_fulfillment", "view");
+  const canEdit = can("store_fulfillment", "edit");
   const router = useRouter();
   // Staff find an order in the list by its code and phone; the id only travels
   // from a row to this address (ADR-0001). The address is what is open, so a
@@ -38,7 +41,7 @@ function StoreFulfillmentContent() {
   const [listVersion, setListVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("orders");
   const [queue, setQueue] = useState<StoreOrderQueue | "">("");
-  const [totals, setTotals] = useState<{ orders?: number; tax?: number }>({});
+  const [totals, setTotals] = useState<{ orders?: number; tax?: number; card?: number }>({});
   const work = usePendingWork(canView);
   const phone = useIsPhone();
   // The page scrolls inside the admin layout's <main>, not the window.
@@ -166,16 +169,17 @@ function StoreFulfillmentContent() {
           }}
         />
         <section className="ka-sf-card ka-sf-card--clip">
-          <div className="ka-tabs ka-sf-tabs" role="group" aria-label="มุมมอง">
-            <button type="button" aria-current={tab === "orders" ? "true" : undefined} onClick={() => setTab("orders")}>
-              คำสั่งซื้อ
-              {totals.orders !== undefined && <span>{totals.orders}</span>}
-            </button>
-            <button type="button" aria-current={tab === "tax" ? "true" : undefined} onClick={() => setTab("tax")}>
-              คำขอใบกำกับภาษี
-              {totals.tax !== undefined && <span>{totals.tax}</span>}
-            </button>
-          </div>
+          <ViewTabs
+            value={tab}
+            onChange={setTab}
+            phone={phone}
+            tabs={[
+              { key: "orders", label: "คำสั่งซื้อ", count: totals.orders },
+              { key: "tax", label: "คำขอใบกำกับภาษี", count: totals.tax },
+              // TASK-0436: the number turns to the warning colour while any request is held.
+              { key: "card", label: "การชำระบัตรที่ค้าง", count: totals.card, warn: !!totals.card },
+            ]}
+          />
           <div hidden={tab !== "orders"}>
             <StoreOrderList
               onOpen={openOrder}
@@ -190,6 +194,18 @@ function StoreFulfillmentContent() {
               onOpen={openOrder}
               refreshKey={listVersion}
               onTotal={(tax) => setTotals((current) => ({ ...current, tax }))}
+            />
+          </div>
+          <div hidden={tab !== "card"}>
+            <HeldCardRequestList
+              onOpen={openOrder}
+              canEdit={canEdit}
+              refreshKey={listVersion}
+              onTotal={(card) => setTotals((current) => ({ ...current, card }))}
+              onChanged={() => {
+                setListVersion((version) => version + 1);
+                refreshPendingWork();
+              }}
             />
           </div>
         </section>
