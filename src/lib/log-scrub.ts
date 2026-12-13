@@ -12,6 +12,8 @@ const RULES: [RegExp, string][] = [
     /\b(password|passwd|pwd|secret|client_secret|token|access_token|refresh_token|api[_-]?key|authorization|cookie|otp|pin)(["']?\s*[:=]\s*["']?)[^\s"',;&]+/gi,
     '$1$2[redacted]',
   ],
+  // Omise card token and card ids; charge ids stay (TASK-0237 N7, TASK-0443).
+  [/\b(tokn|card)_(?:test_)?[0-9a-z]{15,}\b/gi, '[$1]'],
   [/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]'],
   [/(?<![\w.-])\+?(?:\d[ -]?){8,18}\d(?![\w])/g, '[number]'],
 ];
