@@ -11,6 +11,7 @@
 // PROXY=1 forwards localhost:3011 (the page) and :3010 (the API) to host.docker.internal for a run inside
 // the Playwright container; the API allows CORS only from localhost:3011.
 // STAGE=smoke runs only the screenshots of existing data; the default runs everything.
+// Before a full run, make its ready rows: docker exec kan-product-dev-api-1 node scripts/seed-capture-ready-rows.cjs
 // Screenshots and results.json go to tests/screenshots/sale-orders-v2/.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -315,18 +316,14 @@ await page.unroute(/\/sale-order\?/);
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 // ---------------------------------------------------------------- the run's own ready-to-sell rows
-// Creating an order claims a whole ready row, so the run makes its own (tagged) rows from the job of an
-// existing one and never sells the real ones. Any that are left are deleted at the end.
-// Tagged rows an earlier, interrupted run left behind go first, so each card name is unique.
-for (const row of (await call('GET', `/fetch-sale-order?page=1&limit=50&search=${encodeURIComponent(TAG)}`)).body?.data ?? []) {
-  await call('DELETE', `/fetch-sale-order/${row.fetch_sale_order_id}`);
-}
-const anyReady = (await call('GET', '/fetch-sale-order?page=1&limit=1')).body?.data?.[0];
-check('setup: a job with ready-to-sell goods exists to copy from', Boolean(anyReady));
+// Creating an order claims a whole ready row, so the run sells only its own (tagged) rows, never the real
+// ones. The API makes ready rows only from a completed job (TASK-0444), so they come from the dev seed
+// `docker exec kan-product-dev-api-1 node scripts/seed-capture-ready-rows.cjs`, run before each capture.
+// The ones that are left are deleted at the end.
 const ownReady = {};
-for (const [key, qty] of [['A', 4], ['B', 1], ['C', 1]]) {
-  const made = await call('POST', '/fetch-sale-order', { jobOrderId: anyReady.job_order_id, jobOrderName: `${TAG} พร้อมขาย ${key}`, qty, price: 120, cost: 50 });
-  ownReady[key] = made.body?.data ?? made.body;
+for (const row of (await call('GET', `/fetch-sale-order?page=1&limit=50&search=${encodeURIComponent(`${TAG} พร้อมขาย`)}`)).body?.data ?? []) {
+  const key = row.fetch_sale_order_name.slice(-1);
+  if (['A', 'B', 'C'].includes(key)) ownReady[key] = row;
 }
 check('setup: three tagged ready rows were made', ['A', 'B', 'C'].every((key) => ownReady[key]?.fetch_sale_order_id), JSON.stringify(Object.values(ownReady).map((row) => row?.fetch_sale_order_id ?? row)));
 
