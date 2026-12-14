@@ -322,6 +322,8 @@ export default function LicensePage() {
 
           <div className="p-2">
             <DataTable
+              activeFilters={appliedSearch ? [`ค้นหา: ${appliedSearch}`] : []}
+              onClearFilters={handleClearSearch}
               data={licenses?.data || []}
               columns={columns}
               keyField="license_id"

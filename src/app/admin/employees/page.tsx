@@ -262,6 +262,8 @@ export default function EmployeesPage() {
 
         <div className="p-2">
           <DataTable
+            activeFilters={appliedSearch ? [`ค้นหา: ${appliedSearch}`] : []}
+            onClearFilters={handleClearSearch}
             data={employees?.data || []}
             columns={columns}
             keyField="employee_id"

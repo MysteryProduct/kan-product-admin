@@ -276,6 +276,9 @@ export default function BankAccountPage() {
 
 				<div className="p-2">
 					<DataTable
+						activeFilters={appliedSearch ? [`ค้นหา: ${appliedSearch}`] : []}
+						onClearFilters={handleClearSearch}
+						cardTitleKey="account_name"
 						data={bankAccounts?.data || []}
 						columns={columns}
 						keyField="account_id"

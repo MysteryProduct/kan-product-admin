@@ -137,6 +137,8 @@ export default function ContactRequestsPage() {
       {loading && <LoadingSkeletonProps />}
       <div className="relative mt-4">
         <DataTable
+          activeFilters={statusFilter ? [`สถานะ: ${statusLabels[statusFilter]}`] : []}
+          onClearFilters={() => { setStatusFilter(''); setCurrentPage(1); }}
           data={requests}
           columns={columns}
           keyField="contactRequestId"

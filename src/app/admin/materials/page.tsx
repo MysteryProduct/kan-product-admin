@@ -376,6 +376,9 @@ export default function MaterialsPage() {
 
 				{loading && <LoadingSkeletonProps />}
 				<DataTable
+					activeFilters={appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []}
+					onClearFilters={handleClearSearch}
+					cardTitleKey="material_name"
 					cardsBesideHelp
 					data={materials?.data || []}
 					columns={columns}

@@ -449,6 +449,8 @@ export default function SupplierPage() {
                 </div>
 
                 <DataTable
+                    activeFilters={appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []}
+                    onClearFilters={handleClearSearch}
                     data={tableData}
                     columns={columns}
                     keyField="supplier_id"
