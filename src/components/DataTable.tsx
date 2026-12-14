@@ -460,7 +460,8 @@ function DataTableInner<T>(
                           single={col.filterType === 'select'}
                           options={(col.filterOptions ?? []).map((opt) => ({ value: opt.value.toLowerCase(), label: opt.label }))}
                           selected={selectedValues}
-                          resultCount={loading ? undefined : (paginationMeta?.total ?? data.length)}
+                          // A page that is fetching marks the table `loading` or `disabled`; the old total would be wrong then.
+                          resultCount={loading || disabled ? undefined : (paginationMeta?.total ?? data.length)}
                           // A `select` column keeps the string the table header sends, so the radio
                           // there still shows the choice after the viewport grows past 640px.
                           onChange={(values) =>

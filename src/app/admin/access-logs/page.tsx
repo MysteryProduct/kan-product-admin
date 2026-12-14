@@ -190,6 +190,12 @@ export default function AccessLogsPage() {
             data={logs?.data ?? []}
             columns={columns}
             keyField="id"
+            cardTitleKey="target_name"
+            activeFilters={type ? [`ประเภท: ${ACCESS_LOG_TYPE_LABELS[type]}`] : []}
+            onClearFilters={() => {
+              setType(null);
+              setCurrentPage(1);
+            }}
             className="bg-[var(--bg-surface)]"
             paginationMeta={logs?.meta ?? null}
             currentPage={currentPage}
