@@ -5,6 +5,7 @@ import { CreateColorDto } from '@/types/color';
 import ColorModel from '@/models/color';
 import ActionResultDialog from '@/components/ActionResultDialog';
 import Modal from '@/components/Modal';
+import Button from '@/components/Button';
 
 interface ColorFormProps {
   isOpen: boolean;
@@ -122,19 +123,12 @@ export default function ColorForm({ isOpen, onClose, onSuccess }: ColorFormProps
         closeOnEscape={!loading}
         footer={
           <>
-            <button type="button" onClick={onClose} disabled={loading} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-tertiary)] disabled:cursor-not-allowed disabled:opacity-50">
+            <Button variant="ghost" onClick={onClose} disabled={loading}>
               ยกเลิก
-            </button>
-            <button type="submit" form="create-color-form" disabled={loading} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-5 py-2 font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50">
-              {loading ? (
-                <>
-                  <svg className="h-4 w-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 0 1 8-8V0C5.4 0 0 5.4 0 12h4Zm2 5.3A8 8 0 0 1 4 12H0c0 3 1.1 5.8 3 7.9l3-2.6Z" />
-                  </svg>
-                  กำลังบันทึก…
-                </>
-              ) : 'บันทึกข้อมูล'}
-            </button>
+            </Button>
+            <Button variant="action" type="submit" form="create-color-form" loading={loading}>
+              {loading ? 'กำลังบันทึก…' : 'บันทึกข้อมูล'}
+            </Button>
           </>
         }
       >

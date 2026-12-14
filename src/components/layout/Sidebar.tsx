@@ -196,7 +196,7 @@ export default function Sidebar() {
             ref={closeButtonRef}
             type="button"
             onClick={closeSidebar}
-            className="ka-btn ka-btn--ghost ka-btn--sm ka-btn--icon ml-auto text-[var(--ink-on-sidebar)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white lg:hidden"
+            className="ka-btn ka-btn--ghost ka-btn--sm ka-btn--icon ml-auto text-[var(--ink-on-sidebar)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--ink-on-dark)] lg:hidden"
             aria-label="ปิดเมนูด้านข้าง"
           >
             <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">

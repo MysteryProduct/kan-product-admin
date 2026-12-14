@@ -58,7 +58,7 @@ export default function DashboardLayout({
         <div className="surface max-w-xl rounded-xl p-6">
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">ตรวจสอบเซสชันไม่สำเร็จ</h1>
           <p role="alert" className="mt-2 whitespace-pre-line text-sm text-[var(--color-text-secondary)]">{sessionError}</p>
-          <button type="button" onClick={() => { void refreshSession(); }} className="mt-4 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-white hover:bg-[var(--color-primary-hover)]">ลองใหม่</button>
+          <button type="button" onClick={() => { void refreshSession(); }} className="ka-btn ka-btn--primary mt-4">ลองใหม่</button>
         </div>
       </main>
     );

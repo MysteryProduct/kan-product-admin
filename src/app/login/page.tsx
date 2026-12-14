@@ -34,7 +34,7 @@ export default function LoginPage() {
       <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-md items-center sm:min-h-[calc(100vh-3rem)]">
         <section className="surface w-full rounded-2xl p-6 sm:p-8" aria-labelledby="login-title">
           <div className="mb-8 flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white" aria-hidden="true">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--brand)] text-[var(--on-brand)]" aria-hidden="true">
               <svg className="h-7 w-7" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M11 17a1 1 0 001.447.894l4-2A1 1 0 0017 15V9.236a1 1 0 00-1.447-.894l-4 2a1 1 0 00-.553.894V17zM15.211 6.276a1 1 0 000-1.788l-4.764-2.382a1 1 0 00-.894 0L4.789 4.488a1 1 0 000 1.788l4.764 2.382a1 1 0 00.894 0l4.764 2.382zM4.447 8.342A1 1 0 003 9.236V15a1 1 0 00.553.894l4 2A1 1 0 009 17v-5.764a1 1 0 00-.553-.894l-4-2z" />
               </svg>
@@ -62,7 +62,7 @@ export default function LoginPage() {
               <label htmlFor="password" className="mb-2 block text-sm font-medium text-[var(--color-text-primary)]">รหัสผ่าน</label>
               <input id="password" name="password" autoComplete="current-password" aria-describedby={error ? 'login-error' : undefined} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="กรอกรหัสผ่าน" className={fieldClass} disabled={isLoading} required />
             </div>
-            <button type="submit" disabled={isLoading} className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-3 font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={isLoading} className="ka-btn ka-btn--primary w-full">
               {isLoading ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
             </button>
           </form>
