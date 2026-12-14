@@ -437,13 +437,20 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-dl dd { margin: 0; font-size: 16px; line-height: 26px; color: var(--ink); overflow-wrap: anywhere; }
 @media (min-width: 640px) { .ka-dl__row { grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-4); } }
 .ka-toc { position: sticky; top: calc(var(--header-height) + var(--space-2)); display: flex; flex-direction: column; gap: 2px; }
-.ka-toc > a { display: block; padding: 8px 12px; border-left: 2px solid var(--border); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-decoration: none; white-space: nowrap; }
-.ka-toc > a:hover { color: var(--ink); }
-.ka-toc > a[aria-current] { border-color: var(--brand); color: var(--ink); font-weight: 600; }
+.ka-toc__link { display: block; padding: 8px 12px; border-left: 2px solid var(--border); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-decoration: none; white-space: nowrap; }
+.ka-toc > a.ka-toc__link:hover { color: var(--ink); }
+.ka-toc > a.ka-toc__link[aria-current] { border-color: var(--brand); color: var(--ink); font-weight: 600; }
+.ka-toc__more { display: inline-flex; flex: none; align-self: center; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: 500 14px/22px var(--ka-font); white-space: nowrap; cursor: pointer; }
+.ka-toc__more:hover { background: var(--bg-subtle); }
+.ka-toc__more svg { width: 16px; height: 16px; }
+/* Holds every link at its real width so the row knows how many fit (TocNav). */
+.ka-toc__measure { position: absolute; top: 0; left: 0; display: flex; gap: 2px; width: 100%; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.ka-toc__measure > * { flex: none; border-left: 0; }
 @media (max-width: 1023px) {
-  .ka-toc { top: var(--header-height); z-index: 3; flex-direction: row; overflow-x: auto; margin: 0 calc(-1 * var(--space-4)); padding: var(--space-1) var(--space-4); background: var(--bg-page); }
-  .ka-toc > a { border-left: 0; border-bottom: 2px solid var(--border); }
-  .ka-toc > a[aria-current] { border-bottom-color: var(--brand); }
+  /* One row that never scrolls sideways: what does not fit is behind "อีก N". */
+  .ka-toc { top: var(--header-height); z-index: 3; flex-direction: row; overflow: hidden; margin: 0 calc(-1 * var(--space-4)); padding: var(--space-1) var(--space-4); background: var(--bg-page); }
+  .ka-toc > a.ka-toc__link { flex: none; border-left: 0; border-bottom: 2px solid var(--border); }
+  .ka-toc > a.ka-toc__link[aria-current] { border-bottom-color: var(--brand); }
 }
 
 /* ---------- Production board, calendar, create drawer (TASK-0316 4.6 / 4.7) ---------- */

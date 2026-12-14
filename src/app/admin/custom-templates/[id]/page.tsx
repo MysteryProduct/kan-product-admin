@@ -19,6 +19,7 @@ import CustomCatalogModel, { MaterialChoice } from '@/models/custom-catalog';
 import type { ProductUnit } from '@/types/product-unit';
 import type { CustomTemplateHead, DraftForm, RevisionDetail } from '@/types/custom-catalog';
 import RevisionEditor from '../components/RevisionEditor';
+import TocNav from '../components/TocNav';
 import CustomSelect from '@/components/CustomSelect';
 
 const model = new CustomCatalogModel();
@@ -303,13 +304,7 @@ export default function CustomTemplateEditorPage() {
           )}
 
           <div className="ka-ct__layout">
-            <nav className="ka-toc" aria-label="ส่วนของแบบสินค้า">
-              {TOC.map((item) => (
-                <a key={item.id} href={`#${item.id}`} aria-current={section === item.id ? 'location' : undefined} onClick={() => setSection(item.id)}>
-                  {item.label}
-                </a>
-              ))}
-            </nav>
+            <TocNav items={TOC} current={section} onPick={setSection} label="ส่วนของแบบสินค้า" />
             <div className="min-w-0">
               <RevisionEditor
                 form={form}
