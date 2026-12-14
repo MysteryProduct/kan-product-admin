@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useState } from 'react';
 import axios from '@/lib/axios';
 import ProductModel, { type StorePolicyState } from '@/models/product';
 import CategoryModel from '@/models/category';
@@ -295,7 +295,37 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
     materials: variants.every((variant) => variant.materials.some((row) => row.material_id && Number(row.material_qty) > 0)),
     pictures: productFileCount > 0,
   };
-  const readyCount = [checks.name, checks.description, checks.category, checks.variants && checks.materials].filter(Boolean).length;
+  const variantErrors = Object.keys(errors).some((key) => key.startsWith('v'));
+  // A section is ready when it is filled in and the last save attempt found nothing wrong in it.
+  const ready = {
+    name: checks.name && !errors.name,
+    description: checks.description && !errors.description,
+    category: checks.category && !errors.category,
+    variants: checks.variants && checks.materials && !variantErrors,
+  };
+  const readyCount = Object.values(ready).filter(Boolean).length;
+  /** The first variant control to fix: a missing value, or one the last save attempt flagged. */
+  const variantTarget = () => {
+    for (const variant of variants) {
+      const at = `v${variant.key}`;
+      if (!variant.size_id || errors[`${at}.size`]) return `${at}-size`;
+      if (!variant.color_id || errors[`${at}.color`]) return `${at}-color`;
+      if (variant.product_variant_price === '' || Number(variant.product_variant_price) < 0 || errors[`${at}.price`]) return `${at}-price`;
+      if (!variant.product_unit_id || errors[`${at}.unit`]) return `${at}-unit`;
+      const row = variant.materials.findIndex((item) => !item.material_id || !Number.isInteger(Number(item.material_qty)) || Number(item.material_qty) <= 0);
+      if (row >= 0) return variant.materials[row].material_id ? `${at}-mqty${row}` : `${at}-m${row}`;
+      if (errors[`${at}.materials`]) return `${at}-m0`;
+    }
+    return 'product-variants';
+  };
+  // Takes the user to the control itself, not only its section: scrolled into view and focused.
+  const goTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ block: 'center' });
+    target.focus({ preventScroll: true });
+  };
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -619,6 +649,7 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
                           return (
                             <div key={row.id} className="ka-mrow">
                               <CustomSelect
+                                id={`${at}-m${rowIndex}`}
                                 aria-label={`วัตถุดิบ ${rowIndex + 1}`}
                                 value={row.material_id}
                                 onChange={(value) => setMaterialRow(variant.key, row.id, { material_id: value })}
@@ -626,6 +657,7 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
                                 placeholder="เลือกวัตถุดิบ"
                               />
                               <input
+                                id={`${at}-mqty${rowIndex}`}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -815,11 +847,17 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
               <span className="ka-todo__cap numeric">{readyCount} จาก 4</span>
             </div>
             <ul className="ka-card__body ka-ready">
-              <li data-state={checks.name ? 'ok' : 'todo'}>{checks.name ? 'ชื่อสินค้า' : <a href="#product-name">ยังไม่มีชื่อสินค้า</a>}</li>
-              <li data-state={checks.description ? 'ok' : 'todo'}>{checks.description ? 'คำอธิบาย' : <a href="#product-description">ยังไม่มีคำอธิบาย</a>}</li>
-              <li data-state={checks.category ? 'ok' : 'todo'}>{checks.category ? 'ประเภทสินค้า' : <a href="#product-category">ยังไม่ได้เลือกประเภท</a>}</li>
-              <li data-state={checks.variants && checks.materials ? 'ok' : 'todo'}>
-                {checks.variants && checks.materials ? `มี ${variants.length} แบบ พร้อมวัตถุดิบ` : <a href="#product-variants">แบบสินค้ายังกรอกไม่ครบ</a>}
+              <li data-state={ready.name ? 'ok' : 'todo'}>{ready.name ? 'ชื่อสินค้า' : <a href="#product-name" onClick={goTo('product-name')}>ยังไม่มีชื่อสินค้า</a>}</li>
+              <li data-state={ready.description ? 'ok' : 'todo'}>{ready.description ? 'คำอธิบาย' : <a href="#product-description" onClick={goTo('product-description')}>ยังไม่มีคำอธิบาย</a>}</li>
+              <li data-state={ready.category ? 'ok' : 'todo'}>{ready.category ? 'ประเภทสินค้า' : <a href="#product-category" onClick={goTo('product-category')}>ยังไม่ได้เลือกประเภท</a>}</li>
+              <li data-state={ready.variants ? 'ok' : 'todo'}>
+                {ready.variants ? (
+                  `มี ${variants.length} แบบ พร้อมวัตถุดิบ`
+                ) : (
+                  <a href={`#${variantTarget()}`} onClick={goTo(variantTarget())}>
+                    {checks.variants && checks.materials ? 'แบบสินค้ามีช่องที่ต้องแก้' : 'แบบสินค้ายังกรอกไม่ครบ'}
+                  </a>
+                )}
               </li>
               <li data-state={checks.pictures ? 'ok' : 'optional'}>{checks.pictures ? 'รูปสินค้า' : 'ยังไม่มีรูปสินค้า (ไม่บังคับ)'}</li>
             </ul>
