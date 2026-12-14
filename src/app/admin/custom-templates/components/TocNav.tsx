@@ -13,22 +13,25 @@ const MORE_WIDTH = 84;
 const GAP = 2;
 
 /**
- * Which links fit on one row of `available` px, the rest going behind "อีก N". The current section
- * always stays on the row, taking the last place when it would otherwise be hidden.
+ * Which links fit on one row of `available` px beside "อีก N", the rest going behind it. The current
+ * section always stays on the row and its width is counted first.
  */
 export function splitToc(items: TocItem[], current: string, widths: number[] | undefined, available: number | undefined) {
   if (!widths || available === undefined || widths.length !== items.length) return { shown: items, hidden: [] as TocItem[] };
   const total = widths.reduce((sum, width) => sum + width, 0) + GAP * (items.length - 1);
   if (total <= available) return { shown: items, hidden: [] as TocItem[] };
-  let used = MORE_WIDTH;
-  let fit = 0;
-  while (fit < items.length && used + widths[fit] + GAP <= available) {
-    used += widths[fit] + GAP;
-    fit += 1;
+  // Fill the row in page order, the current section first so it is always shown, and stop at the first
+  // link that would push "อีก N" off the row. A row too narrow even for the current link shows it alone.
+  const at = Math.max(0, items.findIndex((item) => item.id === current));
+  let used = MORE_WIDTH + GAP + widths[at];
+  const picked = new Set([at]);
+  for (let index = 0; index < items.length; index += 1) {
+    if (index === at) continue;
+    if (used + GAP + widths[index] > available) break;
+    used += GAP + widths[index];
+    picked.add(index);
   }
-  const shown = items.slice(0, Math.max(fit, 1));
-  const at = items.findIndex((item) => item.id === current);
-  if (at >= shown.length) shown[shown.length - 1] = items[at];
+  const shown = items.filter((_, index) => picked.has(index));
   return { shown, hidden: items.filter((item) => !shown.includes(item)) };
 }
 
