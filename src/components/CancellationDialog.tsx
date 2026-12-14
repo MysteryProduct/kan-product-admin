@@ -45,7 +45,7 @@ export default function CancellationDialog({ title, onClose, onConfirm, presets 
       setBusy(false);
     }
   };
-  return <Modal isOpen onClose={close} title={title} description="ระบุเหตุผลเพื่อบันทึกในประวัติเอกสาร" size="compact" guardUnsaved={!busy} closeOnEscape={!busy} closeOnBackdrop={!busy} footer={<>
+  return <Modal isOpen onClose={close} title={title} description="ระบุเหตุผลเพื่อบันทึกในประวัติเอกสาร" size="compact" guardUnsaved={!busy} dirty={preset !== '' || note.trim() !== ''} closeOnEscape={!busy} closeOnBackdrop={!busy} footer={<>
     <button type="button" disabled={busy} onClick={close} className="ka-btn min-h-11">กลับ</button>
     <button type="button" disabled={busy || !reason.trim()} onClick={() => void submit()} className="ka-btn ka-btn--danger min-h-11">{busy ? 'กำลังยกเลิก…' : 'ยืนยันยกเลิก'}</button>
   </>}>

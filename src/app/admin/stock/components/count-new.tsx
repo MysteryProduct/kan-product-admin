@@ -107,6 +107,8 @@ export default function CountNew({
       isOpen
       onClose={pending ? () => undefined : onClose}
       guardUnsaved={!pending}
+      // The scope choices are buttons, which the dialog's own input check does not see; the search is not an edit.
+      dirty={scope !== 'all' || !hide || picked.size > 0}
       title="เริ่มรอบนับ"
       description={KIND_NAMES[kind]}
       size="standard"

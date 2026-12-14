@@ -308,6 +308,8 @@ export default function BulkDialog({ mode, products, policies, categories: given
       isOpen
       onClose={guardedClose}
       guardUnsaved={!pending}
+      // The choices are radio buttons, which the dialog's own input check does not see.
+      dirty={step === 'review' || categoryId !== '' || variantIds.size > 0 || status !== 'inactive' || Object.values(policyChoice).some((choice) => choice !== 'keep')}
       closeOnBackdrop={!pending}
       closeOnEscape={!pending}
       title={TITLES[mode]}

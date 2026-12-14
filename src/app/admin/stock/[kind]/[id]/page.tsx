@@ -89,6 +89,8 @@ function ThresholdModal({
       isOpen
       onClose={saving ? () => undefined : onClose}
       guardUnsaved={!saving}
+      // "ใช้ค่ากลาง" / "ตั้งเอง" are buttons, which the dialog's own input check does not see.
+      dirty={own !== (item.thresholdSource === 'custom') || (own && value !== String(item.threshold))}
       title="ตั้งจุดเตือน"
       description={item.name}
       size="standard"
