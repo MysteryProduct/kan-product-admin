@@ -106,6 +106,7 @@ export default function CountNew({
       className="ka-stock-modal"
       isOpen
       onClose={pending ? () => undefined : onClose}
+      guardUnsaved={!pending}
       title="เริ่มรอบนับ"
       description={KIND_NAMES[kind]}
       size="standard"

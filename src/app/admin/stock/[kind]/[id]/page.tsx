@@ -87,7 +87,8 @@ function ThresholdModal({
     <Modal
       className="ka-stock-modal"
       isOpen
-      onClose={onClose}
+      onClose={saving ? () => undefined : onClose}
+      guardUnsaved={!saving}
       title="ตั้งจุดเตือน"
       description={item.name}
       size="standard"

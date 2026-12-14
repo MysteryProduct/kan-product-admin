@@ -503,6 +503,9 @@ function ReadyPicker({ taken, onClose, onAdd }: { taken: Set<string>; onClose: (
     <Modal
       isOpen
       onClose={onClose}
+      // Searching the list is not an edit; only a chosen item is.
+      guardUnsaved
+      dirty={list.length > 0}
       title="เพิ่มสินค้าพร้อมขาย"
       description="เลือกสินค้าที่ผลิตเสร็จแล้ว จำนวนที่ขายได้ไม่เกินจำนวนพร้อมขาย"
       size="list"

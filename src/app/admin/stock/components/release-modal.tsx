@@ -54,6 +54,7 @@ export default function ReleaseLotModal({
       className="ka-stock-modal"
       isOpen
       onClose={pending ? () => undefined : onClose}
+      guardUnsaved={!pending}
       title="เปิดขายล็อตนี้บนหน้าร้าน"
       description={`${lot.productName} / ${variantLabel(lot)}`}
       size="standard"

@@ -307,6 +307,7 @@ export default function BulkDialog({ mode, products, policies, categories: given
     <Modal
       isOpen
       onClose={guardedClose}
+      guardUnsaved={!pending}
       closeOnBackdrop={!pending}
       closeOnEscape={!pending}
       title={TITLES[mode]}

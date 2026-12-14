@@ -72,6 +72,7 @@ function ReviewModal({
       className="ka-stock-modal"
       isOpen
       onClose={pending ? () => undefined : onClose}
+      guardUnsaved={!pending}
       title="ตรวจคำขอปรับยอด"
       description={row.code}
       size="standard"
