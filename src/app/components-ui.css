@@ -264,6 +264,8 @@
 /* ---------- Sales page (TASK-0316 4.2) ---------- */
 .ka-ph { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
 .ka-ph--end { align-items: flex-end; row-gap: var(--space-3); }
+/* With the custom dates open the range is much taller than the title: keep the title at the top. */
+.ka-ph--end:has(.ka-range__custom) { align-items: flex-start; }
 .ka-ph__title { margin: 0; font: 700 24px/36px var(--ka-font); }
 .ka-ph__lead { margin: 0; color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
 /* Artboards: `.lead` 14/22 and the page content gap is 16px on phones. */
