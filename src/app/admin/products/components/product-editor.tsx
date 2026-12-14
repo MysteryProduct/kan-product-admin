@@ -295,26 +295,52 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
     materials: variants.every((variant) => variant.materials.some((row) => row.material_id && Number(row.material_qty) > 0)),
     pictures: productFileCount > 0,
   };
-  const variantErrors = Object.keys(errors).some((key) => key.startsWith('v'));
-  // A section is ready when it is filled in and the last save attempt found nothing wrong in it.
+  const isWholeQty = (qty: string) => Number.isInteger(Number(qty)) && Number(qty) > 0;
+  // The save check, worked out from the values as they are now, so the readiness card follows each edit
+  // instead of the last save attempt.
+  const findProblems = () => {
+    const next: Record<string, string> = {};
+    if (!checks.name) next.name = 'กรอกชื่อสินค้า';
+    if (!checks.description) next.description = 'กรอกคำอธิบาย ลูกค้าเห็นข้อความนี้บนหน้าร้าน';
+    if (!checks.category) next.category = 'เลือกประเภทสินค้า';
+    variants.forEach((variant, index) => {
+      const at = `v${variant.key}`;
+      if (!variant.size_id) next[`${at}.size`] = 'เลือกขนาด';
+      if (!variant.color_id) next[`${at}.color`] = 'เลือกสี';
+      if (!variant.product_unit_id) next[`${at}.unit`] = 'เลือกหน่วยนับ';
+      if (variant.product_variant_price === '' || Number(variant.product_variant_price) < 0) next[`${at}.price`] = 'กรอกราคาเป็นตัวเลข 0 ขึ้นไป';
+      const rows = variant.materials.filter((row) => row.material_id);
+      if (rows.length === 0) next[`${at}.materials`] = `แบบที่ ${index + 1} ต้องมีวัตถุดิบอย่างน้อย 1 รายการ`;
+      else if (rows.some((row) => !isWholeQty(row.material_qty))) next[`${at}.materials`] = 'จำนวนวัตถุดิบต่อชิ้นต้องเป็นจำนวนเต็มตั้งแต่ 1';
+      else if (new Set(rows.map((row) => row.material_id)).size !== rows.length) next[`${at}.materials`] = 'มีวัตถุดิบซ้ำในแบบเดียวกัน';
+      const duplicate = variants.find((other) => other !== variant && other.size_id === variant.size_id && other.color_id === variant.color_id && variant.size_id && variant.color_id);
+      if (duplicate) next[`${at}.color`] = 'ขนาดและสีนี้ซ้ำกับแบบอื่น';
+    });
+    return next;
+  };
+  const problems = findProblems();
   const ready = {
-    name: checks.name && !errors.name,
-    description: checks.description && !errors.description,
-    category: checks.category && !errors.category,
-    variants: checks.variants && checks.materials && !variantErrors,
+    name: !problems.name,
+    description: !problems.description,
+    category: !problems.category,
+    variants: variants.length > 0 && !Object.keys(problems).some((key) => key.startsWith('v')),
   };
   const readyCount = Object.values(ready).filter(Boolean).length;
-  /** The first variant control to fix: a missing value, or one the last save attempt flagged. */
+  /** The first variant control the save check flags, in page order; the section heading when there is no variant. */
   const variantTarget = () => {
     for (const variant of variants) {
       const at = `v${variant.key}`;
-      if (!variant.size_id || errors[`${at}.size`]) return `${at}-size`;
-      if (!variant.color_id || errors[`${at}.color`]) return `${at}-color`;
-      if (variant.product_variant_price === '' || Number(variant.product_variant_price) < 0 || errors[`${at}.price`]) return `${at}-price`;
-      if (!variant.product_unit_id || errors[`${at}.unit`]) return `${at}-unit`;
-      const row = variant.materials.findIndex((item) => !item.material_id || !Number.isInteger(Number(item.material_qty)) || Number(item.material_qty) <= 0);
-      if (row >= 0) return variant.materials[row].material_id ? `${at}-mqty${row}` : `${at}-m${row}`;
-      if (errors[`${at}.materials`]) return `${at}-m0`;
+      if (problems[`${at}.size`]) return `${at}-size`;
+      if (problems[`${at}.color`]) return `${at}-color`;
+      if (problems[`${at}.price`]) return `${at}-price`;
+      if (problems[`${at}.unit`]) return `${at}-unit`;
+      if (problems[`${at}.materials`]) {
+        const chosen = variant.materials.map((row, index) => ({ row, index })).filter(({ row }) => row.material_id);
+        const badQty = chosen.find(({ row }) => !isWholeQty(row.material_qty));
+        if (badQty) return `${at}-mqty${badQty.index}`;
+        const repeat = chosen.find(({ row }, n) => chosen.findIndex((other) => other.row.material_id === row.material_id) !== n);
+        return `${at}-m${repeat ? repeat.index : 0}`;
+      }
     }
     return 'product-variants';
   };
@@ -328,25 +354,8 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
   };
 
   const validate = () => {
-    const next: Record<string, string> = {};
-    if (!checks.name) next.name = 'กรอกชื่อสินค้า';
-    if (!checks.description) next.description = 'กรอกคำอธิบาย ลูกค้าเห็นข้อความนี้บนหน้าร้าน';
-    if (!checks.category) next.category = 'เลือกประเภทสินค้า';
-    variants.forEach((variant, index) => {
-      const at = `v${variant.key}`;
-      if (!variant.size_id) next[`${at}.size`] = 'เลือกขนาด';
-      if (!variant.color_id) next[`${at}.color`] = 'เลือกสี';
-      if (!variant.product_unit_id) next[`${at}.unit`] = 'เลือกหน่วยนับ';
-      if (variant.product_variant_price === '' || Number(variant.product_variant_price) < 0) next[`${at}.price`] = 'กรอกราคาเป็นตัวเลข 0 ขึ้นไป';
-      const rows = variant.materials.filter((row) => row.material_id);
-      if (rows.length === 0) next[`${at}.materials`] = `แบบที่ ${index + 1} ต้องมีวัตถุดิบอย่างน้อย 1 รายการ`;
-      else if (rows.some((row) => !Number.isInteger(Number(row.material_qty)) || Number(row.material_qty) <= 0)) next[`${at}.materials`] = 'จำนวนวัตถุดิบต่อชิ้นต้องเป็นจำนวนเต็มตั้งแต่ 1';
-      else if (new Set(rows.map((row) => row.material_id)).size !== rows.length) next[`${at}.materials`] = 'มีวัตถุดิบซ้ำในแบบเดียวกัน';
-      const duplicate = variants.find((other) => other !== variant && other.size_id === variant.size_id && other.color_id === variant.color_id && variant.size_id && variant.color_id);
-      if (duplicate) next[`${at}.color`] = 'ขนาดและสีนี้ซ้ำกับแบบอื่น';
-    });
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    setErrors(problems);
+    return Object.keys(problems).length === 0;
   };
 
   const save = async (publish: boolean) => {
@@ -542,7 +551,7 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
           <section className="ka-card" aria-labelledby="product-variants">
             <div className="ka-card__head">
               <div>
-                <h2 id="product-variants" className="ka-card__title">แบบสินค้า</h2>
+                <h2 id="product-variants" className="ka-card__title" tabIndex={-1}>แบบสินค้า</h2>
                 <p className="ka-todo__cap">หนึ่งกล่องต่อสี/ขนาดที่ขาย · {variants.length} แบบ</p>
               </div>
               <Button onClick={addVariant}>
