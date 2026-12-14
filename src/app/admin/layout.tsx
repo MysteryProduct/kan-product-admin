@@ -45,7 +45,7 @@ export default function DashboardLayout({
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--color-bg-secondary)]">
         <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-border)] border-b-[var(--color-primary)]" aria-hidden="true"></div>
+          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-border)] border-b-[var(--brand)]" aria-hidden="true"></div>
           <p className="text-[var(--color-text-secondary)]">กำลังโหลด…</p>
         </div>
       </div>
@@ -73,7 +73,7 @@ export default function DashboardLayout({
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--color-bg-secondary)]">
         <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-border)] border-b-[var(--color-primary)]" aria-hidden="true"></div>
+          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-border)] border-b-[var(--brand)]" aria-hidden="true"></div>
           <p className="text-[var(--color-text-secondary)]">กำลังโหลด…</p>
         </div>
       </div>

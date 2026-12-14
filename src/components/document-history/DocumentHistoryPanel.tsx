@@ -368,7 +368,7 @@ export default function DocumentHistoryPanel({ endpoint, variant = 'button', lim
   return (
     <>
       <div className="mt-6 border-t border-[var(--color-border)] pt-6">
-        <button type="button" onClick={openHistory} className="flex w-full items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-4 text-left hover:border-[var(--color-primary)]">
+        <button type="button" onClick={openHistory} className="flex w-full items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-4 text-left hover:border-[var(--brand)]">
           <span>
             <strong className="block text-sm font-semibold text-[var(--color-text-primary)]">ประวัติการเปลี่ยนแปลง</strong>
             <span className="mt-1 block text-sm text-[var(--color-text-secondary)]">ดูผู้ดำเนินการ วันเวลา และรายละเอียดทั้งหมด</span>

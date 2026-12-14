@@ -40,7 +40,7 @@ export default function LoginPage() {
               </svg>
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[var(--color-primary)]">Kan Product Admin</p>
+              <p className="text-sm font-medium text-[var(--brand-ink)]">Kan Product Admin</p>
               <h1 id="login-title" className="text-2xl font-semibold text-[var(--color-text-primary)]">เข้าสู่ระบบ</h1>
             </div>
           </div>
