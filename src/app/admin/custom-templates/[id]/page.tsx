@@ -261,7 +261,7 @@ export default function CustomTemplateEditorPage() {
                 onChange={(value) => void choose(Number(value))}
                 options={head.revisions
                   .slice()
-                  .sort((a, b) => b.revision - a.revision).map((r) => ({ value: r.revision, label: `ฉบับ ${r.revision}· ${REVISION_STATUS_LABEL[r.status]}` }))}
+                  .sort((a, b) => b.revision - a.revision).map((r) => ({ value: r.revision, label: `ฉบับ ${r.revision} · ${REVISION_STATUS_LABEL[r.status]}` }))}
                 disabled={busy}
               />
               {!isDraft && !hasDraft && canAdd && (
