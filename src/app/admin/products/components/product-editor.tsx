@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { usePageCrumb } from '@/lib/page-crumb';
 import { useRouter } from 'next/navigation';
 import { type MouseEvent, useEffect, useMemo, useState } from 'react';
 import axios from '@/lib/axios';
@@ -447,6 +447,8 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
     ) : null;
 
   const title = mode === 'edit' ? 'แก้ไขสินค้า' : 'เพิ่มสินค้า';
+  // ProductForm artboard: the way back is "← รายการสินค้า" in the header, not a link beside the title.
+  usePageCrumb({ back: { label: 'รายการสินค้า', href: '/admin/products' }, current: title });
 
   return (
     <form
@@ -470,9 +472,6 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
             กรอกข้อมูลหลัก แล้วเพิ่มแบบ (สี/ขนาด) ที่ขายจริง
           </p>
         </div>
-        <Link href="/admin/products" className="ka-panel__link">
-          ← กลับไปรายการสินค้า
-        </Link>
       </div>
 
       <LoadErrorBanner message={lookupError} className="mb-4" />
@@ -756,7 +755,7 @@ export default function ProductEditor({ mode, product, policy: initialPolicy }: 
             <div className="ka-card__head">
               <h2 id="product-store" className="ka-card__title">หน้าร้านออนไลน์</h2>
             </div>
-            <div className="ka-card__body py-2">
+            <div className="ka-card__body pt-1 pb-3">
               {(
                 [
                   ['published', 'แสดงบนหน้าร้าน', 'ลูกค้าเห็นสินค้านี้'],
