@@ -408,13 +408,17 @@
   .ka-sf-hc-notice:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
   .ka-sf-hc-skel { display: grid; gap: 16px; padding: 16px 24px; }
   .ka-sf-hc-table { width: 100%; border-collapse: collapse; font: 400 15px/24px var(--ka-font); }
-  .ka-sf-hc-table th { padding: 10px 16px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; }
+  .ka-sf-hc-table th { padding: 10px 16px; background: var(--bg-subtle); color: var(--ink-muted); font: 500 14px/22px var(--ka-font); text-align: left; white-space: nowrap; }
+  .ka-sf-hc-table th.ka-sf-hc-wrap { white-space: normal; }
   .ka-sf-hc-table td { padding: 12px 16px; border-top: 1px solid var(--border); vertical-align: top; }
   .ka-sf-hc-table th:first-child, .ka-sf-hc-table td:first-child { padding-left: 24px; }
   .ka-sf-hc-table th:last-child, .ka-sf-hc-table td:last-child { padding-right: 24px; }
   .ka-sf-hc-table td:last-child .ka-btn { white-space: nowrap; }
   .ka-sf-hc-num { text-align: right !important; }
   .ka-sf-hc-code { white-space: nowrap; }
+  /* An expired order's code is text, not a link (TASK-0446 D6). */
+  .ka-sf-hc-plain { font: 600 14px/22px var(--ka-font); }
+  .ka-sf-hc-scope, .ka-sf-hc-nowrap { white-space: nowrap; }
   .ka-sf-hc-when, .ka-sf-hc-check { display: block; }
   .ka-sf-hc-when > span { white-space: nowrap; }
   .ka-sf-hc-cards { display: none; margin: 0; padding: 0; list-style: none; }
@@ -433,6 +437,11 @@
   .ka-sf-hc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .ka-sf-hc-search { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .ka-sf-hc-search code { font: 400 14px/22px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  /* The order id is 36 characters: below 640px the search row takes the dialog's full width (TASK-0446 board). */
+  @media (max-width: 639px) {
+    .ka-sf-hc-facts .ka-sf-hc-wide { grid-column: 1 / -1; }
+    .ka-sf-hc-facts dt.ka-sf-hc-wide { margin-top: 4px; }
+  }
   .ka-sf-hc-explain { display: grid; gap: 4px; padding: 12px 16px; border-radius: var(--radius-control); background: var(--bg-subtle); }
   .ka-sf-hc-explain > p { margin: 0; font: 400 15px/24px var(--ka-font); }
   .ka-sf-hc-explain > p.ka-sf-cap { font-size: 14px; line-height: 22px; }

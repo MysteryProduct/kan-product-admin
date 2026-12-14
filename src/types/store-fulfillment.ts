@@ -252,14 +252,27 @@ export interface StoreHeldCardRequest {
   requestId: string;
   storeOrderId: string;
   saleOrderCode: string | null;
-  shippingChargeId: string;
-  shippingAmount: number;
-  shippingStatus: string;
+  /** Which payment the request is for: the order's own (TASK-0446) or a shipping charge (TASK-0436). */
+  scope: 'order' | 'shipping';
+  /** What the charge must be, in baht: the order's amount or the shipping charge's. */
+  amount: number;
+  /** What to search the Omise dashboard by: the order id, or the shipping charge id. */
+  searchKey: string;
+  /** The order's status, on an order's row (D7); null on a shipping row. */
+  orderStatus: 'awaiting_payment' | 'paid' | 'expired' | 'awaiting_review' | 'cancelled' | null;
+  /** Null on an order's row. */
+  shippingChargeId: string | null;
+  shippingAmount: number | null;
+  shippingStatus: string | null;
   createdAt: string;
-  /** `amount_mismatch`: Omise holds a charge of another amount under it; `refunded`: one of the right amount, refunded; otherwise older than the 6-hour retry window. */
-  reason: 'amount_mismatch' | 'refunded' | 'past_trusted_time';
+  /**
+   * `amount_mismatch`: Omise holds a charge of another amount under it; `refunded`: one of the right amount,
+   * refunded; `already_paid`: one of the order's amount on an order paid another way; `order_not_payable`: an
+   * order's request listed once the order no longer awaits payment; otherwise older than the 6-hour retry window.
+   */
+  reason: 'amount_mismatch' | 'refunded' | 'already_paid' | 'order_not_payable' | 'past_trusted_time';
   providerCheckedAt: string | null;
-  providerCheck: 'not_found' | 'amount_mismatch' | 'refunded' | null;
+  providerCheck: 'not_found' | 'amount_mismatch' | 'refunded' | 'already_paid' | null;
   providerChargeId: string | null;
 }
 

@@ -71,7 +71,7 @@ class StoreFulfillmentModel {
     return response.data;
   }
 
-  // TASK-0436: held shipping card requests, oldest first.
+  // TASK-0436, TASK-0446: held card requests of a shipping charge or of an order, oldest first.
   async listHeldCardRequests(): Promise<StoreHeldCardRequest[]> {
     const response = await axiosInstance.get<StoreHeldCardRequest[]>('/fulfillment/card-requests/held');
     return response.data;

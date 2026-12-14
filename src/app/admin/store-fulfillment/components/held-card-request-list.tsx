@@ -23,30 +23,93 @@ function age(createdAt: string, now: number): string {
   return hours < 48 ? `ค้าง ${hours} ชม.` : `ค้าง ${Math.floor(hours / 24)} วัน`;
 }
 
-const reasonBadge = (row: StoreHeldCardRequest) =>
-  row.reason === 'amount_mismatch' ? (
-    <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>
-  ) : row.reason === 'refunded' ? (
-    <StatusBadge tone="danger">คืนเงินแล้ว</StatusBadge>
-  ) : (
-    <StatusBadge tone="warning">ค้างเกิน 6 ชม.</StatusBadge>
-  );
+/**
+ * An API before TASK-0446 lists shipping rows only, without `scope`, `amount`, `searchKey` or
+ * `orderStatus`: read those from the shipping fields, so this Admin can go out before that API (D8).
+ */
+export const fromOlderApi = (row: StoreHeldCardRequest): StoreHeldCardRequest =>
+  row.scope
+    ? row
+    : {
+        ...row,
+        scope: 'shipping',
+        amount: row.shippingAmount ?? 0,
+        searchKey: row.shippingChargeId ?? '',
+        orderStatus: null,
+      };
 
-/** What staff do in Omise before closing, by what the system found (review M2, M3). */
-function closeHint(row: StoreHeldCardRequest): string {
+/** Which payment the row is for, in words rather than colour (TASK-0446 D6). */
+const scopeLabel = (row: StoreHeldCardRequest) => (row.scope === 'order' ? 'ยอดคำสั่งซื้อ' : 'ค่าจัดส่ง');
+
+/** An order that never got paid has no fulfilment page worth opening, so its code is plain text (D6). */
+const linkable = (row: StoreHeldCardRequest) =>
+  row.scope === 'shipping' || (row.orderStatus !== 'expired' && row.orderStatus !== 'awaiting_payment');
+
+/** The order's row closes with "the order does not change" unless the customer can still re-reserve (D7). */
+const orderSettled = (row: StoreHeldCardRequest) =>
+  row.scope === 'order' && row.orderStatus !== 'expired' && row.orderStatus !== 'awaiting_payment';
+
+/** Why the request is held (TASK-0446 D7): what the search found first, then the order's status, then its age. */
+function reasonBadge(row: StoreHeldCardRequest) {
+  if (row.reason === 'amount_mismatch') return <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>;
+  if (row.reason === 'refunded') return <StatusBadge tone="danger">คืนเงินแล้ว</StatusBadge>;
+  if (row.reason === 'already_paid') return <StatusBadge tone="danger">ตัดเงินซ้ำ</StatusBadge>;
+  if (row.reason === 'order_not_payable') {
+    const text =
+      row.orderStatus === 'cancelled'
+        ? 'คำสั่งซื้อยกเลิกแล้ว'
+        : row.orderStatus === 'paid' || row.orderStatus === 'awaiting_review'
+          ? 'คำสั่งซื้อชำระแล้ว'
+          : 'คำสั่งซื้อหมดเวลา';
+    return <StatusBadge tone="warning">{text}</StatusBadge>;
+  }
+  return <StatusBadge tone="warning">ค้างเกิน 6 ชม.</StatusBadge>;
+}
+
+/** What staff do in Omise before closing, by what the system found (TASK-0436 review M2, M3; TASK-0446 D2). */
+export function closeHint(row: StoreHeldCardRequest): string {
+  if (row.reason === 'already_paid') {
+    return 'คำสั่งซื้อนี้ได้รับชำระด้วยช่องทางอื่นแล้ว charge นี้จึงเป็นเงินที่ตัดซ้ำ คืนเงินเต็มจำนวนใน Omise ก่อนแล้วจึงปิด ระบบจะไม่ยอมปิดจนกว่าจะคืนครบ';
+  }
   if (row.reason === 'amount_mismatch') {
     return 'ถ้า charge นี้ตัดเงินลูกค้าไปแล้ว ให้คืนเงินเต็มจำนวนใน Omise ก่อน ระบบจะไม่ยอมปิดจนกว่าจะคืนครบ';
   }
   if (row.reason === 'refunded') {
-    return 'charge ยอดเท่าค่าจัดส่งนี้ถูกคืนเงินแล้ว ปิดได้เมื่อคืนครบเต็มจำนวน ถ้ายังคืนไม่ครบ ให้คืนส่วนที่เหลือใน Omise ก่อน';
+    const amount = row.scope === 'order' ? 'ยอดตรงกับยอดคำสั่งซื้อ' : 'ยอดเท่าค่าจัดส่ง';
+    return `charge ${amount}นี้ถูกคืนเงินแล้ว ปิดได้เมื่อคืนครบเต็มจำนวน ถ้ายังคืนไม่ครบ ให้คืนส่วนที่เหลือใน Omise ก่อน`;
   }
-  return 'ค้นใน Omise dashboard ด้วยเลขค่าจัดส่งด้านบน ถ้าพบ charge ยอดเท่าค่าจัดส่ง ไม่ต้องคืนเงิน ระบบจะผูกเข้ากับคำสั่งซื้อให้เมื่อกดปุ่ม ถ้าพบ charge ยอดอื่นที่ตัดเงินแล้ว ให้คืนเงินเต็มจำนวนก่อน';
+  if (orderSettled(row)) {
+    // The order no longer takes this payment: a charge found is a double charge
+    // unless it is the one that paid the order, which closing links (D2, D10).
+    return 'ค้นใน Omise dashboard ด้วยรหัสด้านบน คำสั่งซื้อนี้ไม่รอชำระแล้ว ถ้าพบ charge ที่ตัดเงินแล้วซึ่งไม่ใช่ charge ที่ชำระคำสั่งซื้อนี้ แปลว่าตัดเงินซ้ำ ให้คืนเงินเต็มจำนวนก่อน ระบบจะไม่ยอมปิดจนกว่าจะคืนครบ';
+  }
+  const amount = row.scope === 'order' ? `ยอด ${formatBaht(row.amount)}` : 'ยอดเท่าค่าจัดส่ง';
+  return `ค้นใน Omise dashboard ด้วยรหัสด้านบน ถ้าพบ charge ${amount} ไม่ต้องคืนเงิน ระบบจะผูกเข้ากับคำสั่งซื้อให้เมื่อกดปุ่ม ถ้าพบ charge ยอดอื่นที่ตัดเงินแล้ว ให้คืนเงินเต็มจำนวนก่อน`;
+}
+
+/** What the customer and the system do once the request is closed. */
+function afterClose(row: StoreHeldCardRequest): string {
+  if (row.scope === 'shipping') return 'หลังปิด ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้ และระบบจะไม่ตรวจคำขอนี้อีก';
+  if (orderSettled(row)) return 'หลังปิด คำสั่งซื้อไม่เปลี่ยน และระบบจะไม่ตรวจคำขอนี้อีก';
+  return 'หลังปิด ลูกค้าเห็นว่าร้านปิดการชำระครั้งก่อนแล้ว และกันสินค้าใหม่ได้ ระบบจะไม่ตรวจคำขอนี้อีก';
+}
+
+/** The result line after a close, in the words of the row's payment (TASK-0446 D7). */
+function closedText(row: StoreHeldCardRequest): string {
+  const head = `ปิดคำขอของ ${code(row)} แล้ว`;
+  if (row.scope === 'shipping') return `${head} ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้`;
+  if (row.reason === 'already_paid') return `${head} คืนเงินที่ตัดซ้ำครบแล้ว คำสั่งซื้อไม่เปลี่ยน`;
+  if (orderSettled(row)) return `${head} คำสั่งซื้อไม่เปลี่ยน`;
+  return `${head} ลูกค้าเห็นว่าร้านปิดการชำระครั้งก่อนแล้ว และกันสินค้าใหม่ได้`;
 }
 
 /** What the last Omise search found, in words staff can check in the Omise dashboard. */
 function lastCheck(row: StoreHeldCardRequest): string {
+  if (row.providerCheck === 'already_paid') {
+    return `พบ ${row.providerChargeId ?? 'charge'} ยอดตรง แต่คำสั่งซื้อชำระด้วยช่องทางอื่นแล้ว`;
+  }
   if (row.providerCheck === 'amount_mismatch') {
-    return `พบ ${row.providerChargeId ?? 'charge'} ยอดไม่ตรงกับค่าจัดส่ง`;
+    return `พบ ${row.providerChargeId ?? 'charge'} ยอดไม่ตรงกับ${scopeLabel(row)}`;
   }
   if (row.providerCheck === 'refunded') {
     return `พบ ${row.providerChargeId ?? 'charge'} ยอดตรงแต่ถูกคืนเงินแล้ว`;
@@ -61,10 +124,11 @@ const checkedAt = (row: StoreHeldCardRequest) =>
 type Notice = { tone: 'success' | 'info'; text: string } | null;
 
 /**
- * TASK-0436: shipping charges paid by card whose outcome the system cannot
- * settle by itself. The customer cannot pay that charge again until staff
- * close the request here; the API searches Omise once more before it closes,
- * and links the charge instead when it finds one of the right amount.
+ * TASK-0436, TASK-0446: card payments of a shipping charge or of an order's
+ * own amount whose outcome the system cannot settle by itself. The customer
+ * is told the outcome is unknown until staff close the request here; the API
+ * searches Omise once more before it closes, and links the charge instead when
+ * it finds one of the right amount it may link.
  */
 export default function HeldCardRequestList({
   onOpen,
@@ -96,6 +160,7 @@ export default function HeldCardRequestList({
   const [reasonError, setReasonError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   // State lands after a render; this stops a second press in the same moment.
   const inFlight = useRef(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -110,8 +175,9 @@ export default function HeldCardRequestList({
     let active = true;
     storeFulfillmentModel
       .listHeldCardRequests()
-      .then((next) => {
+      .then((listed) => {
         if (!active) return;
+        const next = listed.map(fromOlderApi);
         setRows(next);
         setNow(Date.now());
         setLoadError('');
@@ -132,6 +198,7 @@ export default function HeldCardRequestList({
     setReason('');
     setReasonError(false);
     setError(null);
+    setCopied(false);
   }
 
   function dismiss() {
@@ -151,10 +218,9 @@ export default function HeldCardRequestList({
     setError(null);
     try {
       const { outcome } = await storeFulfillmentModel.closeHeldCardRequest(current.requestId, trimmed);
+      const linkedText = `พบการชำระยอดตรงกับ${scopeLabel(current)}ของ ${code(current)} ใน Omise ระบบผูกเข้ากับคำสั่งซื้อแล้ว ไม่ต้องปิดคำขอ`;
       setNotice(
-        outcome === 'linked'
-          ? { tone: 'info', text: `พบการชำระยอดตรงกับค่าจัดส่งของ ${code(current)} ใน Omise ระบบผูกเข้ากับคำสั่งซื้อแล้ว ไม่ต้องปิดคำขอ` }
-          : { tone: 'success', text: `ปิดคำขอของ ${code(current)} แล้ว ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้` },
+        outcome === 'linked' ? { tone: 'info', text: linkedText } : { tone: 'success', text: closedText(current) },
       );
       setCurrent(null);
       setReloads((count) => count + 1);
@@ -177,17 +243,23 @@ export default function HeldCardRequestList({
       </button>
     ) : null;
 
-  const codeLink = (row: StoreHeldCardRequest) => (
-    <button type="button" className="ka-sf-open ka-sf-hc-code" onClick={() => onOpen(row.storeOrderId)}>
-      {code(row)}
-    </button>
-  );
+  const codeLink = (row: StoreHeldCardRequest) =>
+    linkable(row) ? (
+      <button type="button" className="ka-sf-open ka-sf-hc-code" onClick={() => onOpen(row.storeOrderId)}>
+        {code(row)}
+      </button>
+    ) : (
+      <span className="ka-sf-hc-code ka-sf-hc-plain">{code(row)}</span>
+    );
 
   return (
     <div className="ka-sf-hc">
       <div className="ka-sf-hc-intro">
-        <p>การชำระค่าจัดส่งด้วยบัตรที่ระบบยังไม่ทราบผล และตรวจซ้ำเองไม่ได้ ลูกค้าจะชำระค่าจัดส่งนั้นไม่ได้จนกว่าจะปิดคำขอ</p>
-        <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระที่ยอดตรง ระบบผูกให้เองและรายการจะหายไป</p>
+        <p>
+          การชำระคำสั่งซื้อและค่าจัดส่งด้วยบัตรที่ระบบยังไม่ทราบผล และตรวจซ้ำเองไม่ได้ จนกว่าจะปิดคำขอ
+          ลูกค้าจะเห็นว่าการชำระนั้นยังไม่ทราบผล
+        </p>
+        <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป</p>
       </div>
       {notice && (
         <p ref={noticeRef} tabIndex={-1} role="status" className={`ka-banner ka-banner--${notice.tone} ka-sf-hc-notice`}>
@@ -212,7 +284,7 @@ export default function HeldCardRequestList({
             <SfIcon name="check" />
           </span>
           <h3>ไม่มีการชำระบัตรที่ค้าง</h3>
-          <p className="ka-sf-sub">ลูกค้าทุกรายชำระค่าจัดส่งด้วยบัตรได้ตามปกติ</p>
+          <p className="ka-sf-sub">ลูกค้าทุกรายชำระคำสั่งซื้อและค่าจัดส่งด้วยบัตรได้ตามปกติ</p>
         </div>
       )}
       {rows && !loadError && rows.length > 0 && (
@@ -221,11 +293,14 @@ export default function HeldCardRequestList({
             <thead>
               <tr>
                 <th scope="col">คำสั่งซื้อ / เริ่มชำระ</th>
+                <th scope="col">ชำระ</th>
                 <th scope="col" className="ka-sf-hc-num">
-                  ค่าจัดส่ง (บาท)
+                  ยอด (บาท)
                 </th>
                 <th scope="col">สาเหตุที่ค้าง</th>
-                <th scope="col">ผลตรวจกับ Omise ล่าสุด</th>
+                <th scope="col" className="ka-sf-hc-wrap">
+                  ผลตรวจกับ Omise ล่าสุด
+                </th>
                 {canEdit && (
                   <th scope="col" className="ka-sf-hc-num">
                     ทำรายการ
@@ -242,7 +317,8 @@ export default function HeldCardRequestList({
                       <span>{formatThaiDateTime(row.createdAt)}</span> <span>· {age(row.createdAt, now)}</span>
                     </span>
                   </td>
-                  <td className="ka-sf-hc-num ka-sf-num">{formatBaht(row.shippingAmount).slice(1)}</td>
+                  <td className="ka-sf-hc-scope">{scopeLabel(row)}</td>
+                  <td className="ka-sf-hc-num ka-sf-num">{formatBaht(row.amount).slice(1)}</td>
                   <td>{reasonBadge(row)}</td>
                   <td>
                     <span className="ka-sf-hc-check">{lastCheck(row)}</span>
@@ -260,13 +336,20 @@ export default function HeldCardRequestList({
                   {codeLink(row)}
                   {reasonBadge(row)}
                 </div>
-                <p>
-                  ค่าจัดส่ง <span className="ka-sf-num">{formatBaht(row.shippingAmount)}</span> · เริ่มชำระ{' '}
-                  {formatThaiDateTime(row.createdAt)} ({age(row.createdAt, now)})
-                </p>
-                <p>
-                  {lastCheck(row)} <span className="ka-sf-cap">· {checkedAt(row)}</span>
-                </p>
+                <div>
+                  <p>
+                    <span className="font-semibold">{scopeLabel(row)}</span>{' '}
+                    <span className="ka-sf-num ka-sf-hc-nowrap">{formatBaht(row.amount)}</span>
+                  </p>
+                  <p className="ka-sf-cap">
+                    <span className="ka-sf-hc-nowrap">เริ่มชำระ {formatThaiDateTime(row.createdAt)}</span>{' '}
+                    <span className="ka-sf-hc-nowrap">· {age(row.createdAt, now)}</span>
+                  </p>
+                </div>
+                <div>
+                  <p>{lastCheck(row)}</p>
+                  <p className="ka-sf-cap ka-sf-hc-nowrap">{checkedAt(row)}</p>
+                </div>
                 {closeButton(row, true)}
               </li>
             ))}
@@ -279,7 +362,7 @@ export default function HeldCardRequestList({
         onClose={dismiss}
         closeOnBackdrop={!busy}
         closeOnEscape={!busy}
-        title="ปิดคำขอชำระค่าจัดส่งด้วยบัตร"
+        title={current?.scope === 'order' ? 'ปิดคำขอชำระคำสั่งซื้อด้วยบัตร' : 'ปิดคำขอชำระค่าจัดส่งด้วยบัตร'}
         size="standard"
         placement={phone ? 'sheet' : 'center'}
         className="ka-sf-hc-modal"
@@ -305,35 +388,41 @@ export default function HeldCardRequestList({
             <dl className="ka-sf-hc-facts">
               <dt>คำสั่งซื้อ</dt>
               <dd className="font-semibold">{code(current)}</dd>
-              <dt>ค่าจัดส่ง</dt>
-              <dd className="ka-sf-num">{formatBaht(current.shippingAmount)}</dd>
+              <dt>{scopeLabel(current)}</dt>
+              <dd className="ka-sf-num">{formatBaht(current.amount)}</dd>
               <dt>เริ่มชำระ</dt>
               <dd>
                 {formatThaiDateTime(current.createdAt)} ({age(current.createdAt, now)})
               </dd>
               <dt>ผลตรวจล่าสุด</dt>
               <dd>{lastCheck(current)}</dd>
-              {/* The charge carries this id in its metadata; the sale-order code is not there (review M3). */}
-              <dt>ค้นใน Omise ด้วย</dt>
-              <dd className="ka-sf-hc-search">
-                <code>{current.shippingChargeId}</code>
+              {/* The charge carries this id in its metadata, the order's or the shipping charge's; the sale-order code is not there (review M3). */}
+              <dt className="ka-sf-hc-wide">ค้นใน Omise ด้วย</dt>
+              <dd className="ka-sf-hc-search ka-sf-hc-wide">
+                <code>{current.searchKey}</code>
                 <button
                   type="button"
                   className="ka-sf-open"
-                  onClick={() => void navigator.clipboard?.writeText(current.shippingChargeId)}
+                  onClick={() => {
+                    // Says copied only once the browser has; a refused write leaves the id on screen to select by hand.
+                    navigator.clipboard
+                      ?.writeText(current.searchKey)
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false));
+                  }}
                 >
-                  คัดลอก
+                  {copied ? 'คัดลอกแล้ว' : 'คัดลอก'}
                 </button>
               </dd>
             </dl>
             <div className="ka-sf-hc-explain">
               <p>เมื่อกดปุ่ม ระบบจะค้นใน Omise อีกครั้ง แล้วปิดคำขอเฉพาะเมื่อไม่มีการตัดเงินค้างอยู่</p>
               <p className="ka-sf-cap">{closeHint(current)}</p>
-              <p className="ka-sf-cap">หลังปิด ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้ และระบบจะไม่ตรวจคำขอนี้อีก</p>
+              <p className="ka-sf-cap">{afterClose(current)}</p>
             </div>
             {error && (
               <p role="alert" className="ka-banner ka-banner--danger break-words">
-                {error}
+                ปิดไม่ได้: {error}
               </p>
             )}
             <div className="ka-sf-hc-field">
@@ -348,7 +437,11 @@ export default function HeldCardRequestList({
                 maxLength={REASON_MAX}
                 value={reason}
                 disabled={busy}
-                placeholder="เช่น ตรวจใน Omise dashboard แล้ว ไม่พบการตัดเงิน"
+                placeholder={
+                  current.reason === 'already_paid'
+                    ? 'เช่น คืนเงินเต็มจำนวนใน Omise แล้ว'
+                    : 'เช่น ตรวจใน Omise dashboard แล้ว ไม่พบการตัดเงิน'
+                }
                 aria-invalid={reasonError || undefined}
                 aria-describedby={reasonError ? reasonErrorId : undefined}
                 onChange={(event) => {
