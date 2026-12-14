@@ -82,7 +82,7 @@ export default function SalesDashboardPage() {
   return (
     <div className="flex-1">
       <main className="ka-page-body">
-        <div className="ka-ph">
+        <div className="ka-ph ka-ph--end">
           <div>
             <h1 className="ka-ph__title">ยอดขาย</h1>
             <p className="ka-ph__lead">{dates ? `${periodLabel(dates)} · นับตามเวลาไทย` : 'เลือกช่วงวันที่ให้ถูกต้องเพื่อดูยอดขาย'}</p>

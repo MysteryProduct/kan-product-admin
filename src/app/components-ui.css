@@ -263,9 +263,11 @@
 
 /* ---------- Sales page (TASK-0316 4.2) ---------- */
 .ka-ph { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+.ka-ph--end { align-items: flex-end; row-gap: var(--space-3); }
 .ka-ph__title { margin: 0; font: 700 24px/36px var(--ka-font); }
-.ka-ph__lead { margin: 0; color: var(--ink-muted); font: 400 15px/24px var(--ka-font); }
-@media (max-width: 639px) { .ka-ph__title { font-size: 22px; } }
+.ka-ph__lead { margin: 0; color: var(--ink-muted); font: 400 14px/22px var(--ka-font); }
+/* Artboards: `.lead` 14/22 and the page content gap is 16px on phones. */
+@media (max-width: 639px) { .ka-ph { margin-bottom: var(--space-4); } .ka-ph__title { font-size: 22px; line-height: 32px; } }
 
 .ka-range { display: grid; gap: var(--space-3); justify-items: end; max-width: 100%; }
 .ka-range__custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
@@ -289,14 +291,17 @@
 .ka-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
 @media (min-width: 640px) { .ka-kpis { gap: var(--space-4); } }
 @media (min-width: 1024px) { .ka-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 639px) { .ka-kpi { padding: var(--space-4); } .ka-kpi .ka-kpi__value { font-size: 22px; line-height: 30px; } }
-.ka-kpi { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; padding: var(--space-4) var(--space-6) var(--space-5); }
+/* Sales artboard `.kpi`: 24px padding, 36px icon row, value 6px below it and 2px above the note. */
+.ka-kpi { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--space-6); }
 .ka-kpi__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ka-kpi .ka-stat__icon { width: 36px; height: 36px; border-radius: 10px; }
 .ka-kpi__label { margin: 0; color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
-.ka-kpi__value { margin: 0; font: 700 28px/36px var(--ka-font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ka-kpi__value { margin: 6px 0 2px; font: 700 28px/36px var(--ka-font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .ka-kpi__open { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .ka-kpi__open:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ka-kpi__note { margin: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
+/* After the base rules so the phone padding wins (it was overridden before). */
+@media (max-width: 639px) { .ka-kpi { padding: var(--space-4); } .ka-kpi .ka-kpi__value { font-size: 22px; line-height: 30px; } }
 
 .ka-cashflow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-bottom: var(--space-4); }
 .ka-cashflow > .mb-4 { margin-bottom: 0; }
@@ -305,7 +310,7 @@
 @media (min-width: 1024px) { .ka-sales-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .ka-sales-mix { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .ka-sales-mix__banner { grid-column: 1 / -1; }
-@media (min-width: 768px) { .ka-sales-mix { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ka-sales-mix > p { grid-column: 1 / -1; } }
+@media (min-width: 1024px) { .ka-sales-mix { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ka-sales-mix > p { grid-column: 1 / -1; } }
 
 .ka-rank { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .ka-rank > li { display: grid; gap: 4px; }
