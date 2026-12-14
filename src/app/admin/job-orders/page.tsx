@@ -459,6 +459,7 @@ export default function JobOrdersPage() {
 
 				<FilterBar
 					isLoading={isLoading}
+					resultCount={hasLoaded && !isLoading ? visibleCount : undefined}
 					hasLoaded={hasLoaded}
 					viewMode={viewMode}
 					searchOpen={searchOpen}

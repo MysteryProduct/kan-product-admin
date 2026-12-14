@@ -34,6 +34,8 @@ interface FilterBarProps {
 	setSelectedType: (value: JobType) => void;
 	sortDirection: 'ASC' | 'DESC';
 	setSortDirection: (update: (value: 'ASC' | 'DESC') => 'ASC' | 'DESC') => void;
+	/** Jobs the open view shows with these filters, for the phone sheet's "แสดง N รายการ"; unset while loading. */
+	resultCount?: number;
 	/** "อัปเดตล่าสุด HH:MM", the pause button and "มีงานใหม่ N งาน · แสดง" (P9). */
 	refresh: ReactNode;
 }
@@ -68,7 +70,7 @@ const PRESETS = [
  * Below 640px the chips sit behind "ตัวกรอง (N)", a bottom sheet "ตัวกรองและการเรียง". The calendar has
  * no date chip or sort. The row ends with the auto-refresh status (P9).
  */
-export default function FilterBar({ isLoading, hasLoaded, viewMode, searchOpen, searchText, setSearchText, dateStart, dateEnd, setDateStart, setDateEnd, rangeOpen, setRangeOpen, assigneeOptions, selectedAssignee, setSelectedAssignee, selectedType, setSelectedType, sortDirection, setSortDirection, refresh }: FilterBarProps) {
+export default function FilterBar({ isLoading, hasLoaded, viewMode, searchOpen, searchText, setSearchText, dateStart, dateEnd, setDateStart, setDateEnd, rangeOpen, setRangeOpen, assigneeOptions, selectedAssignee, setSelectedAssignee, selectedType, setSelectedType, sortDirection, setSortDirection, refresh, resultCount }: FilterBarProps) {
 	const isPhone = useIsPhone();
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const rangeChipRef = useRef<HTMLButtonElement | null>(null);
@@ -97,8 +99,8 @@ export default function FilterBar({ isLoading, hasLoaded, viewMode, searchOpen, 
 						{range}
 					</button>,
 				)}
-			{group('ผู้รับผิดชอบ', <FilterChip label="ผู้รับผิดชอบ" single options={assigneeOptions} selected={selectedAssignee === 'all' ? [] : [selectedAssignee]} onChange={(values) => setSelectedAssignee(values[0] ?? 'all')} />)}
-			{group('ประเภท', <FilterChip label="ประเภท" single options={TYPE_FILTER_OPTIONS} selected={selectedType === 'all' ? [] : [selectedType]} onChange={(values) => setSelectedType((values[0] as JobType | undefined) ?? 'all')} />)}
+			{group('ผู้รับผิดชอบ', <FilterChip label="ผู้รับผิดชอบ" single options={assigneeOptions} selected={selectedAssignee === 'all' ? [] : [selectedAssignee]} onChange={(values) => setSelectedAssignee(values[0] ?? 'all')} resultCount={resultCount} />)}
+			{group('ประเภท', <FilterChip label="ประเภท" single options={TYPE_FILTER_OPTIONS} selected={selectedType === 'all' ? [] : [selectedType]} onChange={(values) => setSelectedType((values[0] as JobType | undefined) ?? 'all')} resultCount={resultCount} />)}
 			{viewMode !== 'calendar' &&
 				group(
 					'เรียงลำดับ',
