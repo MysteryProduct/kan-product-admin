@@ -195,7 +195,7 @@ export default function StoreOrderList({
           code={
             <span className="ka-sf-row ka-sf-row--wrap">
               {open}
-              <StatusBadge tone="brand">Custom</StatusBadge>
+              <StatusBadge tag>Custom</StatusBadge>
             </span>
           }
           legacyCode={row.legacySaleOrderCode}

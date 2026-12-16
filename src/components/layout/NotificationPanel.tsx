@@ -62,7 +62,7 @@ export default function NotificationPanel({ urgent }: { urgent: number }) {
           {!failed && summary === null && <p className="ka-notes__empty" role="status">กำลังโหลด…</p>}
           {empty && <p className="ka-notes__empty">ไม่มีงานที่รออยู่</p>}
           {notices.map((notice) => (
-            <Link key={notice.key} href={notice.href} className="ka-note" data-tone={notice.urgent ? 'danger' : 'warning'} onClick={() => setOpen(false)}>
+            <Link key={notice.key} href={notice.href} className="ka-note" data-tone={notice.tone} onClick={() => setOpen(false)}>
               <span className="ka-note__icon" aria-hidden="true">
                 <svg fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={notice.urgent ? ICONS.urgent : ICONS.work} /></svg>
               </span>

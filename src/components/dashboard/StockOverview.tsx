@@ -13,7 +13,7 @@ const count = (value: number) => new Intl.NumberFormat("th-TH").format(value);
 
 const SEGMENTS = [
   { key: "normal", label: "ปกติ", tone: "success" },
-  { key: "low", label: "เหลือน้อย", tone: "brand" },
+  { key: "low", label: "เหลือน้อย", tone: "warning" },
   { key: "out", label: "หมด", tone: "danger" },
 ] as const;
 

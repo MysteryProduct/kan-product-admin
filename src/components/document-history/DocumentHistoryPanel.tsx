@@ -60,7 +60,7 @@ function Icon({ d }: { d: string }) {
 
 function Avatar({ actor }: { actor: Actor }) {
   return (
-    <span className="ka-hist__av" data-tone={actor.tone} aria-hidden="true">
+    <span className="ka-hist__av" aria-hidden="true">
       {actor.kind === 'person' ? actor.initials : <Icon d={actor.kind === 'system' ? SLIDERS : PERSON} />}
     </span>
   );

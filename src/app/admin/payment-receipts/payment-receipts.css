@@ -151,8 +151,11 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  .ka-pr-btn:disabled {
-    opacity: 0.5;
+  .ka-pr-btn:disabled,
+  .ka-pr-btn:disabled:hover {
+    border-color: transparent;
+    background: var(--bg-muted);
+    color: var(--ink-muted);
     cursor: not-allowed;
   }
   .ka-pr-btn--a {

@@ -510,7 +510,7 @@ function SaleOrdersList() {
               jumpTo('cancel-queue', 'cancel-queue-title');
             }}
           >
-            {kpiBody('danger', CANCEL_ICON, 'คำขอยกเลิก Custom', `${count(queueTotal)} รายการ`, 'รอพิจารณาหรือรอโอนคืนเงิน')}
+            {kpiBody('warning', CANCEL_ICON, 'คำขอยกเลิก Custom', `${count(queueTotal)} รายการ`, 'รอพิจารณาหรือรอโอนคืนเงิน')}
           </a>
         ) : (
           <a

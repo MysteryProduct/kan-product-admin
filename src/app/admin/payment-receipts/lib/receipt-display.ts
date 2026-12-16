@@ -171,7 +171,7 @@ export function methodView(receipt: PaymentReceipt): MethodView {
   if (receipt.gateway_reference) {
     return {
       icon: "store",
-      tone: "brand",
+      tone: "neutral",
       main: "หน้าร้านออนไลน์",
       sub: `${storeMethod(receipt)} · ${receipt.gateway_reference.slice(0, 7)}…`,
     };

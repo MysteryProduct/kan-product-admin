@@ -25,7 +25,7 @@ const chargeStatusLabels: Record<StoreShippingChargeStatus, string> = {
 const chargeStatusTone: Record<StoreShippingChargeStatus, BadgeTone> = {
   awaiting_payment: 'warning',
   paid: 'success',
-  pending_review: 'danger',
+  pending_review: 'warning',
   void: 'neutral',
 };
 const methodLabels = { promptpay: 'พร้อมเพย์', card: 'บัตร' };

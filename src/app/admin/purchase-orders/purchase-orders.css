@@ -287,7 +287,7 @@
 .ka-po-seg > button { flex: 1; min-width: 0; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--ink-muted); font: 500 14px/34px var(--ka-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .ka-po-seg > button:hover:not(:disabled) { color: var(--ink); }
 .ka-po-seg > button[aria-checked="true"] { background: var(--bg-surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-card); }
-.ka-po-seg > button:disabled { opacity: .45; cursor: not-allowed; }
+.ka-po-seg > button:disabled:not([aria-checked="true"]) { background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
 .ka-po-seg > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ka-po-errors { align-items: flex-start; }
 .ka-po-errors:focus { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -222,7 +222,7 @@ export function ModelSection({ form, onChange, readOnly, file, busy, loadBytes, 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <input ref={input} id="model-file" type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={readOnly || busy} onChange={(e) => void choose(e.target.files?.[0])} />
         {!readOnly && (
-          <label htmlFor="model-file" className={`ka-btn ka-btn--sm ${busy ? 'opacity-50' : 'cursor-pointer'}`} aria-disabled={busy}>
+          <label htmlFor="model-file" className={`ka-btn ka-btn--sm ${busy ? '' : 'cursor-pointer'}`} aria-disabled={busy}>
             {busy ? 'กำลังอัปโหลด…' : file ? 'เปลี่ยนไฟล์ GLB' : 'เลือกไฟล์ GLB'}
           </label>
         )}

@@ -22,7 +22,7 @@ interface Item {
   reason?: string;
   /** The verb on each row of the list. */
   rowAction?: string;
-  /** The row's icon tile (artboard "Dashboard"): its picture and colour. */
+  /** The row's icon tile (artboard "Dashboard") and the urgent word: danger only for failed or overdue work. */
   icon: keyof typeof ICONS;
   tone: "danger" | "warning" | "info";
   /** Its name in the "ไม่มีงานค้าง" line; `title` when left out. */
@@ -52,7 +52,7 @@ const ITEMS: Item[] = [
     dateLabel: "วันที่สั่งซื้อ",
     urgent: "ต้องตรวจสอบ",
     icon: "alert",
-    tone: "danger",
+    tone: "warning",
   },
   {
     key: "store_cancellations_to_decide",
@@ -63,7 +63,7 @@ const ITEMS: Item[] = [
     dateLabel: "วันที่ขอยกเลิก",
     urgent: "รอพิจารณา",
     icon: "alert",
-    tone: "danger",
+    tone: "warning",
     short: "คำขอยกเลิก",
   },
   {
@@ -146,7 +146,7 @@ const ITEMS: Item[] = [
     dateLabel: "วันที่แจ้งค่าจัดส่ง",
     counted: false,
     icon: "coin",
-    tone: "info",
+    tone: "warning",
     short: "รอชำระค่าจัดส่ง",
   },
 ];
@@ -181,6 +181,7 @@ export function pendingNotices(work: PendingWorkData | undefined) {
     href: item.href,
     count: work[item.key] ?? 0,
     urgent: Boolean(item.urgent),
+    tone: item.tone,
   }));
 }
 
@@ -241,7 +242,7 @@ export default function PendingWork({
                     href: item.href,
                     dateLabel: item.dateLabel,
                     reason: item.reason ?? item.hint,
-                    tone: item.urgent ? "danger" : "warning",
+                    tone: item.tone === "danger" ? "danger" : "warning",
                     oldestFirst: true,
                     rowAction: item.rowAction,
                   })
@@ -257,7 +258,7 @@ export default function PendingWork({
                   <span className="ka-todo__title">
                     {item.title}
                     {item.urgent && (
-                      <StatusBadge tone="danger" live>
+                      <StatusBadge tone={item.tone} live>
                         {item.urgent}
                       </StatusBadge>
                     )}

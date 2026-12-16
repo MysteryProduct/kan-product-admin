@@ -264,7 +264,7 @@ export default function StoreOrderFulfillment({
                 <SfIcon name={isDelivery ? "truck" : "store"} small />
                 {isDelivery ? "จัดส่ง" : "รับที่ร้าน"}
               </StatusBadge>
-              {order.custom && <StatusBadge tone="brand">Custom</StatusBadge>}
+              {order.custom && <StatusBadge tag>Custom</StatusBadge>}
               {cancellation?.status === "pending" && (
                 <StatusBadge tone="warning" live>
                   รอพิจารณาคำขอยกเลิก

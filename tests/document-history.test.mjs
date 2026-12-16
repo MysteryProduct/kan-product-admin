@@ -52,7 +52,8 @@ test('an actor is a name, the store system, or someone not in the system - never
   assert.equal(person.kind, 'person');
   assert.equal(person.initials, 'นภ');
   assert.equal(history.actorOf({ actor_name: 'Demo Audit', actor_id: 'y' }).initials, 'DA');
-  assert.equal(history.actorOf({ actor_name: 'นภัส ศ.', actor_id: 'x' }).tone, person.tone, 'the same person keeps one colour');
+  // TASK-0448: status colours mean a status, so a person has none.
+  assert.equal('tone' in person, false);
   const system = history.actorOf({ actor_name: '00000000-0000-0000-0000-000000000000', actor_id: '00000000-0000-0000-0000-000000000000' });
   assert.deepEqual([system.kind, system.name], ['system', 'ระบบ']);
   const customer = history.actorOf({ actor_name: '6f1c2a90-3b4d-4e5f-8a7b-9c0d1e2f3a4b', actor_id: '6f1c2a90-3b4d-4e5f-8a7b-9c0d1e2f3a4b' });

@@ -86,7 +86,7 @@ function Hero({ receipt }: { receipt: PaymentReceipt }) {
       <span
         className="ka-pr-tone ka-pr-ring"
         data-tone={
-          kind === "refund" ? "neutral" : kind === "store" ? "brand" : "success"
+          kind === "refund" || kind === "store" ? "neutral" : "success"
         }
       >
         {kind === "refund" ? (
@@ -412,8 +412,8 @@ export default function ReceiptDetail({
               <DocumentCode code={code} />
             </span>
             <Badge tone={state.tone}>{state.label}</Badge>
-            {kind === "store" && <Badge tone="brand">หน้าร้านออนไลน์</Badge>}
-            {kind === "custom" && <Badge tone="info">Custom</Badge>}
+            {kind === "store" && <Badge tone="neutral">หน้าร้านออนไลน์</Badge>}
+            {kind === "custom" && <Badge tone="neutral">Custom</Badge>}
           </div>
           <h1 style={{ marginTop: 4 }}>{headTitle}</h1>
           {receipt.legacy_code && (

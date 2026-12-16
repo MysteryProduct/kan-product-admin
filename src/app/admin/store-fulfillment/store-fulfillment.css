@@ -69,7 +69,6 @@
   .ka-sf-tile__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; transition: transform var(--ka-base) var(--ka-ease); }
   .ka-sf-tile__num { font: 700 28px/36px var(--ka-font); font-variant-numeric: tabular-nums; }
   .ka-sf-tile__label { color: var(--ink-muted); font: 500 14px/22px var(--ka-font); }
-  .ka-sf-tone--brand { background: var(--brand-soft); color: var(--brand-ink); }
   .ka-sf-tone--info { background: var(--info-soft); color: var(--info); }
   .ka-sf-tone--warning { background: var(--warning-soft); color: var(--warning); }
   .ka-sf-tone--danger { background: var(--danger-soft); color: var(--danger); }

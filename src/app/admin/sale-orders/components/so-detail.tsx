@@ -225,7 +225,6 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
   const dueLabel = status === 'pending' ? 'ยอดที่ต้องชำระ' : !dueKnown || pay.due > 0 ? 'ยอดค้างรับ' : 'รับชำระครบแล้ว';
   const dueValue = status === 'pending' ? payable(order) : pay.due;
 
-  const TILE_TONES = ['brand', 'info', 'warning', 'success'];
   const initials = (name: string) => Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('');
 
   // D2: the Custom request's five steps; nothing is drawn until its status is read, or for one with no step.
@@ -533,7 +532,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
                     <tr key={line.sale_order_list_id ?? `${line.product_name}-${index}`}>
                       <th scope="row" className="ka-so-it__namecell">
                         <span className="ka-so-it__prod">
-                          <span className="ka-so-tone ka-so-it__tile" data-tone={TILE_TONES[index % TILE_TONES.length]} aria-hidden="true">{initials(line.product_name)}</span>
+                          <span className="ka-so-tone ka-so-it__tile" data-tone="neutral" aria-hidden="true">{initials(line.product_name)}</span>
                           <span className="ka-so-it__name">
                             <b>{line.product_name}</b>
                             <span className="ka-so-it__sub">{[variant, returned > 0 ? `คืนแล้ว ${returned.toLocaleString('th-TH')}` : ''].filter(Boolean).join(' · ')}</span>

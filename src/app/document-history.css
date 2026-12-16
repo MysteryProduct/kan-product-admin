@@ -46,7 +46,6 @@
   background: var(--neutral-soft); color: var(--ink-muted);
 }
 .ka-hist__ic svg { width: 20px; height: 20px; }
-.ka-hist__ic[data-tone="brand"] { background: var(--action); color: var(--on-action); }
 .ka-hist__ic[data-tone="info"] { background: var(--info-soft); color: var(--info); }
 .ka-hist__ic[data-tone="success"] { background: var(--success-soft); color: var(--success); }
 .ka-hist__ic[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
@@ -67,10 +66,6 @@
   background: var(--neutral-soft); color: var(--ink-muted); font: 700 11px/1 var(--ka-font);
 }
 .ka-hist__av svg { width: 13px; height: 13px; }
-.ka-hist__av[data-tone="brand"] { background: var(--brand-soft); color: var(--brand-ink); }
-.ka-hist__av[data-tone="info"] { background: var(--info-soft); color: var(--info); }
-.ka-hist__av[data-tone="success"] { background: var(--success-soft); color: var(--success); }
-.ka-hist__av[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
 
 /* Reason, in the soft tone of its action. */
 .ka-hist__why { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--bg-subtle); font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
@@ -79,7 +74,6 @@
 .ka-hist__why[data-tone="danger"] { background: var(--danger-soft); }
 .ka-hist__why[data-tone="success"] { background: var(--success-soft); }
 .ka-hist__why[data-tone="info"] { background: var(--info-soft); }
-.ka-hist__why[data-tone="brand"] { background: var(--brand-soft); }
 
 /* What changed: label and values, goods below a rule. */
 .ka-hist__box { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--bg-subtle); }

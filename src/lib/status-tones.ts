@@ -9,7 +9,8 @@ import type {
 } from '@/types/store-fulfillment';
 
 // One tone per status, shared by every screen that shows it (Kan Product Admin design system, Badge).
-// warning = waiting or partly done, info = in progress, success = done, danger = cancelled or failed.
+// warning = waiting or partly done, info = new or in progress, success = done, danger = cancelled, failed or
+// overdue. The brand orange is never a status (vault/standards/references/color-roles.md).
 
 export const SALE_ORDER_STATUS_TONE: Record<string, BadgeTone> = {
   pending: 'warning',
@@ -46,7 +47,7 @@ export const INVOICE_SUPPLIER_STATUS_TONE: Record<InvoiceSupplierStatus, BadgeTo
 };
 
 export const CONTACT_REQUEST_STATUS_TONE: Record<ContactRequestStatus, BadgeTone> = {
-  new: 'brand',
+  new: 'info',
   contacting: 'warning',
   closed: 'neutral',
 };
@@ -77,7 +78,7 @@ export const STORE_PICKUP_STATUS_TONE: Record<StorePickupStatus, BadgeTone> = {
   awaiting_ready: 'neutral',
   ready: 'info',
   rescheduled: 'info',
-  overdue: 'warning',
-  pending_review: 'danger',
+  overdue: 'danger',
+  pending_review: 'warning',
   picked_up: 'success',
 };

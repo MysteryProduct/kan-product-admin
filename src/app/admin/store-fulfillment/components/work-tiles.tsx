@@ -10,11 +10,11 @@ const TILES: {
   icon: SfIconName;
   tone: string;
 }[] = [
-  { queue: 'to_ship', count: 'store_orders_to_ship', label: 'รอจัดส่ง', icon: 'truck', tone: 'brand' },
+  { queue: 'to_ship', count: 'store_orders_to_ship', label: 'รอจัดส่ง', icon: 'truck', tone: 'info' },
   { queue: 'to_pickup', count: 'store_orders_to_pickup', label: 'รอรับที่ร้าน', icon: 'store', tone: 'info' },
   { queue: 'to_review', count: 'store_orders_to_review', label: 'รอตรวจสอบ', icon: 'check', tone: 'warning' },
-  { queue: 'cancellations_to_decide', count: 'store_cancellations_to_decide', label: 'คำขอยกเลิก', icon: 'xCircle', tone: 'danger' },
-  { queue: 'refunds_unfinished', count: 'store_refunds_unfinished', label: 'เงินคืนที่ยังไม่เสร็จ', icon: 'undo', tone: 'neutral' },
+  { queue: 'cancellations_to_decide', count: 'store_cancellations_to_decide', label: 'คำขอยกเลิก', icon: 'xCircle', tone: 'warning' },
+  { queue: 'refunds_unfinished', count: 'store_refunds_unfinished', label: 'เงินคืนที่ยังไม่เสร็จ', icon: 'undo', tone: 'danger' },
 ];
 
 /**

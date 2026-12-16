@@ -80,7 +80,7 @@ const STATUS_VIEWS: Partial<
     shipping_awaiting_payment: { label: "รอลูกค้าชำระ", tone: "warning" },
     shipping_pending_review: {
       label: "รอพิจารณา (ครบกำหนดเก็บสินค้า)",
-      tone: "danger",
+      tone: "warning",
     },
   },
   contact_request: {

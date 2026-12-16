@@ -50,6 +50,7 @@
 .ka-note__sub { display: block; color: var(--ink-muted); }
 .ka-note__icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); }
 .ka-note[data-tone="danger"] .ka-note__icon { background: var(--danger-soft); color: var(--danger); }
+.ka-note[data-tone="info"] .ka-note__icon { background: var(--info-soft); color: var(--info); }
 .ka-note__icon svg { width: 16px; height: 16px; }
 
 /* ---------- Popover, menu, filter chip ---------- */
@@ -241,7 +242,6 @@
 .ka-stack > [data-tone="success"], .ka-legend [data-tone="success"] { --seg: var(--success); }
 .ka-stack > [data-tone="neutral"], .ka-legend [data-tone="neutral"] { --seg: var(--neutral); }
 .ka-stack > [data-tone="danger"], .ka-legend [data-tone="danger"] { --seg: var(--danger); }
-.ka-stack > [data-tone="brand"], .ka-legend [data-tone="brand"] { --seg: var(--brand); }
 .ka-stack--lg { height: 12px; }
 /* Stock card: bar 16px under the title, legend 10px under it, note 12px under that. */
 .ka-stock { display: grid; gap: 10px; margin-top: var(--space-2); }
@@ -361,7 +361,8 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-tg > button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--border-control); cursor: pointer; transition: background-color var(--ka-fast) var(--ka-ease), color var(--ka-fast) var(--ka-ease); }
 .ka-tg > button > svg { width: 16px; height: 16px; }
 .ka-tg > button[aria-pressed="true"] { background: var(--success-soft); border-color: var(--success); color: var(--success); }
-.ka-tg > button:disabled { cursor: not-allowed; opacity: 0.6; }
+.ka-tg > button:disabled { cursor: not-allowed; }
+.ka-tg > button:disabled:not([aria-pressed="true"]) { background: var(--bg-muted); color: var(--ink-muted); }
 @media (max-width: 767px) { .ka-tg > button { width: var(--touch-target); height: var(--touch-target); } }
 
 /* A table card that already has its own tools above it: no inner padding. */

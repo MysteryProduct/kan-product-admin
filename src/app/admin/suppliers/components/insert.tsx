@@ -238,7 +238,7 @@ export default function SupplierInsertForm({ isOpen, onClose, onSuccess }: Suppl
                         <button
                             type="submit"
                             onClick={handleSubmit}
-                            className={`ka-btn ka-btn--primary w-full sm:w-auto ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
+                            className={`ka-btn ka-btn--primary w-full sm:w-auto ${isSubmitting ? 'cursor-not-allowed' : ''
                                 }`}
                             disabled={isSubmitting}
                         >

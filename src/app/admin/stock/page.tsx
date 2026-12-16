@@ -168,7 +168,7 @@ function StockPageContent() {
   const work = [
     { label: 'ล็อตรอเปิดขาย', sub: 'ยังขายไม่ได้จนกว่าจะเปิด', n: pending?.lots, show: canLots, tone: 'inf', icon: 'store', to: ['product', 'lots'] as const },
     { label: 'ปรับยอดรออนุมัติ', sub: 'ยอดจริงยังไม่เปลี่ยน', n: pending?.adjustments, show: true, tone: 'wn', icon: 'adj', to: [pendingKind('adjustments'), 'adj'] as const },
-    { label: 'รอบนับที่ยังไม่ปิด', sub: 'กำลังนับหรือรอตรวจผล', n: pending?.counts, show: true, tone: 'br', icon: 'clip', to: [pendingKind('counts'), 'count'] as const },
+    { label: 'รอบนับที่ยังไม่ปิด', sub: 'กำลังนับหรือรอตรวจผล', n: pending?.counts, show: true, tone: 'wn', icon: 'clip', to: [pendingKind('counts'), 'count'] as const },
   ].filter((item) => item.show);
 
   return (

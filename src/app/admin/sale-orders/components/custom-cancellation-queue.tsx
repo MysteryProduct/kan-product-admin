@@ -93,7 +93,7 @@ export default function CustomCancellationQueueCard({
       >
         <span
           className="ka-so-tone ka-so-tg__ic"
-          data-tone="danger"
+          data-tone="warning"
           aria-hidden="true"
         >
           <svg

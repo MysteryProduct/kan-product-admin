@@ -15,10 +15,10 @@ export const POST_PRODUCTION_GROUPS: {
   group: PostProductionGroup;
   label: string;
   icon: 'clock' | 'truck' | 'check';
-  tone: 'warning' | 'brand' | 'success';
+  tone: 'warning' | 'info' | 'success';
 }[] = [
   { group: 'awaiting_balance', label: 'รอยอดคงเหลือ', icon: 'clock', tone: 'warning' },
-  { group: 'ready_to_ship', label: 'พร้อมจัดส่ง', icon: 'truck', tone: 'brand' },
+  { group: 'ready_to_ship', label: 'พร้อมจัดส่ง', icon: 'truck', tone: 'info' },
   { group: 'shipped', label: 'ส่งแล้ว', icon: 'check', tone: 'success' },
 ];
 

@@ -52,11 +52,11 @@ const SALE_ORDER_TYPES: Record<string, string> = { order: 'ขายจากก
 
 // ---------------------------------------------------------------- actions (D7)
 
-export type ActionTone = 'brand' | 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+export type ActionTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 export type ActionIcon = 'plus' | 'pencil' | 'check' | 'send' | 'swap' | 'return' | 'cash' | 'cross' | 'trash' | 'dot';
 
 const ACTION_STYLE: Record<string, { tone: ActionTone; icon: ActionIcon }> = {
-  created: { tone: 'brand', icon: 'plus' },
+  created: { tone: 'info', icon: 'plus' },
   updated: { tone: 'info', icon: 'pencil' },
   approved: { tone: 'success', icon: 'check' },
   submitted: { tone: 'info', icon: 'send' },
@@ -83,14 +83,12 @@ export function actionStyle(action: string): { label: string; tone: ActionTone; 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The store records its own steps under this id (`STORE_SYSTEM_ACTOR` in the API). */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
-const AVATAR_TONES: ActionTone[] = ['brand', 'info', 'success', 'warning'];
 
 export interface Actor {
   key: string;
   name: string;
   kind: 'person' | 'system' | 'unknown';
   initials: string;
-  tone: ActionTone;
 }
 
 /**
@@ -100,16 +98,14 @@ export interface Actor {
 export function actorOf(entry: Pick<HistoryEntry, 'actor_name' | 'actor_id'>): Actor {
   const name = (entry.actor_name ?? '').trim();
   const id = entry.actor_id ?? name;
-  if (id === SYSTEM_ACTOR_ID || name === SYSTEM_ACTOR_ID) return { key: SYSTEM_ACTOR_ID, name: 'ระบบ', kind: 'system', initials: '', tone: 'neutral' };
-  if (!name || UUID.test(name)) return { key: id || 'unknown', name: 'ลูกค้าหรือผู้ใช้ที่ไม่อยู่ในระบบ', kind: 'unknown', initials: '', tone: 'neutral' };
+  if (id === SYSTEM_ACTOR_ID || name === SYSTEM_ACTOR_ID) return { key: SYSTEM_ACTOR_ID, name: 'ระบบ', kind: 'system', initials: '' };
+  if (!name || UUID.test(name)) return { key: id || 'unknown', name: 'ลูกค้าหรือผู้ใช้ที่ไม่อยู่ในระบบ', kind: 'unknown', initials: '' };
   // Latin names read best as word initials ("Demo Audit" → "DA"); Thai ones as their first two letters ("นภัส ศ." → "นภ").
   const words = name.split(/\s+/).filter(Boolean);
   const initials = /^[A-Za-z]/.test(name) && words.length > 1
     ? (words[0][0] + words[1][0]).toUpperCase()
     : Array.from(name.replace(/\s+/g, '')).slice(0, 2).join('');
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  return { key: id || name, name, kind: 'person', initials, tone: AVATAR_TONES[hash % AVATAR_TONES.length] };
+  return { key: id || name, name, kind: 'person', initials };
 }
 
 // ---------------------------------------------------------------- days (R4)
