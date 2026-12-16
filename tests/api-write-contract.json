@@ -161,6 +161,21 @@
   "POST /custom-request/:id/review/received": {
     "revision": "number"
   },
+  "POST /data-requests/:id/close": {
+    "outcome": "string",
+    "reason": "string"
+  },
+  "POST /data-requests/guests": {
+    "code": "string",
+    "kind": "string",
+    "phone": "string",
+    "received_at": "string"
+  },
+  "POST /data-requests/members": {
+    "email": "string",
+    "kind": "string",
+    "received_at": "string"
+  },
   "POST /employee": {
     "employee_address": "string",
     "employee_email": "string",
@@ -320,6 +335,18 @@
     "province": "string",
     "recipient_name": "string",
     "recipient_phone": "string"
+  },
+  "POST /store/account/data-copy": {
+    "password": "string"
+  },
+  "POST /store/account/data-copy/confirm": {
+    "token": "string"
+  },
+  "POST /store/account/deletion/confirm": {
+    "token": "string"
+  },
+  "POST /store/account/deletion/request": {
+    "password": "string"
   },
   "POST /store/account/login": {
     "email": "string",
