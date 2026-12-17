@@ -30,9 +30,10 @@ export default function ContactRequestDetailModal({
   contactRequest,
 }: ContactRequestDetailModalProps) {
   const { can } = usePermissions();
-  // The customer deleted the account: nothing is left to contact them with, and the API refuses edits.
-  const accountDeleted = !contactRequest.contactPhone;
-  const canEdit = can('contact_requests', 'edit') && !accountDeleted;
+  // The customer deleted the account, or the request is past its five years (TASK-0454): nothing is left
+  // to contact them with, and the API refuses edits.
+  const dataCleared = !contactRequest.contactPhone;
+  const canEdit = can('contact_requests', 'edit') && !dataCleared;
 
   const [status, setStatus] = useState<ContactRequestStatus>(
     contactRequest.status,
@@ -92,15 +93,15 @@ export default function ContactRequestDetailModal({
       }
     >
       <div className="grid gap-4 text-[var(--color-text-primary)]">
-        {accountDeleted && (
+        {dataCleared && (
           <p className="ka-banner ka-banner--info">
-            ลูกค้าลบบัญชีแล้ว ชื่อ เบอร์ และข้อความถูกลบไปด้วย แก้ไขคำขอนี้ไม่ได้
+            ชื่อ เบอร์ และข้อความของลูกค้าถูกลบแล้ว แก้ไขคำขอนี้ไม่ได้
           </p>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-[var(--color-text-secondary)]">เลขที่คำขอ</dt>
           <dd className="break-all">{contactRequest.contactRequestCode}</dd>
-          {!accountDeleted && (
+          {!dataCleared && (
             <>
               <dt className="text-[var(--color-text-secondary)]">ชื่อผู้ติดต่อ</dt>
               <dd>{contactRequest.contactName}</dd>
@@ -110,7 +111,7 @@ export default function ContactRequestDetailModal({
           )}
           <dt className="text-[var(--color-text-secondary)]">จำนวนที่สนใจ</dt>
           <dd>{contactRequest.quantity}</dd>
-          {!accountDeleted && (
+          {!dataCleared && (
             <>
               <dt className="text-[var(--color-text-secondary)]">รายละเอียด</dt>
               <dd className="whitespace-pre-wrap">
@@ -120,7 +121,7 @@ export default function ContactRequestDetailModal({
           )}
           <dt className="text-[var(--color-text-secondary)]">วันที่ส่งคำขอ</dt>
           <dd>{formatThaiDate(contactRequest.createdAt)}</dd>
-          {accountDeleted && (
+          {dataCleared && (
             <>
               <dt className="text-[var(--color-text-secondary)]">สถานะ</dt>
               <dd>{statusLabels[contactRequest.status]}</dd>
@@ -128,7 +129,7 @@ export default function ContactRequestDetailModal({
           )}
         </dl>
 
-        {!accountDeleted && (
+        {!dataCleared && (
           <>
             <label className="grid gap-1 text-sm">
               <span className="font-medium">สถานะ</span>
@@ -162,7 +163,7 @@ export default function ContactRequestDetailModal({
           </>
         )}
 
-        {!canEdit && !accountDeleted && (
+        {!canEdit && !dataCleared && (
           <p className="text-sm text-[var(--color-text-secondary)]">
             คุณมีสิทธิ์ดูอย่างเดียว ไม่สามารถแก้ไขสถานะได้
           </p>

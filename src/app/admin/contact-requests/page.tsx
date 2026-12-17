@@ -66,7 +66,7 @@ export default function ContactRequestsPage() {
     {
       key: 'contactName',
       label: 'ชื่อผู้ติดต่อ',
-      render: (value, row) => (row.contactPhone ? (value as string) : <StatusBadge>ลบบัญชีแล้ว</StatusBadge>),
+      render: (value, row) => (row.contactPhone ? (value as string) : <StatusBadge>ลบข้อมูลแล้ว</StatusBadge>),
     },
     { key: 'contactPhone', label: 'เบอร์โทร', render: (value) => (value as string) || '-' },
     { key: 'quantity', label: 'จำนวน' },
