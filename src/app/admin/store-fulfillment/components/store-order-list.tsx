@@ -58,6 +58,9 @@ const statusBadge = (status: StoreOrderListStatus) => (
   </StatusBadge>
 );
 
+const accountDeleted = (row: StoreOrderListItem) =>
+  row.customerAccountDeleted && <StatusBadge>ลบบัญชีแล้ว</StatusBadge>;
+
 const method = (row: StoreOrderListItem) => (
   <span className="ka-sf-method">
     <SfIcon name={row.fulfillmentMethod === 'delivery' ? 'truck' : 'store'} small />
@@ -230,6 +233,7 @@ export default function StoreOrderList({
             <span className="ka-sf-cap ka-sf-num block">
               {row.phone ?? '-'} · {STORE_CUSTOMER_TYPE_LABELS[row.customerType]}
             </span>
+            {accountDeleted(row)}
           </span>
         </span>
       ),
@@ -393,6 +397,7 @@ export default function StoreOrderList({
                     <span className="ka-sf-cap ka-sf-num block">
                       {row.phone ?? '-'} · {STORE_CUSTOMER_TYPE_LABELS[row.customerType]}
                     </span>
+                    {accountDeleted(row)}
                   </span>
                   <span className="numeric whitespace-nowrap font-semibold">฿{formatBaht(row.total)}</span>
                 </div>

@@ -95,6 +95,7 @@ export const adminMenu: AdminMenuSection[] = [
           { title: 'คำขอติดต่อกลับ', menu_name: 'contact_requests', href: '/admin/contact-requests', pending: ['contact_requests_new'] },
           { title: 'จัดส่งพัสดุ', menu_name: 'store_fulfillment', href: '/admin/store-fulfillment',
             pending: ['store_orders_to_review', 'store_cancellations_to_decide', 'store_orders_to_ship', 'store_orders_to_pickup', 'store_refunds_unfinished'] },
+          { title: 'คำขอข้อมูลส่วนบุคคล', menu_name: 'data_requests', href: '/admin/data-requests' },
         ],
       },
       {

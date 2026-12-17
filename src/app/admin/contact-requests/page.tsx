@@ -63,8 +63,12 @@ export default function ContactRequestsPage() {
   const columns: DataTableColumn<ContactRequest>[] = [
     { key: 'contactRequestCode', label: 'เลขที่คำขอ' },
     { key: 'productName', label: 'สินค้า' },
-    { key: 'contactName', label: 'ชื่อผู้ติดต่อ' },
-    { key: 'contactPhone', label: 'เบอร์โทร' },
+    {
+      key: 'contactName',
+      label: 'ชื่อผู้ติดต่อ',
+      render: (value, row) => (row.contactPhone ? (value as string) : <StatusBadge>ลบบัญชีแล้ว</StatusBadge>),
+    },
+    { key: 'contactPhone', label: 'เบอร์โทร', render: (value) => (value as string) || '-' },
     { key: 'quantity', label: 'จำนวน' },
     {
       key: 'status',
@@ -90,7 +94,7 @@ export default function ContactRequestsPage() {
           onClick={() => setSelected(row)}
           className="text-[var(--brand-ink)] hover:underline"
         >
-          ดู/จัดการ
+          {row.contactPhone ? 'ดู/จัดการ' : 'ดู'}
         </button>
       ),
     },

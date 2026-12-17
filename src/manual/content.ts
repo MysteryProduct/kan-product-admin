@@ -2,6 +2,9 @@ import bankAccountCreate from './articles/bank-account-create';
 import categoryCreate from './articles/category-create';
 import colorCreate from './articles/color-create';
 import customAfterProduction from './articles/custom-after-production';
+import dataRequestGuest from './articles/data-request-guest';
+import dataRequestMember from './articles/data-request-member';
+import dataRequestReject from './articles/data-request-reject';
 import decideCancellation from './articles/decide-cancellation';
 import jobOrderCreate from './articles/job-order-create';
 import jobOrderFinish from './articles/job-order-finish';
@@ -47,6 +50,9 @@ export const articles: ManualArticle[] = [
   shipOrder,
   parcelReturned,
   decideCancellation,
+  dataRequestMember,
+  dataRequestGuest,
+  dataRequestReject,
   customAfterProduction,
   productCreate,
   stockView,

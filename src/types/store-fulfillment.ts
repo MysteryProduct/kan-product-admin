@@ -304,6 +304,8 @@ export interface StoreOrderListItem {
   name: string | null;
   phone: string | null;
   customerType: 'member' | 'guest';
+  // The member deleted the account; the order keeps its name, address and phone (TASK-0449).
+  customerAccountDeleted: boolean;
   fulfillmentMethod: 'delivery' | 'pickup';
   status: StoreOrderListStatus;
   // The order total, shipping included.
@@ -413,6 +415,8 @@ export interface StoreOrderWithParcels {
   customerName: string | null;
   customerPhone: string | null;
   customerType: 'member' | 'guest';
+  // The member deleted the account; the order keeps its name, address and phone (TASK-0449).
+  customerAccountDeleted: boolean;
   // The sale order's code, what the order is called on screen (ADR-0001).
   saleOrderCode: string;
   status: string;

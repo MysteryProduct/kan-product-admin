@@ -22,6 +22,7 @@ const ROUTE_MENU_MAP: Record<string, string> = {
   '/admin/payment-receipts': 'payment_receipts',
   '/admin/contact-requests': 'contact_requests',
   '/admin/store-fulfillment': 'store_fulfillment',
+  '/admin/data-requests': 'data_requests',
   '/admin/license': 'employee_licenses',
   '/admin/employees': 'employees',
   '/admin/access-logs': 'access_logs',

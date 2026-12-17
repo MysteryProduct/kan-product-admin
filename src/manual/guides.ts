@@ -51,6 +51,12 @@ export const GUIDE_PAGES: GuidePage[] = [
     menu: 'store_fulfillment',
   },
   {
+    key: 'data-requests',
+    title: 'คำขอข้อมูลส่วนบุคคล',
+    path: '/admin/data-requests',
+    menu: 'data_requests',
+  },
+  {
     key: 'custom-post-production',
     title: 'งาน Custom หลังผลิต',
     path: '/admin/custom-post-production',

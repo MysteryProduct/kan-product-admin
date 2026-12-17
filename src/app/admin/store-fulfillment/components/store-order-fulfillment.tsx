@@ -153,7 +153,17 @@ export default function StoreOrderFulfillment({
   const Heading = embedded ? "h2" : "h1";
   const total = typeof order.total === "number" ? formatBaht(order.total) : "-";
   const orderedAt = order.createdAt ? formatThaiDateTime(order.createdAt) : "-";
-  const customerType = STORE_CUSTOMER_TYPE_LABELS[order.customerType] ?? "-";
+  const customerType = (
+    <>
+      {STORE_CUSTOMER_TYPE_LABELS[order.customerType] ?? "-"}
+      {order.customerAccountDeleted && (
+        <>
+          {" "}
+          <StatusBadge>ลบบัญชีแล้ว</StatusBadge>
+        </>
+      )}
+    </>
+  );
   const recipient = address?.addressLine1 ? (
     <>
       <b>{address.recipientName ?? "-"}</b> · <span className="ka-sf-num">{address.recipientPhone ?? "-"}</span>

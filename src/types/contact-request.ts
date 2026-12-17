@@ -10,6 +10,7 @@ export interface ContactRequest {
   productId: string;
   productName: string;
   contactName: string;
+  // Empty once the customer deleted the account: name, phone and message went with it, and the API refuses edits.
   contactPhone: string;
   quantity: number;
   message: string | null;

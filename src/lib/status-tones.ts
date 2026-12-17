@@ -1,5 +1,6 @@
 import type { BadgeTone } from '@/components/StatusBadge';
 import type { ContactRequestStatus } from '@/types/contact-request';
+import type { DataRequestOutcome, DataRequestStatus } from '@/types/data-request';
 import type { InvoiceSupplierStatus } from '@/types/invoice-supplier';
 import type {
   StoreCancellationStatus,
@@ -50,6 +51,19 @@ export const CONTACT_REQUEST_STATUS_TONE: Record<ContactRequestStatus, BadgeTone
   new: 'info',
   contacting: 'warning',
   closed: 'neutral',
+};
+
+export const DATA_REQUEST_STATUS_TONE: Record<Exclude<DataRequestStatus, 'closed'>, BadgeTone> = {
+  new: 'info',
+  waiting_customer: 'neutral',
+  verified: 'warning',
+};
+
+export const DATA_REQUEST_OUTCOME_TONE: Record<DataRequestOutcome, BadgeTone> = {
+  account_deleted: 'success',
+  copy_given: 'success',
+  order_data_retained: 'success',
+  rejected: 'danger',
 };
 
 export const STORE_ORDER_STATUS_TONE: Record<StoreOrderListStatus, BadgeTone> = {

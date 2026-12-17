@@ -1,0 +1,56 @@
+/* Requests about personal data (TASK-0453). Only what the store fulfilment page's `ka-sf-*` classes, which this
+   page reuses, do not have. */
+@layer components {
+  .ka-dr-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; }
+  .ka-dr-top > div { flex: 1 1 auto; min-width: 0; }
+  .ka-dr-due { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: nowrap; }
+  .ka-sf-rowcard .ka-dr-due { align-items: flex-end; }
+  .ka-sf-link.ka-dr-who { text-align: left; overflow-wrap: anywhere; }
+  .ka-sf-link.ka-dr-who--text { font-family: var(--ka-font); }
+  /* Named for screen readers; the arrow speaks for itself. */
+  .ka-dr-list th:last-child > div { opacity: 0; }
+  .ka-dr-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+
+  .ka-dr-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--border); list-style: none; }
+  /* `relative` holds the step's screen-reader word, which would otherwise stretch the page. */
+  .ka-dr-steps > li { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ka-dr-steps__bar { height: 4px; margin-bottom: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+  .ka-dr-steps [data-state="done"] > .ka-dr-steps__bar { background: var(--success); }
+  .ka-dr-steps [data-state="now"] > .ka-dr-steps__bar { background: var(--action); }
+  .ka-dr-steps [data-state="refused"] > .ka-dr-steps__bar { background: var(--danger); }
+  .ka-dr-steps__label { font: 600 14px/22px var(--ka-font); }
+  .ka-dr-steps [data-state="idle"] > .ka-dr-steps__label { color: var(--ink-muted); font-weight: 500; }
+
+  .ka-dr-work { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
+  .ka-dr-work > p { margin: 0; font: 400 16px/26px var(--ka-font); overflow-wrap: anywhere; }
+  .ka-dr-work > p.ka-dr-phone { font: 700 24px/36px var(--ka-font); font-variant-numeric: tabular-nums; }
+  .ka-dr-work > ul { margin: 0; padding-left: 20px; font: 400 16px/26px var(--ka-font); list-style: disc; }
+  .ka-dr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ka-dr-acts > .ka-btn { min-height: var(--touch-target); }
+  .ka-dr-acts > .ka-btn--ghost { margin-left: auto; }
+
+  .ka-dr-data { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px; }
+  .ka-dr-data h3 { margin: 0 0 8px; }
+  .ka-dr-dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+  .ka-dr-dl + .ka-dr-dl { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .ka-dr-dl dt { color: var(--ink-muted); font: 400 14px/24px var(--ka-font); }
+  .ka-dr-dl dd { margin: 0; font: 400 16px/24px var(--ka-font); overflow-wrap: anywhere; white-space: pre-line; }
+
+  .ka-dr-form { display: grid; gap: 16px; }
+  .ka-dr-form .ka-seg { display: flex; }
+  .ka-dr-form .ka-seg > button { flex: 1; }
+  .ka-dr-form .ka-input, .ka-dr-form .ka-textarea { width: 100%; }
+
+  @media (max-width: 639px) {
+    .ka-dr-top > .ka-btn { width: 100%; min-height: var(--touch-target); }
+    .ka-dr-facts.ka-sf-d-facts > div:first-child { grid-column: 1 / -1; }
+    .ka-dr-steps { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .ka-dr-steps > li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 10px; }
+    .ka-dr-steps__bar { grid-row: 1; width: 10px; height: 10px; margin: 6px 0 0; }
+    .ka-dr-steps > li > :not(.ka-dr-steps__bar) { grid-column: 2; }
+    .ka-dr-work, .ka-dr-data { padding: 16px; }
+    .ka-dr-acts > .ka-btn { width: 100%; }
+    .ka-dr-dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .ka-dr-dl dd { margin-bottom: 8px; }
+  }
+}

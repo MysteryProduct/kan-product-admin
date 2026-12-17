@@ -30,7 +30,9 @@ export default function ContactRequestDetailModal({
   contactRequest,
 }: ContactRequestDetailModalProps) {
   const { can } = usePermissions();
-  const canEdit = can('contact_requests', 'edit');
+  // The customer deleted the account: nothing is left to contact them with, and the API refuses edits.
+  const accountDeleted = !contactRequest.contactPhone;
+  const canEdit = can('contact_requests', 'edit') && !accountDeleted;
 
   const [status, setStatus] = useState<ContactRequestStatus>(
     contactRequest.status,
@@ -90,54 +92,77 @@ export default function ContactRequestDetailModal({
       }
     >
       <div className="grid gap-4 text-[var(--color-text-primary)]">
+        {accountDeleted && (
+          <p className="ka-banner ka-banner--info">
+            ลูกค้าลบบัญชีแล้ว ชื่อ เบอร์ และข้อความถูกลบไปด้วย แก้ไขคำขอนี้ไม่ได้
+          </p>
+        )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-[var(--color-text-secondary)]">เลขที่คำขอ</dt>
           <dd className="break-all">{contactRequest.contactRequestCode}</dd>
-          <dt className="text-[var(--color-text-secondary)]">ชื่อผู้ติดต่อ</dt>
-          <dd>{contactRequest.contactName}</dd>
-          <dt className="text-[var(--color-text-secondary)]">เบอร์โทร</dt>
-          <dd>{contactRequest.contactPhone}</dd>
+          {!accountDeleted && (
+            <>
+              <dt className="text-[var(--color-text-secondary)]">ชื่อผู้ติดต่อ</dt>
+              <dd>{contactRequest.contactName}</dd>
+              <dt className="text-[var(--color-text-secondary)]">เบอร์โทร</dt>
+              <dd>{contactRequest.contactPhone}</dd>
+            </>
+          )}
           <dt className="text-[var(--color-text-secondary)]">จำนวนที่สนใจ</dt>
           <dd>{contactRequest.quantity}</dd>
-          <dt className="text-[var(--color-text-secondary)]">รายละเอียด</dt>
-          <dd className="whitespace-pre-wrap">
-            {contactRequest.message || '-'}
-          </dd>
+          {!accountDeleted && (
+            <>
+              <dt className="text-[var(--color-text-secondary)]">รายละเอียด</dt>
+              <dd className="whitespace-pre-wrap">
+                {contactRequest.message || '-'}
+              </dd>
+            </>
+          )}
           <dt className="text-[var(--color-text-secondary)]">วันที่ส่งคำขอ</dt>
           <dd>{formatThaiDate(contactRequest.createdAt)}</dd>
+          {accountDeleted && (
+            <>
+              <dt className="text-[var(--color-text-secondary)]">สถานะ</dt>
+              <dd>{statusLabels[contactRequest.status]}</dd>
+            </>
+          )}
         </dl>
 
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">สถานะ</span>
-          <CustomSelect
-            value={status}
-            onChange={(value) => setStatus(value as ContactRequestStatus)}
-            options={[
-              ...(Object.keys(statusLabels) as ContactRequestStatus[])
-              // R4: a closed request never returns to 'new', so the option is
-              // not offered rather than letting the API reject the save.
-              .filter(
-                (value) =>
-                  !(contactRequest.status === 'closed' && value === 'new'),
-              ).map((value) => ({ value, label: statusLabels[value] })),
-            ]}
-            disabled={!canEdit || pending}
-          />
-        </label>
+        {!accountDeleted && (
+          <>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">สถานะ</span>
+              <CustomSelect
+                value={status}
+                onChange={(value) => setStatus(value as ContactRequestStatus)}
+                options={[
+                  ...(Object.keys(statusLabels) as ContactRequestStatus[])
+                  // R4: a closed request never returns to 'new', so the option is
+                  // not offered rather than letting the API reject the save.
+                  .filter(
+                    (value) =>
+                      !(contactRequest.status === 'closed' && value === 'new'),
+                  ).map((value) => ({ value, label: statusLabels[value] })),
+                ]}
+                disabled={!canEdit || pending}
+              />
+            </label>
 
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">ผลการติดต่อ</span>
-          <textarea
-            value={contactResult}
-            disabled={!canEdit || pending}
-            onChange={(e) => setContactResult(e.target.value)}
-            rows={3}
-            maxLength={2000}
-            className="ka-textarea"
-          />
-        </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">ผลการติดต่อ</span>
+              <textarea
+                value={contactResult}
+                disabled={!canEdit || pending}
+                onChange={(e) => setContactResult(e.target.value)}
+                rows={3}
+                maxLength={2000}
+                className="ka-textarea"
+              />
+            </label>
+          </>
+        )}
 
-        {!canEdit && (
+        {!canEdit && !accountDeleted && (
           <p className="text-sm text-[var(--color-text-secondary)]">
             คุณมีสิทธิ์ดูอย่างเดียว ไม่สามารถแก้ไขสถานะได้
           </p>
