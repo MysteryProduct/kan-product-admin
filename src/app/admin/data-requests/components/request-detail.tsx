@@ -8,7 +8,6 @@ import { useNow } from '@/hooks/useNow';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getApiErrorMessage } from '@/lib/api-error';
 import {
-  DATA_REQUEST_SUBJECT_LABELS,
   dataRequestBadge,
   dataRequestKindLabel,
   dataRequestName,
@@ -18,7 +17,7 @@ import {
 } from '@/lib/data-request';
 import { formatThaiDate, formatThaiDateTime } from '@/lib/date-format';
 import DataRequestModel from '@/models/data-request';
-import type { DataRequestDetail, GuestDataCopy } from '@/types/data-request';
+import type { DataRequestDetail, GuestDataCopy, RecipientDataCopy } from '@/types/data-request';
 import GuestData from './guest-data';
 import RejectDialog from './reject-dialog';
 
@@ -49,7 +48,7 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState<'callback' | 'reject' | null>(null);
   // Kept on this page only, and gone with it: opening it again is logged again.
-  const [copy, setCopy] = useState<GuestDataCopy | null>(null);
+  const [copy, setCopy] = useState<GuestDataCopy | RecipientDataCopy | null>(null);
   const [focusOn, setFocusOn] = useState<{ part: 'title' | 'data' | 'message' } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const dataHeading = useRef<HTMLHeadingElement>(null);
@@ -177,6 +176,7 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
   const { member, order, closed, kind, blockedBy, callback, dataShown, linkSent, linkUsable } = request;
   const badge = dataRequestBadge(request);
   const due = closed ? null : dueLabel(request, now);
+  const toRecipient = order?.phoneOf === 'recipient';
   const messageBanner = (failure || notice) && (
     <p
       ref={message}
@@ -293,10 +293,11 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
     }
     if (!callback) {
       return work(
-        'โทรกลับเบอร์ผู้สั่ง',
+        toRecipient ? 'โทรกลับเบอร์ผู้รับ' : 'โทรกลับเบอร์ผู้สั่ง',
         <>
           <p className="ka-dr-phone">{order?.phone}</p>
           <p>โทรหาลูกค้าที่เบอร์นี้เท่านั้น ถ้าลูกค้าโทรเข้ามา ให้วางสายแล้วโทรกลับ</p>
+          {toRecipient && kind === 'copy' && <p>ผู้รับอาจไม่ใช่ผู้สั่ง ระบบจึงเปิดเฉพาะข้อมูลผู้รับและรายการสินค้า</p>}
         </>,
         action('callback', 'บันทึกว่าโทรยืนยันแล้ว', 'กำลังบันทึก...', () => setAsking('callback')),
       );
@@ -359,7 +360,7 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
           </div>
           <div>
             <dt>ลูกค้า</dt>
-            <dd>{DATA_REQUEST_SUBJECT_LABELS[member ? 'member' : 'guest']}</dd>
+            <dd>{member ? 'สมาชิก' : order?.ownerDeleted ? 'ลบบัญชีแล้ว' : 'Guest'}</dd>
           </div>
           <div>
             <dt>วันที่รับ</dt>
@@ -395,7 +396,7 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
         isOpen={asking === 'callback'}
         title="บันทึกการโทรยืนยัน"
         description=""
-        message="คุยกับเจ้าของคำสั่งซื้อที่เบอร์ผู้สั่งแล้ว"
+        message={toRecipient ? 'คุยกับลูกค้าที่เบอร์ผู้รับแล้ว' : 'คุยกับเจ้าของคำสั่งซื้อที่เบอร์ผู้สั่งแล้ว'}
         confirmLabel="บันทึก"
         tone="neutral"
         closeOnConfirm={false}

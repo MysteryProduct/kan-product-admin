@@ -1,6 +1,6 @@
 import { formatThaiDate, formatThaiDateTime } from '@/lib/date-format';
 import { STORE_ORDER_METHOD_LABELS, STORE_ORDER_STATUS_LABELS } from '@/lib/store-order-list';
-import type { GuestCopyCustomRequest, GuestCopyOrder, GuestDataCopy } from '@/types/data-request';
+import type { GuestCopyCustomRequest, GuestCopyOrder, GuestDataCopy, RecipientDataCopy } from '@/types/data-request';
 
 export interface CopySection {
   title: string;
@@ -102,6 +102,7 @@ const orderRows = (order: GuestCopyOrder) =>
     ['สั่งเมื่อ', formatThaiDateTime(order.createdAt)],
     ['สถานะ', say(STORE_ORDER_STATUS_LABELS, order.status)],
     ['เบอร์ผู้สั่ง', order.guestPhone],
+    ['เพิ่มเข้าบัญชีเมื่อ', order.linkedToAccountAt && formatThaiDateTime(order.linkedToAccountAt)],
     ['วิธีรับ', say(STORE_ORDER_METHOD_LABELS, order.fulfillmentMethod)],
     ...recipient(order),
     [
@@ -207,14 +208,24 @@ const customRows = (request: GuestCopyCustomRequest) => [
   ),
 ];
 
+const recipientRows = (order: RecipientDataCopy['orders'][number]) =>
+  rows(
+    ['เลขคำสั่งซื้อ', order.saleOrderCode],
+    ['สั่งเมื่อ', formatThaiDateTime(order.createdAt)],
+    ['วิธีรับ', say(STORE_ORDER_METHOD_LABELS, order.fulfillmentMethod)],
+    ...recipient(order),
+    ['สินค้า', lines(order.items)],
+  );
+
 /**
- * A Guest order's data as staff read it out over the phone, in the order the customer would ask. Left out on
+ * An order's data as staff read it out over the phone, in the order the customer would ask. Left out on
  * purpose: `formatVersion`, `issuedAt`, a Custom request's `updatedAt`, a parcel's `createdAt`, when a payment
- * that went through was started, `linkedToAccountAt` (always null for a Guest), the fonts, colours, positions,
- * file types and sizes of a design, and the order and request codes repeated on a tax invoice, a cancellation
- * (with its `kind`) and a refund: one order's copy, whose codes are read out first.
+ * that went through was started, the fonts, colours, positions, file types and sizes of a design, and the order
+ * and request codes repeated on a tax invoice, a cancellation (with its `kind`) and a refund: one order's copy,
+ * whose codes are read out first.
  */
-export function guestCopySections(copy: GuestDataCopy): CopySection[] {
+export function guestCopySections(copy: GuestDataCopy | RecipientDataCopy): CopySection[] {
+  if (copy.scope === 'recipient') return [{ title: 'ผู้รับและสินค้า', groups: copy.orders.map(recipientRows) }];
   const { orders } = copy;
   return [
     ...(orders.length ? [{ title: 'คำสั่งซื้อ', groups: orders.map(orderRows) }] : []),

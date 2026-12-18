@@ -18,15 +18,19 @@ export interface DataRequest {
   status: DataRequestStatus;
   /** A member's request. The email is null once the account is deleted. */
   member: { email: string | null; accountDeleted: boolean } | null;
-  /** A Guest's request, which is about one order. */
+  /** The request of a Guest, or of someone who deleted the account: it is about one order. */
   order: {
     saleOrderCode: string | null;
     customRequestCode: string | null;
-    /** The phone the Guest ordered with; only on one open request, null once the order is not a Guest's. */
+    /** The number to call back; only on one open request, null once an account in use owns the order. */
     phone?: string | null;
+    /** Whose number it is. The recipient may not be the one who ordered. */
+    phoneOf?: 'orderer' | 'recipient' | null;
+    /** The order's owner deleted the account; only on one request. */
+    ownerDeleted?: boolean;
   } | null;
   receivedAt: string;
-  /** When the link should be sent, or the Guest called back. */
+  /** When the link should be sent, or the customer called back. */
   firstStepDueAt: string;
   dueAt: string;
   overdue: boolean;
@@ -76,7 +80,7 @@ export interface CloseDataRequestDto {
   reason?: string;
 }
 
-// What a Guest's order holds, as PersonalDataCopyService.issueGuestOrder() answers it.
+// What an order holds, as PersonalDataCopyService.issueGuestOrder() answers it.
 
 interface CopyAddress {
   recipientName?: string | null;
@@ -104,6 +108,7 @@ export interface GuestCopyOrder extends CopyAddress {
   fulfillmentMethod: 'delivery' | 'pickup';
   createdAt: string;
   guestPhone: string | null;
+  linkedToAccountAt: string | null;
   subtotal: number;
   shippingFee: number;
   total: number;
@@ -174,7 +179,19 @@ export interface GuestCopyCustomRequest extends CopyAddress {
   payments: { kind: string; amount: number; recordedAt: string }[];
 }
 
+/** What a call to the recipient's number opens: no price, payment or parcel (TASK-0457 Q1). */
+export interface RecipientDataCopy {
+  scope: 'recipient';
+  orders: (CopyAddress & {
+    saleOrderCode: string;
+    fulfillmentMethod: GuestCopyOrder['fulfillmentMethod'];
+    createdAt: string;
+    items: CopyLine[];
+  })[];
+}
+
 export interface GuestDataCopy {
+  scope: 'full';
   issuedAt: string;
   orders: GuestCopyOrder[];
   customRequests: GuestCopyCustomRequest[];

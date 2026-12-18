@@ -5,7 +5,7 @@ import { isAxiosError } from 'axios';
 import DateField, { type DatePreset } from '@/components/DateField';
 import Modal from '@/components/Modal';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { earliestReceivedDate, receivedAtOf } from '@/lib/data-request';
+import { DATA_REQUEST_SUBJECT_LABELS, earliestReceivedDate, receivedAtOf } from '@/lib/data-request';
 import { todayLocalIso } from '@/lib/date-format';
 import DataRequestModel from '@/models/data-request';
 import type { DataRequestKind, DataRequestSubject } from '@/types/data-request';
@@ -27,7 +27,7 @@ const NOTES: Record<DataRequestSubject, Record<DataRequestKind, string>> = {
   },
   guest: {
     deletion: 'ร้านต้องเก็บข้อมูลคำสั่งซื้ออย่างน้อย 5 ปี จึงยังลบให้ไม่ได้ รับคำขอไว้เพื่อแจ้งผลกับลูกค้า',
-    copy: 'ต้องโทรกลับเบอร์ผู้สั่งก่อน จึงเปิดข้อมูลอ่านให้ลูกค้าฟังได้',
+    copy: 'ต้องโทรกลับก่อน จึงเปิดข้อมูลอ่านให้ลูกค้าฟังได้',
   },
 };
 
@@ -111,7 +111,7 @@ export default function CreateDialog({ onClose, onCreated }: CreateDialogProps) 
     label: string,
     value: string,
     change: (value: string) => void,
-    input: { type?: string; inputMode?: 'tel'; maxLength: number },
+    { help, ...input }: { type?: string; inputMode?: 'tel'; maxLength: number; help?: string },
   ) => (
     <div className="ka-field" data-invalid={errors[field] ? true : undefined}>
       <label htmlFor={`${id}-${field}`} className="ka-label">
@@ -125,9 +125,16 @@ export default function CreateDialog({ onClose, onCreated }: CreateDialogProps) 
         value={value}
         disabled={saving}
         aria-invalid={errors[field] ? true : undefined}
-        aria-describedby={errors[field] ? `${id}-${field}-error` : undefined}
+        aria-describedby={
+          [help && `${id}-${field}-help`, errors[field] && `${id}-${field}-error`].filter(Boolean).join(' ') || undefined
+        }
         onChange={(event) => edit(field, () => change(event.target.value))}
       />
+      {help && (
+        <span id={`${id}-${field}-help`} className="ka-help">
+          {help}
+        </span>
+      )}
       {errors[field] && (
         <span id={`${id}-${field}-error`} className="ka-error" role="alert">
           {errors[field]}
@@ -188,8 +195,8 @@ export default function CreateDialog({ onClose, onCreated }: CreateDialogProps) 
     >
       <form id={`${id}-form`} className="ka-dr-form" noValidate onSubmit={(event) => void save(event)}>
         {choice('ลูกค้า', subject, setSubject, [
-          { value: 'member', label: 'สมาชิก' },
-          { value: 'guest', label: 'Guest' },
+          { value: 'member', label: DATA_REQUEST_SUBJECT_LABELS.member },
+          { value: 'guest', label: DATA_REQUEST_SUBJECT_LABELS.guest },
         ])}
         {choice('คำขอ', kind, setKind, [
           { value: 'deletion', label: guest ? 'ลบข้อมูล' : 'ลบบัญชี' },
@@ -198,7 +205,12 @@ export default function CreateDialog({ onClose, onCreated }: CreateDialogProps) 
         {guest ? (
           <>
             {textField('code', 'เลขคำสั่งซื้อ', code, setCode, { maxLength: 255 })}
-            {textField('phone', 'เบอร์โทรของผู้สั่ง', phone, setPhone, { type: 'tel', inputMode: 'tel', maxLength: 30 })}
+            {textField('phone', 'เบอร์โทรของผู้สั่ง', phone, setPhone, {
+              type: 'tel',
+              inputMode: 'tel',
+              maxLength: 30,
+              help: 'ลบบัญชีแล้วแต่ค้นไม่พบ ให้ลองเบอร์ผู้รับ',
+            })}
           </>
         ) : (
           textField('email', 'อีเมลของบัญชี', email, setEmail, { type: 'email', maxLength: 254 })

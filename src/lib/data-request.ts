@@ -30,12 +30,13 @@ export const DATA_REQUEST_KIND_LABELS: Record<DataRequestKind, string> = {
   copy: 'สำเนาข้อมูล',
 };
 
+/** `guest` is every request about an order: a Guest's, or of someone who deleted the account. */
 export const DATA_REQUEST_SUBJECT_LABELS: Record<DataRequestSubject, string> = {
   member: 'สมาชิก',
-  guest: 'Guest',
+  guest: 'Guest / ลบบัญชีแล้ว',
 };
 
-/** A member has an account to delete; a Guest has only an order. */
+/** A member has an account to delete; the others have only an order. */
 export function dataRequestKindLabel(request: Pick<DataRequest, 'kind' | 'member'>): string {
   return request.kind === 'deletion' && request.member ? 'ลบบัญชี' : DATA_REQUEST_KIND_LABELS[request.kind];
 }

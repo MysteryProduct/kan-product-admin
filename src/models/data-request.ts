@@ -9,6 +9,7 @@ import type {
   DataRequestFilters,
   DataRequestList,
   GuestDataCopy,
+  RecipientDataCopy,
 } from '@/types/data-request';
 
 // Before it mails the link the API may ask the payment provider about a pending charge.
@@ -56,9 +57,9 @@ class DataRequestModel {
     return response.data;
   }
 
-  /** The order's data, to read out to the Guest. Every call is logged with the employee's name. */
-  async openGuestCopy(id: string): Promise<GuestDataCopy> {
-    const response = await axiosInstance.post<GuestDataCopy>(`/data-requests/${id}/guest-copy`);
+  /** The order's data, to read out to the customer. Every call is logged with the employee's name. */
+  async openGuestCopy(id: string): Promise<GuestDataCopy | RecipientDataCopy> {
+    const response = await axiosInstance.post<GuestDataCopy | RecipientDataCopy>(`/data-requests/${id}/guest-copy`);
     return response.data;
   }
 

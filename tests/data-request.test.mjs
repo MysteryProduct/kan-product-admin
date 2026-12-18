@@ -56,7 +56,7 @@ test("every part of a Guest's copy is read out, and an empty part says so", () =
   const copy = {
     issuedAt: when,
     orders: [{
-      ...place, saleOrderCode: 'SO1', status: 'paid', fulfillmentMethod: 'delivery', createdAt: when, guestPhone: '0833333333',
+      ...place, saleOrderCode: 'SO1', status: 'paid', fulfillmentMethod: 'delivery', createdAt: when, guestPhone: '0833333333', linkedToAccountAt: '2026-12-05T03:00:00Z',
       subtotal: 100, shippingFee: 50, total: 150, items: [{ productName: 'แก้ว', quantity: 2, unitPrice: 50, lineTotal: 100 }],
       payments: [{ paidFor: 'order', method: 'card', amount: 150, status: 'successful', cardBrand: 'Visa', cardLastDigits: '4242', createdAt: when, paidAt: when }],
       shippingCharges: [{ reason: 'return', amount: 60, status: 'paid', issuedAt: when, paidAt: when, voidedAt: null }],
@@ -75,10 +75,21 @@ test("every part of a Guest's copy is read out, and an empty part says so", () =
     refunds: [{ kind: 'order', channel: 'manual_transfer', status: 'confirmed', amount: 150, confirmedAmount: 20, createdAt: when, confirmedAt: when, refundAccount: null }],
   };
   const text = JSON.stringify(guestCopySections(copy));
-  for (const word of ['0833333333', '0811111111', 'ที่อยู่ใหม่', 'แก้ว 2 ชิ้น', 'Visa ลงท้าย 4242', '฿60.00', 'คนมารับ', 'ก่อนเปลี่ยนวิธีรับ', 'Kerry T123', 'คนเดิม 0822222222 ที่อยู่เก่า',
+  for (const word of ['0833333333', 'เพิ่มเข้าบัญชีเมื่อ', '0811111111', 'ที่อยู่ใหม่', 'แก้ว 2 ชิ้น', 'Visa ลงท้าย 4242', '฿60.00', 'คนมารับ', 'ก่อนเปลี่ยนวิธีรับ', 'Kerry T123', 'คนเดิม 0822222222 ที่อยู่เก่า',
     'แก้วคืน', 'CU1', 'ผู้สั่งคัสตอม 0844444444', 'หมายเหตุลูกค้า', '"มัดจำ","value":"฿500.00"', 'สี: ดำ', 'ข้อความสกรีน', 'logo.png', '0105500000000', 'สาขา 00001', 'สั่งผิด', 'ตกลง', 'กสิกรไทย ลงท้าย 9876', 'คำสั่งซื้อ คืนเงินสำเร็จ',
     '"ยอดที่คืนแล้ว","value":"฿20.00"', '"ผู้ขอ","value":"ร้าน"', 'ตัดสินเมื่อ', 'เปลี่ยนเมื่อ', 'ตัวละ ฿180.00', '฿450.00'])
     assert.ok(text.includes(word), word);
   const empty = plain(guestCopySections({ ...copy, customRequests: [], taxInvoiceRequests: [], cancellationRequests: [], refunds: [] }));
   assert.deepEqual(empty.find((section) => section.title === 'ใบกำกับภาษี').groups, []);
+});
+
+test("a call to the recipient's number reads out the recipient and the goods only (TASK-0457 Q1)", () => {
+  const sections = plain(guestCopySections({
+    scope: 'recipient',
+    orders: [{ saleOrderCode: 'SO1', fulfillmentMethod: 'delivery', createdAt: '2026-12-01T03:00:00Z', recipientName: 'ผู้รับ', recipientPhone: '0811111111',
+      addressLine1: '9 ถนนทดสอบ', items: [{ productName: 'แก้ว', quantity: 2 }] }],
+  }));
+  assert.deepEqual(sections.map(({ title }) => title), ['ผู้รับและสินค้า']);
+  assert.deepEqual(sections[0].groups[0].map(({ label }) => label), ['เลขคำสั่งซื้อ', 'สั่งเมื่อ', 'วิธีรับ', 'ผู้รับ', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'สินค้า']);
+  assert.equal(sections[0].groups[0].at(-1).value, 'แก้ว 2 ชิ้น');
 });

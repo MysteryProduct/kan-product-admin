@@ -1,14 +1,14 @@
 import type { Ref } from 'react';
 import { guestCopySections } from '@/lib/guest-copy';
-import type { GuestDataCopy } from '@/types/data-request';
+import type { GuestDataCopy, RecipientDataCopy } from '@/types/data-request';
 
 interface GuestDataProps {
-  copy: GuestDataCopy;
+  copy: GuestDataCopy | RecipientDataCopy;
   headingRef: Ref<HTMLHeadingElement>;
   onHide: () => void;
 }
 
-/** One Guest order's data, for staff to read out while the customer is on the phone. */
+/** One order's data, for staff to read out while the customer is on the phone. */
 export default function GuestData({ copy, headingRef, onHide }: GuestDataProps) {
   return (
     <section className="ka-sf-card ka-sf-card--clip">
