@@ -139,6 +139,9 @@
     "type_code": "string",
     "type_name": "string"
   },
+  "POST /custom-request/:id/finish-date": {
+    "finish_date": "string"
+  },
   "POST /custom-request/:id/job-order": {
     "employee_id": "string",
     "revision": "number",
@@ -152,6 +155,7 @@
     "template_revision": "number"
   },
   "POST /custom-request/:id/review/approve": {
+    "finish_date": "string",
     "revision": "number"
   },
   "POST /custom-request/:id/review/needs-changes": {
