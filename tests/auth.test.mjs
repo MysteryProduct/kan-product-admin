@@ -329,3 +329,19 @@ test('settings updates reject missing response data instead of reporting false s
     /ไม่ได้ส่งข้อมูล/,
   );
 });
+
+test('TASK-0466: a 401 for the old token while its replacement is on the way does not sign out', async () => {
+  const env = browserEnvironment();
+  env.cookies.set('token', 'current-session');
+  const client = env.load('src/lib/axios.ts').default;
+  const { tokenChange } = env.load('src/lib/auth-storage.ts');
+  const call = () => assert.rejects(client.get('/product', { adapter: rejectedResponse(401, {}) }));
+  tokenChange.pending = true;
+  await call();
+  assert.equal(env.cookies.get('token'), 'current-session');
+  assert.deepEqual(env.redirects, []);
+  tokenChange.pending = false;
+  await call();
+  assert.equal(env.cookies.get('token'), undefined);
+  assert.deepEqual(env.redirects, ['/login']);
+});

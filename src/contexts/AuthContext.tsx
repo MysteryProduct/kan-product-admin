@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
+import axios from 'axios';
 import Cookies from 'js-cookie';
 import AuthModel from '@/models/auth-model';
 import type { AuthResponse } from '@/types/auth';
@@ -21,6 +22,7 @@ import {
   readCachedEmployee,
   storeEmployee,
   storeSession,
+  tokenChange,
   SESSION_EXPIRED_EVENT,
   PERMISSIONS_REFRESH_EVENT,
 } from '@/lib/auth-storage';
@@ -126,11 +128,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     change: () => Promise<{ access_token: string }>,
   ) => {
     if (!user) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
-    const { access_token } = await change();
-    // The old token is already dead; keep the new one before anything else sends a request. A late
-    // 401 for a request made with the old token is ignored by the Axios client because its token
-    // no longer matches the cookie.
-    storeSession(access_token, user);
+    // The old token dies before the answer arrives. A 401 for a request made with it is ignored by
+    // the Axios client until then, and afterwards because it no longer matches the cookie.
+    tokenChange.pending = true;
+    try {
+      const { access_token } = await change();
+      storeSession(access_token, user);
+    } catch (error) {
+      tokenChange.pending = false;
+      // This session itself was over: the status check signs out as usual.
+      if (axios.isAxiosError(error) && error.response?.status === 401) await refreshSession();
+      throw error;
+    }
+    tokenChange.pending = false;
     await refreshSession();
   };
 

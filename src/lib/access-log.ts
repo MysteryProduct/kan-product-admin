@@ -20,6 +20,10 @@ const EVENT_LABELS: Record<AccessLogType, Record<string, string>> = {
     disabled: 'ปิดใช้งาน',
     enabled: 'เปิดใช้งาน',
     second_factor_reset: 'รีเซ็ตยืนยันตัวตนสองขั้น',
+    second_factor_enabled: 'ตั้งค่ายืนยันตัวตนสองขั้น',
+    second_factor_changed: 'เปลี่ยนเครื่องยืนยันตัวตน',
+    second_factor_disabled: 'ล้างการยืนยันตัวตนสองขั้น',
+    recovery_codes_renewed: 'สร้างรหัสสำรองใหม่',
   },
 };
 

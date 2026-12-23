@@ -92,6 +92,12 @@ export default function CodeField({ kind, value, onChange, error = null, pending
             autoComplete="one-time-code"
             onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, DIGITS))}
             onSelect={(event) => followSelection(event.currentTarget)}
+            // The boxes are full: a click means another code, which would not fit after this one.
+            // After the browser's own click, which drops a selection that is already there.
+            onClick={(event) => {
+              const field = event.currentTarget;
+              if (value.length === DIGITS) requestAnimationFrame(() => field.select());
+            }}
           />
         </div>
       ) : (

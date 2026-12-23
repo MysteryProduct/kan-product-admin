@@ -45,6 +45,7 @@ export default function LoginPage() {
   const [error, setError] = useState<FormError | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const entered = useRef(false);
   const passwordInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { openSession } = useAuth();
@@ -72,13 +73,18 @@ export default function LoginPage() {
       if (step.name !== 'password' && mustStartAgain(failure)) setStep({ name: 'password' });
       setError({ text: failure instanceof Error ? failure.message : 'เข้าสู่ระบบไม่สำเร็จ' });
     } finally {
-      busy.current = false;
-      setPending(false);
+      // Signed in: the form stays on screen until the next page draws, and must not send again.
+      if (!entered.current) {
+        busy.current = false;
+        setPending(false);
+      }
     }
   };
 
   const enter = (session: AuthResponse) => {
+    if (entered.current) return;
     openSession(session);
+    entered.current = true;
     if (session.recovery_codes_left !== undefined) {
       toast({ message: `เหลือรหัสสำรอง ${session.recovery_codes_left} รหัส`, tone: 'info' });
     }

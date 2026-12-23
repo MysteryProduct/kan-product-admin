@@ -52,6 +52,8 @@ export default function SidebarUser() {
       />
       {secondFactorOpen && (
         <SecondFactorModal
+          // Another tab may have signed in as someone else: nothing of the first account stays open.
+          key={user?.employee_id}
           onClose={() => setSecondFactorOpen(false)}
           onChanged={() => {
             setSecondFactorOpen(false);

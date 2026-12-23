@@ -8,7 +8,7 @@ import sourceLoader from './load-source.mjs';
 const jsx = (type, props) => ({ type, props: props ?? {} });
 const refused = (status, message) => Object.assign(new Error(message), { isAxiosError: true, response: { status } });
 
-function mount(file, { api = {}, auth = {}, props = {} } = {}) {
+function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks = {}, globals = {} } = {}) {
   const state = [], ran = [], toasts = [], pushed = [];
   let at = 0, effectAt = 0;
   const react = {
@@ -18,6 +18,8 @@ function mount(file, { api = {}, auth = {}, props = {} } = {}) {
       return [state[i], (next) => { state[i] = typeof next === 'function' ? next(state[i]) : next; }];
     },
     useRef: (current) => (state[at++] ??= { current }),
+    useId: () => 'id',
+    createContext: () => ({ Provider: 'Provider' }),
     useCallback: (run) => (state[at++] ??= run),
     useEffect: (run) => { if (!ran[effectAt]) { ran[effectAt] = true; run(); } effectAt++; },
   };
@@ -37,12 +39,13 @@ function mount(file, { api = {}, auth = {}, props = {} } = {}) {
     './components/login-steps': { CodeStep: 'CodeStep', ScanStep: 'ScanStep', RecoveryStep: 'RecoveryStep' },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { employee_username: 'worker' }, ...auth }) },
     '@/models/auth-model': named(class { constructor() { Object.assign(this, api); } }),
-  }, { Error, requestAnimationFrame: (run) => run() });
-  const Component = load(file).default;
+    ...mocks,
+  }, { Error, requestAnimationFrame: (run) => run(), ...globals });
+  const Component = load(file)[pick];
   const draw = () => { at = 0; effectAt = 0; return Component(props); };
   const one = (type) => find(draw(), (node) => node.type === type)[0]?.props;
   draw();
-  return { draw, one, toasts, pushed };
+  return { draw, one, toasts, pushed, load };
 }
 const typed = (value) => ({ target: { value } });
 const event = { preventDefault() {} };
@@ -184,12 +187,119 @@ test('a new device whose key ran out starts again with the reason; one that is c
 });
 
 test('renewed recovery codes close by Esc or the backdrop never, by the button only once kept', async () => {
-  const page = mount(DIALOG, { api: { getSecondFactor: async () => status, renewRecoveryCodes: async () => ['cccc-dddd'] }, props: { onClose() {} } });
+  let closed = 0;
+  const page = mount(DIALOG, { api: { getSecondFactor: async () => status, renewRecoveryCodes: async () => ['cccc-dddd'] }, props: { onClose: () => { closed++; } } });
   await identify(page, 'สร้างชุดใหม่');
   const { closeOnEscape, closeOnBackdrop } = page.one('Modal');
   assert.deepEqual([closeOnEscape, closeOnBackdrop], [false, false]);
   const done = () => find(within(page), (node) => node.type === 'button' && text(node) === 'เสร็จ')[0].props.disabled;
   assert.equal(done(), true);
+  // The × says what is missing instead of throwing the codes away.
+  page.one('Modal').onClose();
+  assert.equal(closed, 0);
+  assert.match(text(find(within(page), (node) => node.props.role === 'alert')[0]), /เก็บรหัสก่อน/);
   find(within(page), (node) => node.type === 'RecoveryCodes')[0].props.onKept(true);
   assert.equal(done(), false);
+  page.one('Modal').onClose();
+  assert.equal(closed, 1);
+});
+
+test('a code is sent once, while it is checked and after it opened the session; the password does not stay', async () => {
+  let answer, sent = 0;
+  const page = mount('src/app/login/page.tsx', {
+    api: {
+      getLogin: async () => ({ next_step: 'verify', step_token: 'step' }),
+      verifySecondStep: () => { sent++; return new Promise((done) => { answer = done; }); },
+    },
+    auth: { openSession() {} },
+  });
+  const password = () => find(page.draw(), (node) => node.props.type === 'password')[0].props;
+  password().onChange(typed('pw'));
+  assert.equal(password().value, 'pw');
+  await signIn(page);
+  page.one('CodeStep').onSubmit('111111');
+  page.one('CodeStep').onSubmit('111111');
+  answer({ access_token: 'token' });
+  await settle();
+  page.one('CodeStep').onSubmit('111111');
+  assert.equal(sent, 1);
+  assert.equal(page.one('CodeStep').pending, true);
+  page.one('CodeStep').onBack();
+  assert.equal(password().value, '');
+});
+
+test('the account dialog sends once and cannot be closed while it waits', async () => {
+  let answer, sent = 0, closed = 0;
+  const page = mount(DIALOG, {
+    api: { getSecondFactor: async () => status, clearSecondFactor: () => { sent++; return new Promise((done) => { answer = done; }); } },
+    props: { onClose: () => { closed++; }, onCleared() {} },
+  });
+  await identify(page, 'ล้าง');
+  await submit(page);
+  page.one('Modal').onClose();
+  assert.deepEqual([sent, closed, page.one('Modal').closeOnEscape], [1, 0, false]);
+  answer();
+  await settle();
+});
+
+const STEPS = 'src/app/login/components/login-steps.tsx';
+
+test('the code step checks the code before sending it, for the app and for a recovery code', () => {
+  const sent = [], errors = [];
+  const page = mount(STEPS, { pick: 'CodeStep', props: { recovery: true, onSubmit: (code) => sent.push(code), onError: (error) => errors.push(error?.text ?? null) } });
+  const code = () => find(page.draw(), (node) => typeof node.type === 'function' && 'kind' in node.props)[0].props;
+  const send = (value) => { code().onChange(value); page.one('form').onSubmit(event); };
+  send('123');
+  send('123456');
+  press(page.draw(), 'ใช้รหัสสำรอง');
+  assert.deepEqual([code().kind, code().value], ['recovery', '']);
+  send('aaaa');
+  send('aaaa-bbbb');
+  assert.deepEqual(sent, ['123456', 'aaaa-bbbb']);
+  assert.deepEqual(errors, ['กรอกตัวเลข 6 หลักจากแอป', null, 'กรอกรหัสสำรอง 8 ตัว']);
+});
+
+test('the way in after the recovery codes opens only once they are marked as kept', () => {
+  const page = mount(STEPS, { pick: 'RecoveryStep', props: { codes: ['aaaa-bbbb'], username: 'worker' } });
+  assert.equal(page.one('button').disabled, true);
+  page.one('RecoveryCodes').onKept(true);
+  assert.equal(page.one('button').disabled, false);
+});
+
+test('a click on six filled boxes selects them, so the next code replaces the old one', () => {
+  const clicked = (value) => {
+    let selected = 0;
+    mount('src/components/second-factor/CodeField.tsx', { props: { kind: 'app', value, onChange() {} } })
+      .one('input').onClick({ currentTarget: { select: () => { selected++; } } });
+    return selected;
+  };
+  assert.deepEqual([clicked('123456'), clicked('123')], [1, 0]);
+});
+
+test('a new device keeps this session: the new token is stored, and a late 401 in between does not sign out', async () => {
+  const cookies = new Map([['token', 'old'], ['user', JSON.stringify({ employee_id: '1', employee_username: 'worker' })]]);
+  let answer;
+  const page = mount('src/contexts/AuthContext.tsx', {
+    pick: 'AuthProvider',
+    api: {
+      getStatus: async () => ({ status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } }),
+      confirmAuthenticatorChange: () => new Promise((done, fail) => { answer = { done, fail }; }),
+    },
+    mocks: { 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
+    globals: { window: { addEventListener() {}, removeEventListener() {} }, localStorage: { removeItem() {} } },
+  });
+  await settle();
+  const { tokenChange } = page.load('src/lib/auth-storage.ts');
+  const change = () => page.one('Provider').value.confirmAuthenticatorChange('123456');
+
+  const refusal = assert.rejects(change());
+  answer.fail(refused(400, 'รหัสไม่ถูกต้อง'));
+  await refusal;
+  assert.deepEqual([cookies.get('token'), tokenChange.pending], ['old', false]);
+
+  const changed = change();
+  assert.equal(tokenChange.pending, true);
+  answer.done({ access_token: 'new' });
+  await changed;
+  assert.deepEqual([cookies.get('token'), tokenChange.pending], ['new', false]);
 });

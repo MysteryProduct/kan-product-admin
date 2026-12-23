@@ -301,7 +301,20 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
       title: 'เก็บรหัสสำรองชุดใหม่',
       description: 'รหัสชุดเดิมใช้ไม่ได้แล้ว และชุดนี้จะไม่แสดงอีก',
       size: 'standard',
-      body: <RecoveryCodes codes={view.codes} username={user?.employee_username ?? ''} kept={kept} onKept={setKept} />,
+      body: (
+        <>
+          <RecoveryCodes
+            codes={view.codes}
+            username={user?.employee_username ?? ''}
+            kept={kept}
+            onKept={(next) => {
+              setKept(next);
+              setFormError(null);
+            }}
+          />
+          {formError && <p role="alert" className="ka-error">{formError}</p>}
+        </>
+      ),
       footer: (
         <button type="button" disabled={!kept} onClick={onClose} className="ka-btn ka-btn--primary min-h-11">
           เสร็จ
@@ -317,7 +330,9 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
     <Modal
       isOpen
       onClose={() => {
-        if (!pending) onClose();
+        if (pending) return;
+        if (view.name === 'codes' && !kept) setFormError('เก็บรหัสก่อน แล้วเลือก "เก็บรหัสไว้แล้ว"');
+        else onClose();
       }}
       closeOnBackdrop={slipCloses}
       closeOnEscape={view.name !== 'codes' && !pending}

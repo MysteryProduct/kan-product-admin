@@ -209,15 +209,16 @@ export default function EmployeesPage() {
   const rowMenu = (row: Employee): RowMenuItem[] => {
     const disabled = !!row.employee_disabled_at;
     const isOwn = row.employee_id === user?.employee_id;
+    const items: RowMenuItem[] = [];
+    if (canEdit) items.push({ label: 'แก้ไข', icon: 'edit', onSelect: () => setEmployeeToEdit(row) });
     // Holding someone's account is holding their rights; the API refuses it too (TASK-0428).
-    const mayControl = isOwn || canAssignLicense;
-    const items: RowMenuItem[] = [{ label: 'แก้ไข', icon: 'edit', onSelect: () => setEmployeeToEdit(row) }];
+    const mayControl = canEdit && (isOwn || canAssignLicense);
     if (mayControl) items.push({ label: 'ตั้งรหัสผ่านใหม่', icon: 'key', onSelect: () => setEmployeeForPassword(row) });
     if (mayControl && disabled) {
       items.push({ label: 'เปิดใช้งาน', icon: 'check', onSelect: () => void setDisabled(row, false) });
     }
     // One's own is changed from the account menu, where the password and a code are asked for.
-    if (mayControl && !isOwn) {
+    if (canAssignLicense && !isOwn) {
       items.push({
         label: 'รีเซ็ตยืนยันตัวตนสองขั้น',
         icon: 'lock',
@@ -310,7 +311,7 @@ export default function EmployeesPage() {
             data={employees?.data || []}
             columns={columns}
             keyField="employee_id"
-            rowActions={canEdit ? { getLabel: (row) => row.employee_username, items: rowMenu } : undefined}
+            rowActions={canEdit || canAssignLicense ? { getLabel: (row) => row.employee_username, items: rowMenu } : undefined}
             loading={loading && !employees}
             className="bg-[var(--bg-surface)]"
             paginationMeta={employees?.meta ?? null}

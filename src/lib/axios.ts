@@ -6,6 +6,7 @@ import {
   clearStoredSession,
   PERMISSIONS_REFRESH_EVENT,
   SESSION_EXPIRED_EVENT,
+  tokenChange,
 } from './auth-storage';
 
 const axiosInstance = axios.create({
@@ -35,7 +36,7 @@ axiosInstance.interceptors.response.use(
         const requestToken = error.config?.headers?.Authorization;
         // A late response from an older session must not log out a new login.
         const isCurrentSession = token && requestToken === `Bearer ${token}`;
-        if (error.response?.status === 401 && isCurrentSession) {
+        if (error.response?.status === 401 && isCurrentSession && !tokenChange.pending) {
           clearStoredSession();
           window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
           if (window.location.pathname !== '/login')

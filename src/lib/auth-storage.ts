@@ -5,6 +5,12 @@ import type { AuthStatus } from '@/types/auth';
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 export const PERMISSIONS_REFRESH_EVENT = 'auth:refresh-permissions';
 
+/**
+ * True while a change that kills this session's token is waiting for its new one: a 401 for the old
+ * token in that gap is not a sign-out.
+ */
+export const tokenChange = { pending: false };
+
 export function publicEmployee(value: unknown): UserType | null {
   if (!value || typeof value !== 'object') return null;
   const employee = value as Record<string, unknown>;

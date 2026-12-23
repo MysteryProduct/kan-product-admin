@@ -94,4 +94,7 @@ test('a two-step reset reads in Thai and says when the server command did it', (
   assert.deepEqual(plain(byAdmin.details), []);
   const byCommand = describeAccessLog(entry('employee', 'second_factor_reset', null, { via: 'server_command' }));
   assert.deepEqual(plain(byCommand.details), ['ทำด้วยคำสั่งบนเซิร์ฟเวอร์']);
+  // What an employee does to their own second step.
+  for (const action of ['second_factor_enabled', 'second_factor_changed', 'second_factor_disabled', 'recovery_codes_renewed'])
+    assert.match(describeAccessLog(entry('employee', action)).event, /[ก-๙]/);
 });

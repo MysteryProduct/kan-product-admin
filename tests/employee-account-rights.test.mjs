@@ -20,7 +20,9 @@ test('TASK-0428: the password of another employee, disable and enable show only 
   const off = '2026-12-01T00:00:00Z';
   for (const [rights, row, expected] of [
     [[], account('other'), null],
-    [['employee_permissions:edit'], account('me'), null],
+    // The reset needs this right alone, as in the API (TASK-0466).
+    [['employee_permissions:edit'], account('me'), []],
+    [['employee_permissions:edit'], account('other'), [RESET]],
     [edit, account('other'), [EDIT]],
     [edit, account('other', off), [EDIT]],
     [both, account('other'), [EDIT, PASSWORD, RESET, DISABLE]],
