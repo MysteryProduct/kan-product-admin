@@ -1,9 +1,9 @@
-import Cookies from 'js-cookie';
+import { readCachedEmployee } from './auth-storage';
 import { scrub } from './log-scrub';
 
 /**
  * TASK-0400 R5: browser errors of Admin reach the server log through the
- * API (`POST /client-errors`, employee token, rate limited per employee),
+ * API (`POST /client-errors`, employee session, rate limited per employee),
  * which writes them as `service: admin` lines. Script errors, unhandled
  * promise rejections and failed API calls (no answer, or 5xx) are sent; at
  * most MAX_REPORTS per page load and each kind of error once. Messages are
@@ -50,9 +50,8 @@ function apiBase(): string {
 /** Sends one report; false when it was not sent (cap, repeat, no session). */
 export function reportClientError(report: ClientReport): boolean {
   if (typeof window === 'undefined' || sent >= MAX_REPORTS) return false;
-  const token = Cookies.get('token');
   // Without a session the API would refuse it; the login page reports nothing.
-  if (!token) return false;
+  if (!readCachedEmployee()) return false;
   const key = `${report.kind}|${report.name}|${report.status ?? ''}|${report.message}`;
   if (seen.has(key)) return false;
   seen.add(key);
@@ -76,8 +75,10 @@ export function reportClientError(report: ClientReport): boolean {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        // Nobody asked for this request, so it does not count as using Admin.
+        'X-Background': '1',
       },
+      credentials: 'include',
       body: JSON.stringify(body),
       keepalive: true,
     }).catch(() => undefined);

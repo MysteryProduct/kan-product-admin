@@ -34,10 +34,8 @@ http
   .createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin === 'http://localhost:3030'
       ? 'http://localhost:3030' : 'http://127.0.0.1:3030');
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Content-Type, Authorization',
-    );
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Background');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader(
       'Access-Control-Allow-Methods',
       'GET, POST, PATCH, DELETE, OPTIONS',
@@ -84,15 +82,21 @@ http
         send(400, { message: 'รหัสไม่ถูกต้องหรือใช้ไปแล้ว รอรหัสใหม่' });
         return;
       }
+      // Not `__Host-`: the fixture runs on http://127.0.0.1, where some browsers refuse Secure.
+      res.setHeader('Set-Cookie', `session=${token}; HttpOnly; SameSite=Strict; Path=/`);
       send(201, {
         data: employee,
-        access_token: token,
         permissions: permissions(),
       });
       return;
     }
+    if (pathname === '/auth/logout') {
+      res.setHeader('Set-Cookie', 'session=; Max-Age=0; Path=/');
+      send(204, {});
+      return;
+    }
     if (
-      req.headers.authorization !== `Bearer ${token}` ||
+      !req.headers.cookie?.includes(`session=${token}`) ||
       statusMode === 'expired'
     ) {
       send(401, { message: 'Unauthorized' });

@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ToastProvider } from "@/components/Toast";
+import SessionExpiredDialog from "@/components/SessionExpiredDialog";
 
 // Self-hosted at build time, as in kan-product-store.
 const notoSansThai = Noto_Sans_Thai({
@@ -33,7 +34,10 @@ export default function RootLayout({
       <body className="antialiased">
         <ThemeProvider>
           <AuthProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              {children}
+              <SessionExpiredDialog />
+            </ToastProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

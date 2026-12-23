@@ -6,10 +6,10 @@ import sourceLoader from './load-source.mjs';
 // TASK-0400 R5/A5 (browser side): what the reporter sends, to where, how
 // often, and that it never sends without a session. Real sources, stubbed
 // window, cookie and fetch; the API side is tested in kan-product-api.
-function environment({ token = 'tok', pathname = '/admin/sale-orders/SO-2612000001' } = {}) {
+function environment({ user = { employee_id: '1', employee_username: 'worker' }, pathname = '/admin/sale-orders/SO-2612000001' } = {}) {
   const posts = [];
   const listeners = {};
-  const cookies = new Map(token ? [['token', token]] : []);
+  const cookies = new Map(user ? [['user', JSON.stringify(user)]] : []);
   const load = sourceLoader(
     { 'js-cookie': { get: (k) => cookies.get(k), set() {}, remove() {} } },
     {
@@ -30,7 +30,7 @@ function environment({ token = 'tok', pathname = '/admin/sale-orders/SO-26120000
 
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl';
 
-test('a script error is sent once, as a route template, scrubbed, with the token', () => {
+test('a script error is sent once, as a route template, scrubbed, on the session cookie and not as use of Admin', () => {
   const env = environment();
   const reporter = env.load('src/lib/error-reporter.ts');
   reporter.installErrorReporter();
@@ -40,7 +40,7 @@ test('a script error is sent once, as a route template, scrubbed, with the token
   assert.equal(env.posts.length, 1);
   const [{ url, init, body }] = env.posts;
   assert.equal(url, 'http://localhost:3003/client-errors');
-  assert.equal(init.headers.Authorization, 'Bearer tok');
+  assert.deepEqual([init.credentials, init.headers['X-Background'], init.headers.Authorization], ['include', '1', undefined]);
   assert.equal(body.kind, 'error');
   assert.equal(body.route, '/admin/sale-orders/:id');
   assert.equal(body.name, 'TypeError');
@@ -58,7 +58,7 @@ test('stops after the per-page cap', () => {
 });
 
 test('sends nothing without a session', () => {
-  const env = environment({ token: null, pathname: '/login' });
+  const env = environment({ user: null, pathname: '/login' });
   const reporter = env.load('src/lib/error-reporter.ts');
   assert.equal(reporter.reportClientError({ kind: 'error', name: 'Error', message: 'x' }), false);
   assert.equal(env.posts.length, 0);

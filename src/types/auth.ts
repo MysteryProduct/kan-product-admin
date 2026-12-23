@@ -26,7 +26,6 @@ export interface OwnerProof {
 
 export interface AuthResponse {
   data: UserType;
-  access_token: string;
   permissions: PermissionItem[];
   /** Shown once, when the app has just been set up. */
   recovery_codes?: string[];
