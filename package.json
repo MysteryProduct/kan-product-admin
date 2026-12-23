@@ -13,9 +13,9 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "js-cookie": "^3.0.5",
-    "next": "16.4.6",
+    "next": "16.5.2",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "three": "0.186.1"
@@ -29,11 +29,11 @@
     "@types/three": "0.186.0",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.6",
+    "eslint-config-next": "16.5.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   }
 }
