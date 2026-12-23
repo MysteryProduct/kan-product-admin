@@ -70,8 +70,8 @@ test('report-only blocks nothing but framing', async () => {
 
 test('every page has a policy, one that does not exist included', () => {
   const covers = (path) => new RegExp(`^${config.matcher}$`).test(path);
-  for (const path of ['/', '/login', '/admin/manual', '/nothing-here', '/_next/other']) assert.ok(covers(path), path);
-  for (const path of ['/_next/static/a.js', '/_next/image', '/manual/a.webp']) assert.ok(!covers(path), path);
+  for (const path of ['/', '/login', '/admin/manual', '/nothing-here', '/_next/other', '/_next/imagefoo', '/manual/none']) assert.ok(covers(path), path);
+  for (const path of ['/_next/static/a.js', '/_next/image']) assert.ok(!covers(path), path);
 });
 
 test('data and pictures come from the API and nowhere else outside', async () => {
@@ -80,6 +80,7 @@ test('data and pictures come from the API and nowhere else outside', async () =>
   assert.deepEqual([...new Set(outside)], ['http://localhost:3003']);
   assert.match(directive(policy, 'connect-src'), /http:\/\/localhost:3003/);
   assert.match(directive(policy, 'img-src'), /http:\/\/localhost:3003/);
+  assert.equal(directive(policy, 'media-src'), `media-src 'self' blob: http://localhost:3003`);
 });
 
 test('pages are rendered per request, or their scripts would have no nonce', () => {

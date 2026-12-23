@@ -16,6 +16,8 @@ function policy(nonce: string, development: boolean): string {
       (development ? ` 'unsafe-eval'` : ''),
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' blob: data: ${API}`,
+    // Product videos, before and after they are saved.
+    `media-src 'self' blob: ${API}`,
     // blob: is for three.js, which reads a model's own textures that way.
     `connect-src 'self' blob: ${API}` + (development ? ' ws:' : ''),
     `frame-src 'none'`,
