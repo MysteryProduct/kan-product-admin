@@ -501,10 +501,11 @@ test('TASK-0467: signing out that failed is said, and stays on the page', async 
   assert.deepEqual(card.pushed, []);
 });
 
-test('TASK-0467: every page has the cover, inside the providers it reads', () => {
+test('TASK-0467: every page has the cover, inside the providers it reads', async () => {
   const named = (name) => ({ __esModule: true, default: name });
   const layout = mount('src/app/layout.tsx', {
     mocks: {
+      'next/server': { connection: async () => {} },
       'next/font/google': { Geist_Mono: () => ({}), Noto_Sans_Thai: () => ({}) },
       './globals.css': {},
       '@/contexts/AuthContext': { AuthProvider: 'AuthProvider' },
@@ -513,7 +514,7 @@ test('TASK-0467: every page has the cover, inside the providers it reads', () =>
       '@/components/SessionExpiredDialog': named('Cover'),
     },
   });
-  const auth = find(layout.draw(), (node) => node.type === 'AuthProvider')[0];
+  const auth = find(await layout.draw(), (node) => node.type === 'AuthProvider')[0];
   assert.equal(find(auth, (node) => node.type === 'Cover').length, 1);
 });
 
