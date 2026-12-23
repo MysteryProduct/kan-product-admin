@@ -23,6 +23,7 @@ export type CustomPaymentInfo = {
 };
 
 type Info = {
+  customRequestId?: string;
   code: string;
   status: string;
   depositRequired: number;
@@ -71,6 +72,7 @@ export default function CustomPayment({
   const allowed =
     can("sale_orders", "approve") && can("payment_receipts", "add");
   const canSend = can("store_fulfillment", "add");
+  const canReview = can("job_orders", "view");
   const [info, setInfo] = useState<Info | null>(null);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [account, setAccount] = useState("");
@@ -394,7 +396,7 @@ export default function CustomPayment({
             </dl>
             {held && open && (
               <p className="m-0 text-sm text-[var(--warning)]">
-                รอผลคำขอยกเลิกก่อน ระหว่างรอระบบไม่ให้รับชำระหรือส่งเข้าหน้าจัดส่ง
+                หยุดรอผลยกเลิก
               </p>
             )}
             {info.depositPaid &&
@@ -426,6 +428,14 @@ export default function CustomPayment({
             )}
             {!inSlot && action}
             <div className="ka-so-cpay__links">
+              {/* TASK-0459: once production starts the request leaves the review queue; this still reaches its finish date. */}
+              {info.customRequestId && info.depositPaid && canReview && (
+                <Link
+                  href={`/admin/custom-review?id=${encodeURIComponent(info.customRequestId)}`}
+                >
+                  ดูคำขอ
+                </Link>
+              )}
               {info.jobOrderId && (
                 <Link
                   href={`/admin/job-orders?jobId=${encodeURIComponent(info.jobOrderId)}`}

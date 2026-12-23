@@ -233,7 +233,7 @@ export default function SaleOrderDetail({ saleOrder: order, onChanged, openRetur
     index !== customAt
       ? undefined
       : held
-        ? 'หยุดรอผลคำขอยกเลิก'
+        ? 'หยุดรอผลยกเลิก'
         : index === 3 && customInfo && customInfo.outstanding <= 0
           ? 'ชำระครบแล้ว'
           : undefined;

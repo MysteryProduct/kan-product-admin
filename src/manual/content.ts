@@ -2,6 +2,8 @@ import bankAccountCreate from './articles/bank-account-create';
 import categoryCreate from './articles/category-create';
 import colorCreate from './articles/color-create';
 import customAfterProduction from './articles/custom-after-production';
+import customApprove from './articles/custom-approve';
+import customCancel from './articles/custom-cancel';
 import dataRequestGuest from './articles/data-request-guest';
 import dataRequestMember from './articles/data-request-member';
 import dataRequestReject from './articles/data-request-reject';
@@ -39,6 +41,7 @@ export const articles: ManualArticle[] = [
   saleOrderApprove,
   saleOrderReturn,
   saleOrderCancel,
+  customCancel,
   saleOrderStatus,
   readyGoods,
   receivePayment,
@@ -53,6 +56,7 @@ export const articles: ManualArticle[] = [
   dataRequestMember,
   dataRequestGuest,
   dataRequestReject,
+  customApprove,
   customAfterProduction,
   productCreate,
   stockView,

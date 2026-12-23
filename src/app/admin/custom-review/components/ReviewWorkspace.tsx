@@ -24,6 +24,7 @@ import {
 import type { ReviewDetail } from '@/types/custom-review';
 import GlbOpener from './GlbOpener';
 import ApproveDialog from './ApproveDialog';
+import FinishDate, { type FinishDateResult } from './FinishDate';
 import JobPanel, { type JobAct } from './JobPanel';
 
 export type ReviewAct = 'received' | 'needs_changes' | 'approved';
@@ -59,6 +60,7 @@ export default function ReviewWorkspace({
   conflict,
   onAct,
   onJob,
+  onMoveFinishDate,
   onRecipeRefreshed,
   onReload,
   onClearConflict,
@@ -70,7 +72,9 @@ export default function ReviewWorkspace({
   busy: ReviewAct | null;
   jobBusy: JobAct | null;
   conflict: string | null;
-  onAct: (act: ReviewAct, reason?: string) => Promise<boolean>;
+  /** `text` is the reason for needs_changes and the finish date (YYYY-MM-DD) for approved. */
+  onAct: (act: ReviewAct, text?: string) => Promise<boolean>;
+  onMoveFinishDate: (date: string) => Promise<FinishDateResult>;
   onJob: (act: JobAct, reason?: string) => Promise<boolean>;
   onRecipeRefreshed: (next: ReviewDetail) => void;
   onReload: () => void;
@@ -100,6 +104,15 @@ export default function ReviewWorkspace({
   // Approved stays true after production starts (in_production … shipped keep approved_revision): no 7-day warning or ticks then (D4).
   // A request back in the queue (a later revision under review) is reviewed again, whatever an earlier revision got.
   const approved = status === 'approved_for_production' || (!queued && detail.approvedRevision !== null);
+  const finishDate = (
+    <FinishDate
+      key={detail.requestId}
+      detail={detail}
+      canMove={can.approve}
+      onMove={onMoveFinishDate}
+      onReload={onReload}
+    />
+  );
   const base = fileBase(detail);
   const done = reviewing ? ticks.filter(Boolean).length : 0;
   const originals = detail.items.flatMap(originalRows);
@@ -415,7 +428,11 @@ export default function ReviewWorkspace({
         {detail.hasJobOrder && !approved ? (
           <p className="ka-cr-note"><WarnIcon /><span>คำขอนี้มีใบผลิตแล้ว บันทึกผลตรวจไม่ได้</span></p>
         ) : !queued ? (
-          <p className="ka-cr-note"><WarnIcon /><span>คำขอนี้{statusText} จึงไม่อยู่ในขั้นตรวจไฟล์</span></p>
+          <>
+            <p className="ka-cr-note"><WarnIcon /><span>คำขอนี้{statusText} จึงไม่อยู่ในขั้นตรวจไฟล์</span></p>
+            {/* TASK-0459: the date can still move while the goods are being made. */}
+            {approved && finishDate}
+          </>
         ) : status === 'awaiting_line_files' ? (
           <>
             {/* TASK-0395: each bar text is its own one-line block; the buttons drop below when they do not fit beside it. */}
@@ -469,6 +486,7 @@ export default function ReviewWorkspace({
                 )}
               </div>
             </div>
+            {finishDate}
             <JobPanel
               detail={detail}
               canCreate={can.createJob}
@@ -563,14 +581,15 @@ export default function ReviewWorkspace({
 
       {reviewing && can.approve && (
         <ApproveDialog
+          key={`${detail.requestId}-${detail.revision}`}
           detail={detail}
           originals={originals.length}
           open={dialog}
           pending={busy === 'approved'}
           conflict={conflict}
           onClose={() => setDialog(false)}
-          onApprove={async () => {
-            if (await onAct('approved')) setDialog(false);
+          onApprove={async (finishDate) => {
+            if (await onAct('approved', finishDate)) setDialog(false);
           }}
           onReload={() => {
             setDialog(false);

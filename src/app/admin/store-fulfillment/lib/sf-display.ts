@@ -94,7 +94,9 @@ function allSent(order: Pick<StoreOrderWithParcels, 'items' | 'parcels'>): boole
 }
 
 /** The delivery work box's heading (D6 ก). */
-export function deliveryWorkTitle(order: Pick<StoreOrderWithParcels, 'items' | 'parcels'>): string {
+export function deliveryWorkTitle(order: Pick<StoreOrderWithParcels, 'items' | 'parcels' | 'custom'>): string {
+  // TASK-0459: a Custom order's request to cancel holds sending until it is decided.
+  if (order.custom?.cancellationStatus === 'pending') return 'พักส่ง รอผลยกเลิก';
   if (order.items.some((line) => line.remainingUnshipped > 0)) return 'รอลงพัสดุ';
   return allSent(order) ? 'จัดส่งครบแล้ว' : 'ลงพัสดุครบแล้ว รอยืนยันจัดส่ง';
 }

@@ -23,6 +23,8 @@ type Loaded = {
   // The request's CU code and the job it has now, from the sale order.
   code: string;
   jobOrderId: string | null;
+  // Its order on the parcel page, once it is there.
+  storeOrderId: string | null;
   view: CustomCancellationView;
 };
 type Action = "" | "request" | "approve" | "reject" | "refund";
@@ -41,6 +43,12 @@ const REQUESTED_BY: Record<Cancellation["requestedBy"], string> = {
 
 // How the API's refusal starts when the job's stage is not the one approved on.
 const STAGE_CHANGED = "สถานะงานผลิตเปลี่ยนไปแล้ว";
+// The API's refusal while a parcel is prepared; staff cancel that parcel first.
+const PARCEL_FIRST = "ต้องยกเลิกพัสดุที่เตรียมไว้ก่อน";
+const LATE_LABEL = {
+  production: "ร้านช้ากว่าวันที่แจ้ง",
+  dispatch: "ร้านส่งช้าเกิน 7 วัน",
+} as const;
 const RECORD_DATE_PRESETS: DatePreset[] = [{ label: "วันนี้", days: 0 }, { label: "เมื่อวาน", days: -1 }];
 
 const BTN = "ka-btn max-sm:min-h-11";
@@ -150,14 +158,20 @@ export default function CustomCancellation({
           customRequestId?: string;
           code: string;
           jobOrderId: string | null;
+          storeOrderId?: string | null;
         }>(`/sale-order/${orderId}/custom`);
-        const { customRequestId, code, jobOrderId } = info.data;
+        const { customRequestId, code, jobOrderId, storeOrderId } = info.data;
         if (!customRequestId) throw new Error("ไม่พบรหัสคำขอ Custom ของใบขายนี้");
         const view = await axios.get<CustomCancellationView>(
           `/custom-cancellation/requests/${customRequestId}`,
         );
         if (!active) return;
-        setData({ code, jobOrderId, view: view.data });
+        setData({
+          code,
+          jobOrderId,
+          storeOrderId: storeOrderId ?? null,
+          view: view.data,
+        });
         setLoadError("");
       } catch (e) {
         if (active) setLoadError(getApiErrorMessage(e));
@@ -224,6 +238,8 @@ export default function CustomCancellation({
   const paid = preview?.paidAmount ?? 0;
   const refundNow = preview?.refundAmount ?? 0;
   const started = preview?.productionStage === "in_progress";
+  const made = preview?.productionStage === "produced";
+  const late = preview?.lateReason ?? null;
   const needAccount = paid > 0;
   const pending = busy !== "";
 
@@ -346,8 +362,13 @@ export default function CustomCancellation({
     </div>
   );
 
-  const accountText = (a: NonNullable<Cancellation["refundAccount"]>) =>
-    [a.name, a.bank, a.number].filter(Boolean).join(" · ");
+  // The number is copied into a transfer, so it never breaks at its hyphens.
+  const accountText = (a: NonNullable<Cancellation["refundAccount"]>) => (
+    <>
+      {[a.name, a.bank].filter(Boolean).map((part) => `${part} · `)}
+      <span className="whitespace-nowrap">{a.number}</span>
+    </>
+  );
 
   const closeForm = () => {
     setFormOpen(false);
@@ -372,6 +393,17 @@ export default function CustomCancellation({
   const actionError = error && (
     <p role="alert" className="whitespace-pre-line text-[var(--danger)]">
       {error}
+      {error === PARCEL_FIRST && data?.storeOrderId && (
+        <>
+          {" "}
+          <Link
+            className="underline"
+            href={`/admin/store-fulfillment?orderId=${encodeURIComponent(data.storeOrderId)}`}
+          >
+            ไปหน้าจัดส่ง
+          </Link>
+        </>
+      )}
     </p>
   );
   const produced = (
@@ -450,13 +482,13 @@ export default function CustomCancellation({
     head = heading("การยกเลิกคำขอ");
     content = !loadError && <p role="status">กำลังโหลดข้อมูลการยกเลิก…</p>;
   } else if (current?.status === "pending") {
-    // ก3: decide the request. Approval is impossible once the goods are made.
+    // ก3: decide the request. Once the goods are made, only a late shop may approve (TASK-0459).
     const blocked = preview?.blocked ?? null;
     head = heading(
       "การยกเลิกคำขอ",
       <StatusBadge tone="warning">รอพิจารณา</StatusBadge>,
-      "รอคุณพิจารณา: ลูกค้าขอยกเลิกคำขอผลิต",
-      "ระหว่างรอ ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง",
+      "ลูกค้าขอยกเลิก รอคุณอนุมัติ",
+      "ระหว่างนี้รับเงิน ผลิต และส่งของไม่ได้",
     );
     content = (
       <div className="ka-so-cc">
@@ -487,32 +519,53 @@ export default function CustomCancellation({
           </dl>
         </div>
         <div className="ka-so-cc__col ka-so-cc__col--calc">
+          <p className="ka-so-cc__k">ถ้าอนุมัติ</p>
           {blocked ? (
             <p>
-              {blocked === "produced"
-                ? "งานนี้ผลิตเสร็จแล้ว"
-                : "ใบสั่งขายนี้ถูกยกเลิกแล้ว"}{" "}
-              อนุมัติยกเลิกไม่ได้ ปฏิเสธคำขอได้อย่างเดียว
+              {blocked === "cancelled"
+                ? "ใบสั่งขายนี้ถูกยกเลิกแล้ว"
+                : preview?.promisedDate
+                  ? "ผลิตเสร็จทันกำหนด"
+                  : "ผลิตเสร็จแล้ว"}{" "}
+              <span className="whitespace-nowrap">อนุมัติยกเลิกไม่ได้</span>
             </p>
           ) : (
             <>
-              <p className="ka-so-cc__k">ถ้าอนุมัติตอนนี้</p>
-              <p>
-                งานผลิต{" "}
-                <strong>{started ? "เริ่มผลิตแล้ว" : "ยังไม่เริ่มผลิต"}</strong>{" "}
-                {paid > 0
-                  ? `${started ? "คืน 50% ของยอดที่รับชำระ" : "คืนเต็มจำนวนที่รับชำระ"} ${baht(paid)} บาท`
-                  : "ยังไม่ได้รับชำระ"}
-              </p>
-              <p className={AMOUNT}>
-                {refundNow > 0
-                  ? `ยอดที่ต้องโอนคืน ${baht(refundNow)} บาท`
-                  : "ไม่มียอดที่ต้องคืน"}
-              </p>
-              <p className={MUTED}>
-                ระบบคำนวณจากใบเสร็จและสถานะงานผลิต ณ เวลาที่กดอนุมัติ
-                แก้ยอดเองไม่ได้
-              </p>
+              {late && (
+                <span>
+                  <StatusBadge tone="danger">{LATE_LABEL[late]}</StatusBadge>
+                </span>
+              )}
+              {late === "production" ? (
+                <p>
+                  <span className="whitespace-nowrap">
+                    แจ้งครั้งแรก {formatThaiDate(preview?.promisedDate)}
+                  </span>
+                  <br />
+                  <span className="whitespace-nowrap">
+                    ลูกค้าขอยกเลิก {formatThaiDate(current.createdAt)}
+                  </span>
+                </p>
+              ) : late === "dispatch" ? (
+                <p>
+                  ชำระครบ {formatThaiDate(preview?.paidDate)}{" "}
+                  <span className="whitespace-nowrap">ยังไม่ได้ส่ง</span>
+                </p>
+              ) : (
+                <p>{started ? "เริ่มผลิตแล้ว" : "ยังไม่เริ่มผลิต"}</p>
+              )}
+              {refundNow > 0 ? (
+                <div>
+                  <p className={MUTED}>
+                    {started && !late
+                      ? `โอนคืน 50% ของ ${baht(paid)} บาท`
+                      : "โอนคืนเต็มจำนวน"}
+                  </p>
+                  <p className={AMOUNT}>{baht(refundNow)} บาท</p>
+                </div>
+              ) : (
+                <p>ยังไม่ได้รับชำระ ไม่มียอดคืน</p>
+              )}
             </>
           )}
         </div>
@@ -554,11 +607,6 @@ export default function CustomCancellation({
             </button>
           </div>
           {actionError}
-          {!blocked && (
-            <p className={MUTED}>
-              กดอนุมัติแล้วระบบถามยืนยันอีกครั้ง พร้อมสรุปผลต่องานผลิตและยอดคืน
-            </p>
-          )}
         </div>
       </div>
     );
@@ -604,9 +652,11 @@ export default function CustomCancellation({
           <>
             <p className={AMOUNT}>โอนคืน {baht(amount)} บาท</p>
             <p className="break-words tabular-nums">
-              {current.refundAccount
-                ? `เข้าบัญชี ${accountText(current.refundAccount)}`
-                : "คำขอนี้ไม่มีบัญชีรับเงินคืน"}
+              {current.refundAccount ? (
+                <>เข้าบัญชี {accountText(current.refundAccount)}</>
+              ) : (
+                "คำขอนี้ไม่มีบัญชีรับเงินคืน"
+              )}
             </p>
             {canRefund ? (
               <form
@@ -724,7 +774,12 @@ export default function CustomCancellation({
     head = heading("การยกเลิกคำขอ");
     content = (
       <>
-        {paid > 0 ? (
+        {late ? (
+          <p>
+            {LATE_LABEL[late]} ถ้ายกเลิกคืนเต็ม{" "}
+            <strong className="whitespace-nowrap">{baht(refundNow)} บาท</strong>
+          </p>
+        ) : paid > 0 ? (
           <p>
             ยกเลิกตอนนี้ร้านคืนเงิน <strong>{baht(refundNow)} บาท</strong> (
             {started
@@ -735,9 +790,12 @@ export default function CustomCancellation({
         ) : (
           <p>ยังไม่ได้รับชำระ ยกเลิกตอนนี้ไม่มียอดที่ต้องคืน</p>
         )}
-        <p className={MUTED}>
-          เริ่มผลิตแล้วคืน 50% ของยอดที่รับชำระ ผลิตเสร็จแล้วยกเลิกไม่ได้
-        </p>
+        {!late && (
+          <p className={MUTED}>
+            เริ่มผลิตแล้วคืน 50% ของยอดที่รับชำระ ผลิตเสร็จแล้วยกเลิกไม่ได้
+            เว้นแต่ร้านช้า
+          </p>
+        )}
         {openForm}
         {requestInDialog && (
           <p className={MUTED}>บันทึกคำขอแทนลูกค้าได้จากเมนู ⋯ ด้านบน</p>
@@ -833,7 +891,6 @@ export default function CustomCancellation({
   const inlineForm = !requestInDialog && requestForm;
 
   // ก4: what approving does, by where production stands right now.
-  const confirmAmount = refundNow;
   const dialogs = (
     <>
       {requestInDialog && (
@@ -859,29 +916,37 @@ export default function CustomCancellation({
       )}
       <ConfirmDialog
         isOpen={confirming}
-        title={`ยืนยันอนุมัติยกเลิกคำขอ ${data?.code ?? ""}`}
-        message="ใบสั่งขายและคำขอถูกยกเลิกทันที ย้อนกลับไม่ได้"
+        title={`อนุมัติยกเลิก ${data?.code ?? ""}?`}
+        description=""
+        message="ใบสั่งขายถูกยกเลิกทันที ย้อนกลับไม่ได้"
         confirmLabel="อนุมัติยกเลิก"
         cancelLabel="กลับไปตรวจ"
         onConfirm={() => decide("approve")}
         onCancel={() => setConfirming(false)}
       >
         <ul className="mt-3 list-disc space-y-1 pl-5">
+          <li>
+            {refundNow > 0 ? (
+              <>
+                โอนคืน{" "}
+                <strong className="whitespace-nowrap">
+                  {baht(refundNow)} บาท
+                </strong>{" "}
+                แล้วมาบันทึกที่นี่
+              </>
+            ) : (
+              "ไม่มียอดคืน"
+            )}
+          </li>
           {started ? (
-            <li>
-              งานผลิตเริ่มผลิตแล้ว ระบบไม่ยกเลิกงานและไม่คืนวัตถุดิบให้เอง
-              ต้องปิดงานหรือยกเลิกที่หน้างานผลิต
-            </li>
+            <li>ต้องไปปิดงานที่เมนูผลิตสินค้า</li>
+          ) : made ? (
+            <li>วัตถุดิบที่ใช้ไปแล้วไม่คืนสต็อก</li>
           ) : (
             data?.jobOrderId && (
               <li>งานผลิตถูกยกเลิกและคืนยอดจองวัตถุดิบ</li>
             )
           )}
-          <li>
-            {confirmAmount > 0
-              ? `ร้านต้องโอนคืน ${baht(confirmAmount)} บาท${started ? " (50% ของยอดที่รับชำระ)" : " (เต็มจำนวนที่รับชำระ)"} แล้วกลับมาบันทึกการโอน`
-              : "ไม่มียอดที่ต้องคืน"}
-          </li>
         </ul>
       </ConfirmDialog>
     </>
