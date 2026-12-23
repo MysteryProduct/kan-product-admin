@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Noto_Sans_Thai } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -24,11 +25,13 @@ export const metadata: Metadata = {
   description: "Modern admin dashboard built with Next.js",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // A page built ahead of time has no nonce on its scripts, so none would run (lib/csp.ts).
+  await connection();
   return (
     <html lang="th" className={`${notoSansThai.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="antialiased">
