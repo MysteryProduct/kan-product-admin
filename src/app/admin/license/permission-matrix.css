@@ -1,0 +1,78 @@
+/* The permission matrix follows its own width, not the viewport's: at 1280px it shares the row with the group list. */
+.ka-perm { container: ka-perm / inline-size; }
+/* Relative keeps the hidden caption inside; outside it made the page shell scroll when a group opens. */
+.ka-perm .ka-table-scroll { position: relative; scroll-padding-block: 80px 12px; }
+.ka-perm tbody th[scope="row"] {
+  position: static; background: transparent; color: var(--ink);
+  font-weight: 400; white-space: normal; overflow-wrap: anywhere;
+}
+.ka-perm tbody th[scope="colgroup"] { position: static; padding-block: var(--space-2); font-size: 13px; letter-spacing: 0.025em; }
+.ka-perm__name { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); font-weight: 500; }
+.ka-perm__sub { display: block; font: 400 13px/20px var(--ka-font); color: var(--ink-muted); }
+.ka-perm__head { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.ka-perm .ka-check-hit { min-width: 24px; min-height: 24px; }
+.ka-perm__act, .ka-perm__every { display: none; }
+/* A tick that differs from what is saved, on the same yellow as the badge so it does not read as the focus ring. */
+.ka-perm__edited { border-radius: 3px; box-shadow: 0 0 0 4px var(--warning-soft), 0 0 0 5px var(--warning); }
+.ka-perm__edited:focus-visible { outline-offset: 6px; }
+/* Forced colours drop shadows; a dashed line keeps the mark apart from the solid focus ring. */
+@media (forced-colors: active) {
+  .ka-perm__edited:not(:focus-visible) { outline: 2px dashed; outline-offset: 2px; }
+}
+
+/* Read-only ticks are the content of the page, so they are drawn here instead of the browser's faded disabled box. */
+.ka-perm--readonly .ka-check-hit, .ka-perm--readonly .ka-check { cursor: default; }
+@media not (forced-colors: active) {
+  .ka-perm--readonly .ka-check { appearance: none; display: inline-grid; place-content: center; border: 1px solid var(--border-control); border-radius: 3px; }
+  .ka-perm--readonly .ka-check:is(:checked, :indeterminate) { border-color: var(--ink-muted); background: var(--ink-muted); }
+  .ka-perm--readonly .ka-check::before { width: 12px; height: 12px; background: var(--bg-surface); }
+  .ka-perm--readonly .ka-check:checked::before { content: ""; clip-path: polygon(14% 47%, 0 62%, 40% 98%, 100% 22%, 85% 8%, 39% 67%); }
+  .ka-perm--readonly .ka-check:indeterminate::before { content: ""; clip-path: inset(5px 1px); }
+}
+@media (max-width: 767px) {
+  .ka-perm .ka-check-hit { min-width: var(--touch-target); min-height: var(--touch-target); }
+}
+
+/* The menu name takes what the ticks leave. */
+@container ka-perm (max-width: 699px) {
+  .ka-perm .ka-table :is(th, td):not(:first-child) { padding-inline: 6px; }
+  .ka-perm .ka-table thead th:first-child { white-space: normal; }
+}
+/* 44px targets already keep the columns apart. */
+@media (max-width: 767px) {
+  @container ka-perm (max-width: 699px) {
+    .ka-perm .ka-table :is(th, td):not(:first-child) { padding-inline: 2px; }
+  }
+  /* The 44px targets make the sticky header taller. */
+  @container ka-perm (min-width: 500px) {
+    .ka-perm .ka-table-scroll { scroll-padding-top: 104px; }
+  }
+  /* Room for a scrollbar drawn over the table. */
+  @container ka-perm (min-width: 500px) and (max-width: 699px) {
+    .ka-perm .ka-table :is(th, td):last-child:not(:first-child) { padding-right: 10px; }
+  }
+}
+
+/* One card per menu; the header row becomes the card that ticks an action for every menu. */
+@container ka-perm (max-width: 499px) {
+  .ka-perm :is(table, thead, tbody) { display: block; }
+  .ka-perm tr { display: flex; flex-wrap: wrap; padding: var(--space-3) var(--space-4) var(--space-2); border-bottom: 1px solid var(--border-control); }
+  .ka-perm .ka-table :is(th, td) { display: block; position: static; padding: 0; border: 0; background: transparent; text-align: left; }
+  .ka-perm .ka-table :is(.ka-perm__tick, .ka-perm__all) { flex: 0 0 33.333%; }
+  .ka-perm .ka-table tbody th[scope="row"] { flex: 0 0 66.666%; padding-right: var(--space-2); }
+  .ka-perm .ka-table th[scope="colgroup"] { flex: 1; }
+  .ka-perm thead tr, .ka-perm tr:has(> th[scope="colgroup"]) { background: var(--bg-subtle); }
+  .ka-perm tr:has(> th[scope="colgroup"]) { padding-block: 0; }
+  .ka-perm .ka-table thead th:first-child { flex: 1 0 100%; color: var(--ink); }
+  .ka-perm .ka-table thead th.ka-perm__all, .ka-perm__menu { display: none; }
+  .ka-perm__every { display: inline; }
+  /* Without its boxes the header row only repeats the name beside each tick. */
+  .ka-perm thead:not(:has(input)) { display: none; }
+  .ka-perm__head { position: relative; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0; }
+  .ka-perm .ka-check-hit { gap: var(--space-2); width: 100%; min-height: var(--touch-target); justify-content: flex-start; font: 400 14px/22px var(--ka-font); color: var(--ink); }
+  .ka-perm__act { display: inline; }
+  .ka-perm__label { display: none; }
+}
+@container ka-perm (max-width: 359px) {
+  .ka-perm .ka-table :is(.ka-perm__tick, .ka-perm__all), .ka-perm .ka-table tbody th[scope="row"] { flex-basis: 50%; }
+}
