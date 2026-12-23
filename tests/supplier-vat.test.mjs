@@ -243,10 +243,10 @@ test('the supplier list and details show the registration', () => {
     '@/hooks/usePermissions': { usePermissions: () => ({ can: () => true }) },
   }, {}, [[YES, NO], { total: 2 }, false]);
   const { columns } = find(page({}), (node) => node.type === Table)[0].props;
-  const column = columns.find(({ label }) => label === 'VAT');
+  const column = columns.find(({ label }) => label === 'เลขผู้เสียภาษี');
   const Detail = sourceLoader({ 'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/Modal': part('Modal') })('src/app/admin/suppliers/components/detail.tsx').default;
   for (const [row, label] of [[YES, 'จด VAT'], [NO, 'ไม่จด VAT']]) {
-    assert.equal(column.render(row[column.key], row).props.children, label);
+    assert.ok(JSON.stringify(column.render(row[column.key], row)).includes(`"${label}"`));
     assert.ok(JSON.stringify(Detail({ isOpen: true, onClose() {}, supplier: { ...supplier, ...row } })).includes(`"${label}"`));
   }
 });

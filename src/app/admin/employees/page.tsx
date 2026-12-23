@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DataTable, DataTableColumn } from '@/components/DataTable';
 import ActionResultDialog, { ActionResultDialogAction } from '@/components/ActionResultDialog';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import StatusBadge from '@/components/StatusBadge';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
+import type { RowMenuItem } from '@/components/RowMenu';
 import { usePermissions } from '@/hooks/usePermissions';
+import { createLatestGate } from '@/lib/latest-request';
 import { useAuth } from '@/contexts/AuthContext';
 import EmployeeModel from '@/models/employee';
 import type { Employee, EmployeeResponse } from '@/types/employee';
@@ -38,33 +40,53 @@ export default function EmployeesPage() {
   const [employeeToDisable, setEmployeeToDisable] = useState<Employee | null>(null);
   const [result, setResult] = useState<ResultState>({ isOpen: false, status: 'success', action: 'insert', message: '' });
 
-  const requestEmployees = useCallback(
-    (page = currentPage, query = appliedSearch) =>
-      employeeModel
-        .getEmployees(page, 10, query)
-        .then(setEmployees)
-        .catch((error) => setListError(error instanceof Error ? error.message : 'โหลดรายการพนักงานไม่สำเร็จ'))
-        .finally(() => setLoading(false)),
-    [currentPage, appliedSearch],
-  );
+  // The button that retried, cleared or deleted leaves the page, so focus moves to the list instead of being lost.
+  const listRef = useRef<HTMLElement>(null);
+  const focusList = () => listRef.current?.focus();
+  // A slower answer to an older query must not replace the current one.
+  const listGate = useRef(createLatestGate());
+  const requestEmployees = useCallback(() => {
+    const ticket = listGate.current.begin();
+    return employeeModel.getEmployees(currentPage, 10, appliedSearch)
+      .then((response) => {
+        if (listGate.current.isLatest(ticket)) setEmployees(response);
+      })
+      .catch((error) => {
+        if (!listGate.current.isLatest(ticket)) return;
+        setListError(error instanceof Error ? error.message : 'โหลดรายการพนักงานไม่สำเร็จ');
+      })
+      .finally(() => {
+        if (listGate.current.isLatest(ticket)) setLoading(false);
+      });
+  }, [currentPage, appliedSearch]);
 
+  // Asking again counts as a new query, so it uses the search of that moment, not that of the click that caused it.
+  const [reload, setReload] = useState(0);
+  const rowMayLeave = useRef(false);
+  const askAgain = () => {
+    rowMayLeave.current = true;
+    setReload((count) => count + 1);
+  };
   // A new query shows the loading state at once (during render); the effect only sends the request.
-  const [requested, setRequested] = useState<[number, string] | null>(null);
-  if (!requested || requested[0] !== currentPage || requested[1] !== appliedSearch) {
-    setRequested([currentPage, appliedSearch]);
+  const [requested, setRequested] = useState<[number, string, number] | null>(null);
+  if (!requested || requested[0] !== currentPage || requested[1] !== appliedSearch || requested[2] !== reload) {
+    setRequested([currentPage, appliedSearch, reload]);
     setLoading(true);
     setListError(null);
   }
 
   useEffect(() => {
     void requestEmployees();
-  }, [requestEmployees]);
+  }, [requestEmployees, reload]);
 
-  const fetchEmployees = (page = currentPage, query = appliedSearch) => {
-    setLoading(true);
-    setListError(null);
-    return requestEmployees(page, query);
-  };
+  // An edit can take its row out of the search or off this page, with the button focus had returned to.
+  // An open dialog holds focus itself, so this waits until it is closed.
+  const dialogOpen = formOpen || !!employeeToEdit || !!employeeForPassword || !!employeeToDisable || result.isOpen;
+  useEffect(() => {
+    if (loading || dialogOpen || !rowMayLeave.current) return;
+    rowMayLeave.current = false;
+    if (document.activeElement === document.body) listRef.current?.focus();
+  }, [loading, dialogOpen]);
 
   const handleSearch = () => {
     setCurrentPage(1);
@@ -80,7 +102,7 @@ export default function EmployeesPage() {
   const handleEdited = (username: string) => {
     setEmployeeToEdit(null);
     setResult({ isOpen: true, status: 'success', action: 'update', message: `แก้ไขข้อมูลพนักงาน ${username} แล้ว` });
-    void fetchEmployees();
+    askAgain();
   };
 
   const handlePasswordSet = (employee: Employee) => {
@@ -98,8 +120,8 @@ export default function EmployeesPage() {
   const handleSaved = (username: string) => {
     setFormOpen(false);
     setResult({ isOpen: true, status: 'success', action: 'insert', message: `เพิ่มพนักงาน ${username} แล้ว` });
-    if (currentPage === 1) void fetchEmployees(1);
-    else setCurrentPage(1);
+    setCurrentPage(1);
+    askAgain();
   };
 
   const setDisabled = async (employee: Employee, disabled: boolean) => {
@@ -111,7 +133,7 @@ export default function EmployeesPage() {
         action: 'update',
         message: `${disabled ? 'ปิด' : 'เปิด'}ใช้งานพนักงาน ${employee.employee_username} แล้ว`,
       });
-      await fetchEmployees();
+      askAgain();
     } catch (error) {
       setResult({
         isOpen: true,
@@ -122,92 +144,68 @@ export default function EmployeesPage() {
     }
   };
 
+  // Short facts share a column, so the table fits beside the open sidebar from 640px up without scrolling sideways.
   const columns: DataTableColumn<Employee>[] = [
     {
       key: 'employee_username',
-      label: 'ชื่อผู้ใช้',
-      render: (value) => <span className="font-medium break-words">{String(value)}</span>,
-    },
-    {
-      key: 'employee_firstname',
-      label: 'ชื่อ-นามสกุล',
+      label: 'พนักงาน',
       render: (_, row) => (
-        <span className="break-words">
-          {row.employee_firstname} {row.employee_lastname}
-        </span>
+        <div className="[overflow-wrap:anywhere]">
+          <span className="font-semibold">{row.employee_username}</span>
+          {row.employee_id === user?.employee_id && (
+            <span className="ka-badge ka-badge--info ml-2 align-middle">คุณ</span>
+          )}
+          <p className="font-normal">
+            {row.employee_firstname} {row.employee_lastname}
+          </p>
+          <p className="text-sm font-normal text-[var(--ink-muted)]">{row.employee_email || '-'}</p>
+        </div>
       ),
     },
-    { key: 'employee_email', label: 'อีเมล', render: (value) => <span className="break-all">{String(value)}</span> },
-    { key: 'employee_phone', label: 'เบอร์โทร', render: (value) => String(value || '-') },
+    {
+      key: 'employee_phone',
+      label: 'เบอร์โทร',
+      width: '120px',
+      render: (value) => <span className="numeric [overflow-wrap:anywhere]">{String(value || '-')}</span>,
+    },
     {
       key: 'license_name',
       label: 'กลุ่มสิทธิ์',
-      render: (value) => (value ? <span className="ka-badge ka-badge--info">{String(value)}</span> : '-'),
+      width: '152px',
+      render: (value) => <span className="[overflow-wrap:anywhere]">{String(value || '-')}</span>,
     },
     {
       key: 'employee_disabled_at',
       label: 'สถานะ',
+      width: '116px',
       render: (value) => (
         <StatusBadge tone={value ? 'neutral' : 'success'}>{value ? 'ปิดใช้งาน' : 'ใช้งาน'}</StatusBadge>
       ),
     },
-    ...(canEdit
-      ? [
-          {
-            key: 'employee_id' as const,
-            label: 'การจัดการ',
-            width: '280px',
-            render: (_: unknown, row: Employee) => {
-              const disabled = !!row.employee_disabled_at;
-              const isOwn = row.employee_id === user?.employee_id;
-              // Holding someone's account is holding their rights; the API refuses it too (TASK-0428).
-              const mayControl = isOwn || canAssignLicense;
-              return (
-                <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    className="ka-btn"
-                    onClick={() => setEmployeeToEdit(row)}
-                    aria-label={`แก้ไข ${row.employee_username}`}
-                  >
-                    แก้ไข
-                  </button>
-                  {mayControl && (
-                    <button
-                      type="button"
-                      className="ka-btn"
-                      onClick={() => setEmployeeForPassword(row)}
-                      aria-label={`ตั้งรหัสผ่านใหม่ ${row.employee_username}`}
-                    >
-                      ตั้งรหัสผ่านใหม่
-                    </button>
-                  )}
-                  {isOwn && !disabled ? (
-                    // Disabling one's own account would lock the admin out, so the API refuses it too.
-                    <span className="text-sm text-[var(--ink-muted)]">บัญชีของคุณ</span>
-                  ) : mayControl ? (
-                    <button
-                      type="button"
-                      className="ka-btn"
-                      onClick={() => (disabled ? void setDisabled(row, false) : setEmployeeToDisable(row))}
-                      aria-label={`${disabled ? 'เปิด' : 'ปิด'}ใช้งาน ${row.employee_username}`}
-                    >
-                      {disabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
-                    </button>
-                  ) : null}
-                </div>
-              );
-            },
-          },
-        ]
-      : []),
   ];
+
+  const rowMenu = (row: Employee): RowMenuItem[] => {
+    const disabled = !!row.employee_disabled_at;
+    const isOwn = row.employee_id === user?.employee_id;
+    // Holding someone's account is holding their rights; the API refuses it too (TASK-0428).
+    const mayControl = isOwn || canAssignLicense;
+    const items: RowMenuItem[] = [{ label: 'แก้ไข', icon: 'edit', onSelect: () => setEmployeeToEdit(row) }];
+    if (mayControl) items.push({ label: 'ตั้งรหัสผ่านใหม่', icon: 'key', onSelect: () => setEmployeeForPassword(row) });
+    if (mayControl && disabled) {
+      items.push({ label: 'เปิดใช้งาน', icon: 'check', onSelect: () => void setDisabled(row, false) });
+    }
+    // Disabling one's own account would lock the admin out, so the API refuses it too.
+    if (mayControl && !disabled && !isOwn) {
+      items.push({ label: 'ปิดใช้งาน', icon: 'lock', tone: 'danger', onSelect: () => setEmployeeToDisable(row) });
+    }
+    return items;
+  };
 
   return (
     <div className="bg-[var(--bg-page)] p-2 sm:p-4 md:p-6 lg:p-8">
       {loading && <LoadingSkeleton />}
 
-      <section className="min-w-0 rounded-2xl bg-[var(--bg-surface)] shadow-sm" aria-labelledby="employee-list-title">
+      <section ref={listRef} tabIndex={-1} className="min-w-0 rounded-2xl bg-[var(--bg-surface)] shadow-sm" aria-labelledby="employee-list-title">
         <div className="border-b border-[var(--border)] p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -253,20 +251,33 @@ export default function EmployeesPage() {
           <div role="alert" className="ka-banner ka-banner--danger mx-4 mt-4">
             <span>
               {listError}{' '}
-              <button type="button" className="font-semibold underline" onClick={() => void fetchEmployees()}>
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => {
+                  focusList();
+                  askAgain();
+                }}
+              >
                 ลองอีกครั้ง
               </button>
             </span>
           </div>
         )}
 
-        <div className="p-2">
+        {/* A failed load with nothing to show must not read "ไม่พบข้อมูล". */}
+        <div className="p-2" hidden={Boolean(listError) && !employees?.data.length}>
           <DataTable
             activeFilters={appliedSearch ? [`ค้นหา: ${appliedSearch}`] : []}
-            onClearFilters={handleClearSearch}
+            onClearFilters={() => {
+              focusList();
+              handleClearSearch();
+            }}
             data={employees?.data || []}
             columns={columns}
             keyField="employee_id"
+            rowActions={canEdit ? { getLabel: (row) => row.employee_username, items: rowMenu } : undefined}
+            loading={loading && !employees}
             className="bg-[var(--bg-surface)]"
             paginationMeta={employees?.meta ?? null}
             currentPage={currentPage}

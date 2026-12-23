@@ -6,7 +6,9 @@ import { DataTable, DataTableColumn } from '@/components/DataTable';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import ActionResultDialog, { ActionResultDialogAction } from '@/components/ActionResultDialog';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
+import type { RowMenuItem } from '@/components/RowMenu';
 import { usePermissions } from '@/hooks/usePermissions';
+import { createLatestGate } from '@/lib/latest-request';
 import { useAuth } from '@/contexts/AuthContext';
 import EmployeeLicenseModel from '@/models/employee-license';
 import type { EmployeeLicense, EmployeeLicenseResponse } from '@/types/employee-license';
@@ -45,33 +47,53 @@ export default function LicensePage() {
   const [result, setResult] = useState<ResultState>({ isOpen: false, status: 'success', action: 'insert', message: '' });
   const matrixRef = useRef<HTMLDivElement>(null);
 
-  const requestLicenses = useCallback(
-    (page = currentPage, query = appliedSearch) =>
-      licenseModel
-        .getLicenses(page, 10, query)
-        .then(setLicenses)
-        .catch((error) => setListError(error instanceof Error ? error.message : 'โหลดรายการกลุ่มสิทธิ์ไม่สำเร็จ'))
-        .finally(() => setLoading(false)),
-    [currentPage, appliedSearch],
-  );
+  // The button that retried, cleared or deleted leaves the page, so focus moves to the list instead of being lost.
+  const listRef = useRef<HTMLElement>(null);
+  const focusList = () => listRef.current?.focus();
+  // A slower answer to an older query must not replace the current one.
+  const listGate = useRef(createLatestGate());
+  const requestLicenses = useCallback(() => {
+    const ticket = listGate.current.begin();
+    return licenseModel.getLicenses(currentPage, 10, appliedSearch)
+      .then((response) => {
+        if (listGate.current.isLatest(ticket)) setLicenses(response);
+      })
+      .catch((error) => {
+        if (!listGate.current.isLatest(ticket)) return;
+        setListError(error instanceof Error ? error.message : 'โหลดรายการกลุ่มสิทธิ์ไม่สำเร็จ');
+      })
+      .finally(() => {
+        if (listGate.current.isLatest(ticket)) setLoading(false);
+      });
+  }, [currentPage, appliedSearch]);
 
+  // Asking again counts as a new query, so it uses the search of that moment, not that of the click that caused it.
+  const [reload, setReload] = useState(0);
+  const rowMayLeave = useRef(false);
+  const askAgain = () => {
+    rowMayLeave.current = true;
+    setReload((count) => count + 1);
+  };
   // A new query shows the loading state at once (during render); the effect only sends the request.
-  const [requested, setRequested] = useState<[number, string] | null>(null);
-  if (!requested || requested[0] !== currentPage || requested[1] !== appliedSearch) {
-    setRequested([currentPage, appliedSearch]);
+  const [requested, setRequested] = useState<[number, string, number] | null>(null);
+  if (!requested || requested[0] !== currentPage || requested[1] !== appliedSearch || requested[2] !== reload) {
+    setRequested([currentPage, appliedSearch, reload]);
     setLoading(true);
     setListError(null);
   }
 
   useEffect(() => {
     void requestLicenses();
-  }, [requestLicenses]);
+  }, [requestLicenses, reload]);
 
-  const fetchLicenses = (page = currentPage, query = appliedSearch) => {
-    setLoading(true);
-    setListError(null);
-    return requestLicenses(page, query);
-  };
+  // An edit can take its row out of the search or off this page, with the button focus had returned to.
+  // An open dialog holds focus itself, so this waits until it is closed.
+  const dialogOpen = formOpen || !!licenseToDelete || !!pendingSelect || !!pendingHref || result.isOpen;
+  useEffect(() => {
+    if (loading || dialogOpen || !rowMayLeave.current) return;
+    rowMayLeave.current = false;
+    if (document.activeElement === document.body) listRef.current?.focus();
+  }, [loading, dialogOpen]);
 
   // In-app links (sidebar, header) navigate client-side, so beforeunload never fires for them.
   // While the matrix is dirty, intercept plain same-origin anchor clicks and ask first.
@@ -134,7 +156,7 @@ export default function LicensePage() {
       // Straight on to ticking the new group's permissions.
       select(saved);
     }
-    void fetchLicenses();
+    askAgain();
   };
 
   const handleDelete = async () => {
@@ -147,9 +169,11 @@ export default function LicensePage() {
         setMatrixDirty(false);
       }
       setResult({ isOpen: true, status: 'success', action: 'delete', message: `ลบกลุ่มสิทธิ์ ${license.license_name} แล้ว` });
-      const lastOnPage = currentPage > 1 && (licenses?.data.length ?? 0) === 1;
-      if (lastOnPage) setCurrentPage(currentPage - 1);
-      else await fetchLicenses();
+      // The last row of a page is gone: show the page before it, unless another page was opened meanwhile.
+      if (licenses?.data.length === 1) {
+        setCurrentPage((page) => (page === currentPage && page > 1 ? page - 1 : page));
+      }
+      askAgain();
     } catch (error) {
       setResult({
         isOpen: true,
@@ -170,7 +194,7 @@ export default function LicensePage() {
         const isSelected = row.license_id === selected?.license_id;
         const label = (
           <>
-            <span className="break-words">{row.license_name}</span>
+            <span className="[overflow-wrap:anywhere]">{row.license_name}</span>
             {isOwn(row) && <span className="ka-badge ka-badge--info ml-2 align-middle">ของคุณ</span>}
           </>
         );
@@ -196,69 +220,36 @@ export default function LicensePage() {
       width: '96px',
       render: (value) => <span className="numeric">{Number(value ?? 0)} คน</span>,
     },
-    {
-      key: 'license_id',
-      label: 'การจัดการ',
-      width: '132px',
-      render: (_, row) => (
-        <div className="flex items-center gap-1">
-          {canViewPermissions && (
-            <button
-              type="button"
-              onClick={() => requestSelect(row)}
-              className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-              title="ดูสิทธิ์รายเมนู"
-              aria-label={`ดูสิทธิ์รายเมนูของ ${row.license_name}`}
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-            </button>
-          )}
-          {canEditLicense && (
-            <button
-              type="button"
-              onClick={() => {
-                setFormLicense(row);
-                setFormOpen(true);
-              }}
-              className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-              title="แก้ชื่อ"
-              aria-label={`แก้ชื่อ ${row.license_name}`}
-            >
-              <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828zM5 12v3h3l8.293-8.293-3-3L5 12z" />
-              </svg>
-            </button>
-          )}
-          {canDeleteLicense && (
-            <button
-              type="button"
-              onClick={() => setLicenseToDelete(row)}
-              className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--danger)]"
-              title="ลบ"
-              aria-label={`ลบ ${row.license_name}`}
-            >
-              <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  fillRule="evenodd"
-                  d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </button>
-          )}
-        </div>
-      ),
-    },
   ];
+
+  const rowMenu = (row: EmployeeLicense): RowMenuItem[] => [
+    ...(canViewPermissions
+      ? [{ label: 'ดูสิทธิ์รายเมนู', icon: 'view' as const, onSelect: () => requestSelect(row) }]
+      : []),
+    ...(canEditLicense
+      ? [
+          {
+            label: 'แก้ชื่อ',
+            icon: 'edit' as const,
+            onSelect: () => {
+              setFormLicense(row);
+              setFormOpen(true);
+            },
+          },
+        ]
+      : []),
+    ...(canDeleteLicense
+      ? [{ label: 'ลบ', icon: 'delete' as const, tone: 'danger' as const, onSelect: () => setLicenseToDelete(row) }]
+      : []),
+  ];
+  const hasRowMenu = canViewPermissions || canEditLicense || canDeleteLicense;
 
   return (
     <div className="bg-[var(--bg-page)] p-2 sm:p-4 md:p-6 lg:p-8">
       {loading && <LoadingSkeleton />}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] xl:items-start">
-        <section className="min-w-0 rounded-2xl bg-[var(--bg-surface)] shadow-sm" aria-labelledby="license-list-title">
+        <section ref={listRef} tabIndex={-1} className="min-w-0 rounded-2xl bg-[var(--bg-surface)] shadow-sm" aria-labelledby="license-list-title">
           <div className="border-b border-[var(--border)] p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -313,20 +304,33 @@ export default function LicensePage() {
             <div role="alert" className="ka-banner ka-banner--danger mx-4 mt-4">
               <span>
                 {listError}{' '}
-                <button type="button" className="font-semibold underline" onClick={() => void fetchLicenses()}>
+                <button
+                  type="button"
+                  className="font-semibold underline"
+                  onClick={() => {
+                    focusList();
+                    askAgain();
+                  }}
+                >
                   ลองอีกครั้ง
                 </button>
               </span>
             </div>
           )}
 
-          <div className="p-2">
+          {/* A failed load with nothing to show must not read "ไม่พบข้อมูล". */}
+          <div className="p-2" hidden={Boolean(listError) && !licenses?.data.length}>
             <DataTable
               activeFilters={appliedSearch ? [`ค้นหา: ${appliedSearch}`] : []}
-              onClearFilters={handleClearSearch}
+              onClearFilters={() => {
+                focusList();
+                handleClearSearch();
+              }}
               data={licenses?.data || []}
               columns={columns}
               keyField="license_id"
+              rowActions={hasRowMenu ? { getLabel: (row) => row.license_name, items: rowMenu } : undefined}
+              loading={loading && !licenses}
               className="bg-[var(--bg-surface)]"
               paginationMeta={licenses?.meta ?? null}
               currentPage={currentPage}
@@ -406,11 +410,15 @@ export default function LicensePage() {
       />
 
       <ActionResultDialog
-        isOpen={result.isOpen}
+        // A delete is told once the list has answered: closed earlier, focus would return to the deleted row and vanish with it.
+        isOpen={result.isOpen && !(result.status === 'success' && result.action === 'delete' && loading)}
         status={result.status}
         action={result.action}
         message={result.message}
-        onClose={() => setResult((previous) => ({ ...previous, isOpen: false }))}
+        onClose={() => {
+          setResult((previous) => ({ ...previous, isOpen: false }));
+          if (result.status === 'success' && result.action === 'delete') focusList();
+        }}
       />
     </div>
   );
