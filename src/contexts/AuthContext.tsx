@@ -130,10 +130,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
     // The old token dies before the answer arrives. A 401 for a request made with it is ignored by
     // the Axios client until then, and afterwards because it no longer matches the cookie.
+    const before = Cookies.get('token');
     tokenChange.pending = true;
     try {
       const { access_token } = await change();
-      storeSession(access_token, user);
+      // Signed out, or in as someone else, in another tab meanwhile: that one stands.
+      if (Cookies.get('token') === before) storeSession(access_token, user);
     } catch (error) {
       tokenChange.pending = false;
       // This session itself was over: the status check signs out as usual.

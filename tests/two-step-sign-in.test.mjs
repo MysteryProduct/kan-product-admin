@@ -5,7 +5,7 @@ import sourceLoader from './load-source.mjs';
 
 // TASK-0466: the sign-in page and the account dialog called as functions, their state in a list and
 // their children left as names; what a screen reader and the keyboard meet is checked in a browser.
-const jsx = (type, props) => ({ type, props: props ?? {} });
+const jsx = (type, props, key) => ({ type, key, props: props ?? {} });
 const refused = (status, message) => Object.assign(new Error(message), { isAxiosError: true, response: { status } });
 
 function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks = {}, globals = {} } = {}) {
@@ -199,6 +199,7 @@ test('renewed recovery codes close by Esc or the backdrop never, by the button o
   assert.equal(closed, 0);
   assert.match(text(find(within(page), (node) => node.props.role === 'alert')[0]), /เก็บรหัสก่อน/);
   find(within(page), (node) => node.type === 'RecoveryCodes')[0].props.onKept(true);
+  assert.equal(find(within(page), (node) => node.props.role === 'alert').length, 0);
   assert.equal(done(), false);
   page.one('Modal').onClose();
   assert.equal(closed, 1);
@@ -278,11 +279,11 @@ test('a click on six filled boxes selects them, so the next code replaces the ol
 
 test('a new device keeps this session: the new token is stored, and a late 401 in between does not sign out', async () => {
   const cookies = new Map([['token', 'old'], ['user', JSON.stringify({ employee_id: '1', employee_username: 'worker' })]]);
-  let answer;
+  let answer, asked = 0;
   const page = mount('src/contexts/AuthContext.tsx', {
     pick: 'AuthProvider',
     api: {
-      getStatus: async () => ({ status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } }),
+      getStatus: async () => { asked++; return { status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } }; },
       confirmAuthenticatorChange: () => new Promise((done, fail) => { answer = { done, fail }; }),
     },
     mocks: { 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
@@ -302,4 +303,36 @@ test('a new device keeps this session: the new token is stored, and a late 401 i
   answer.done({ access_token: 'new' });
   await changed;
   assert.deepEqual([cookies.get('token'), tokenChange.pending], ['new', false]);
+
+  // Signed in as someone else in another tab while this one waited: theirs stays.
+  const late = change();
+  cookies.set('token', 'theirs');
+  answer.done({ access_token: 'mine' });
+  await late;
+  assert.equal(cookies.get('token'), 'theirs');
+
+  // The session itself was over: its status is asked for again, which signs out.
+  asked = 0;
+  const over = assert.rejects(change());
+  answer.fail(refused(401, 'หมดเวลา'));
+  await over;
+  assert.equal(asked, 1);
+});
+
+test('the account dialog belongs to one employee, and a row with no commands has no menu button', () => {
+  const card = mount('src/components/layout/SidebarUser.tsx', {
+    auth: { user: { employee_id: '7', employee_username: 'worker' }, logout() {} },
+    mocks: {
+      '@/components/RowMenu': { __esModule: true, default: 'RowMenu' },
+      '@/components/ActionResultDialog': { __esModule: true, default: 'ActionResultDialog' },
+      '@/components/layout/ChangePasswordModal': { __esModule: true, default: 'ChangePasswordModal' },
+      '@/components/layout/SecondFactorModal': { __esModule: true, default: 'SecondFactorModal' },
+    },
+  });
+  card.one('RowMenu').items.find((item) => item.label === 'ยืนยันตัวตนสองขั้น').onSelect();
+  assert.equal(find(card.draw(), (node) => node.type === 'SecondFactorModal')[0].key, '7');
+
+  const menu = (items) => mount('src/components/RowMenu.tsx', { props: { label: 'จัดการ', items }, mocks: { '@/components/Popover': { __esModule: true, default: 'Popover' } } }).draw();
+  assert.equal(menu([]), null);
+  assert.notEqual(menu([{ label: 'แก้ไข', onSelect() {} }]), null);
 });
