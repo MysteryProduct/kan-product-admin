@@ -10,11 +10,13 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useCompactSidebar } from '@/contexts/SidebarContext';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { formatThaiDate } from '@/lib/date-format';
 import { customReviewModel } from '@/models/custom-review';
 import type { ReviewDetail } from '@/types/custom-review';
 import QueueRail from './components/QueueRail';
 import ReviewWorkspace, { type ReviewAct } from './components/ReviewWorkspace';
 import type { JobAct } from './components/JobPanel';
+import type { FinishDateResult } from './components/FinishDate';
 import { useReviewQueue } from './use-review-queue';
 import './custom-review.css';
 
@@ -103,7 +105,7 @@ function CustomReviewPage() {
     reloadQueue();
   }, [reloadQueue]);
 
-  const act = async (action: ReviewAct, reason?: string): Promise<boolean> => {
+  const act = async (action: ReviewAct, text?: string): Promise<boolean> => {
     if (!detail || pending[detail.requestId]) return false;
     const { requestId, code, revision } = detail;
     const stillSelected = () => selectedId.current === requestId;
@@ -114,8 +116,8 @@ function CustomReviewPage() {
         action === 'received'
           ? await customReviewModel.received(requestId, revision)
           : action === 'needs_changes'
-            ? await customReviewModel.needsChanges(requestId, revision, reason ?? '')
-            : await customReviewModel.approve(requestId, revision);
+            ? await customReviewModel.needsChanges(requestId, revision, text ?? '')
+            : await customReviewModel.approve(requestId, revision, text ?? '');
       // A request selected while the write was pending keeps its own record on screen.
       if (stillSelected()) {
         setLoaded((prev) => ({ key: prev.key, detail: next, error: null }));
@@ -186,6 +188,24 @@ function CustomReviewPage() {
     }
   };
 
+  /** TASK-0459: the dialog shows a refusal itself, so only a success is a toast. */
+  const moveFinishDate = async (date: string): Promise<FinishDateResult> => {
+    if (!detail) return { ok: false, conflict: false, message: '' };
+    const { requestId, code, finishDate } = detail;
+    try {
+      const next = await customReviewModel.moveFinishDate(requestId, date);
+      if (selectedId.current === requestId) setLoaded((prev) => ({ key: prev.key, detail: next, error: null }));
+      toast({
+        message: `${code} · ${finishDate ? 'เลื่อนกำหนดผลิตเสร็จเป็น' : 'แจ้งกำหนดผลิตเสร็จ'} ${formatThaiDate(date)} แล้ว`,
+        tone: 'success',
+      });
+      return { ok: true };
+    } catch (err) {
+      const conflict = axios.isAxiosError(err) && err.response?.status === 409;
+      return { ok: false, conflict, message: getApiErrorMessage(err) };
+    }
+  };
+
   /** TASK-0390: the dialog wrote the new list; this shows the record it answered with. */
   const recipeRefreshed = (next: ReviewDetail) => {
     if (selectedId.current === next.requestId) setLoaded((prev) => ({ key: prev.key, detail: next, error: null }));
@@ -222,6 +242,7 @@ function CustomReviewPage() {
             conflict={conflict}
             onAct={act}
             onJob={jobAct}
+            onMoveFinishDate={moveFinishDate}
             onRecipeRefreshed={recipeRefreshed}
             onReload={reloadDetail}
             onClearConflict={() => setConflict(null)}

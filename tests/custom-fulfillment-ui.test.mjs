@@ -194,7 +194,7 @@ test('while a cancellation waits for a decision nothing may be received or sent,
     const seen = customPayment(info, EVERY, 'partial', { actionSlot: SLOT_NODE, held: true });
     assert.equal(portalOf(seen.tree), undefined);
     assert.equal(seen.allButtons.length, 0);
-    assert.match(seen.words, /รอผลคำขอยกเลิกก่อน ระหว่างรอระบบไม่ให้รับชำระหรือส่งเข้าหน้าจัดส่ง/);
+    assert.match(seen.words, /หยุดรอผลยกเลิก/);
   }
 });
 
@@ -547,7 +547,7 @@ test('one step down from a typed quantity that is too high lands on the limit', 
 
 // --- The parcel page: what recording a returned parcel says ------------------
 
-function returnDialogText(isCustom) {
+function parcelCard(parcel, props) {
   const hooks = stateful();
   const load = sourceLoader({
     react: hooks.react,
@@ -580,11 +580,17 @@ function returnDialogText(isCustom) {
       shippedAt: '2026-11-26T04:00:00.000Z',
       returnedAt: null,
       items: [{ productName: 'แก้วสั่งผลิต', quantity: 1 }],
+      ...parcel,
     },
     canEdit: true,
-    ...(isCustom === undefined ? {} : { isCustom }),
+    ...props,
     onChanged: () => {},
   });
+  return tree;
+}
+
+function returnDialogText(isCustom) {
+  const tree = parcelCard({}, isCustom === undefined ? {} : { isCustom });
   const dialog = elements(tree).find(
     (node) => node.type === 'modal' && node.props.title === 'บันทึกพัสดุตีกลับ',
   );
@@ -610,10 +616,10 @@ test('recording a returned parcel of a Custom order says no shipping is charged 
 
 // --- The parcel page: what the order view itself decides for a Custom order ---
 
-const BANNER = /งานสั่งผลิต \(Custom\) · คำขอ CU202611260001 — สร้าง พัก และส่งพัสดุได้ตามปกติ ผลิตเสร็จแล้วจึงยกเลิกไม่ได้\s+รับคืนได้เฉพาะสินค้าชำรุดหรือผลิตไม่ตรงแบบ/;
+const BANNER = /งานสั่งผลิต · รับคืนถ้าชำรุดหรือไม่ตรงแบบ/;
 const NOTHING_LEFT = 'ลงพัสดุครบทั้ง 3 ชิ้นแล้ว ไม่มีสินค้าคงเหลือให้บันทึก';
 
-function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) {
+function orderView({ custom = null, remainingUnshipped = 0, permissions, parcel = 'shipped', status = 'paid' } = {}) {
   const allowed = permissions ?? [
     'store_fulfillment:add',
     'store_fulfillment:edit',
@@ -662,7 +668,7 @@ function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) 
     order: {
       storeOrderId: 'order-1',
       saleOrderCode: 'SO202611260001',
-      status: 'paid',
+      status,
       fulfillmentMethod: 'delivery',
       customerName: 'ลูกค้า',
       customerPhone: '0811111111',
@@ -684,7 +690,7 @@ function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) 
           remainingUnshipped,
         },
       ],
-      parcels: [{ parcelId: 'parcel-1', status: 'shipped' }],
+      parcels: [{ parcelId: 'parcel-1', status: parcel }],
       returns: { returnableLines: [], history: [] },
     },
     onChanged: () => {},
@@ -702,6 +708,64 @@ function orderView({ custom = null, remainingUnshipped = 0, permissions } = {}) 
   };
 }
 const CUSTOM = { requestCode: 'CU202611260001', saleOrderId: 'so/1' };
+
+// TASK-0459: a Custom order's cancellation is filed on its request, not on the store order.
+test('a Custom order waiting for its cancellation holds the parcels and says why', () => {
+  const pending = { ...CUSTOM, cancellationStatus: 'pending' };
+  const empty = orderView({ custom: pending, remainingUnshipped: 3 });
+  assert.match(empty.words, /ลูกค้าขอยกเลิก ยังสร้างและส่งพัสดุไม่ได้/);
+  assert.match(empty.words, /พักส่ง รอผลยกเลิก/);
+  const hold = empty.all.find((node) => node.props?.role === 'status');
+  assert.equal(empty.newParcel.props.disabled, true, 'the button stays, disabled');
+  assert.equal(empty.newParcel.props['aria-describedby'], hold.props.id);
+  assert.doesNotMatch(empty.words, /ไปที่พัสดุ/);
+
+  const prepared = orderView({ custom: pending, parcel: 'preparing' });
+  assert.match(prepared.words, /ลูกค้าขอยกเลิก ต้องยกเลิกพัสดุก่อนอนุมัติ ไปที่พัสดุ/);
+  const notice = prepared.all.find((node) => node.props?.role === 'status');
+  assert.equal(prepared.parcelCards[0].props.heldBy, notice.props.id, 'the parcel points at the notice');
+
+  const decided = orderView({ custom: { ...CUSTOM, cancellationStatus: null }, remainingUnshipped: 3 });
+  assert.equal(decided.newParcel.props.disabled, false);
+  assert.equal(decided.parcelCards[0].props.heldBy, undefined);
+});
+
+test('the notice offers cancelling only while the goods can still be stopped', () => {
+  const notice = (set) => {
+    const seen = orderView({ custom: { ...CUSTOM, cancellationStatus: null }, ...set });
+    return text(seen.all.find((node) => node.props?.role === 'status')).trim();
+  };
+  assert.match(notice({ parcel: 'preparing' }), /^งานสั่งผลิต · ยกเลิกได้ถ้าร้านช้า · รับคืนถ้าชำรุดหรือไม่ตรงแบบ/);
+  for (const parcel of ['shipped', 'returned']) assert.doesNotMatch(notice({ parcel }), /ยกเลิกได้/, parcel);
+  assert.match(notice({ parcel: 'voided', status: 'cancelled' }), /^งานสั่งผลิต เปิดใบสั่งขาย$/);
+});
+
+test('a held parcel cannot be sent or put on hold and points at the notice; cancelling it stays open', () => {
+  const card = (heldBy) => {
+    const tree = parcelCard({ status: 'preparing' }, { heldBy });
+    return Object.fromEntries(buttons(tree).map((node) => [text(node), node.props]));
+  };
+  const held = card('notice-1');
+  for (const label of ['ยืนยันจัดส่งแล้ว', 'พักส่งเพื่อแก้ที่อยู่']) {
+    assert.equal(held[label].disabled, true, label);
+    assert.equal(held[label]['aria-describedby'], 'notice-1', label);
+  }
+  assert.ok(!held['ยกเลิกพัสดุนี้'].disabled);
+  const free = card(undefined);
+  for (const label of ['ยืนยันจัดส่งแล้ว', 'พักส่งเพื่อแก้ที่อยู่']) {
+    assert.equal(free[label].disabled, false, label);
+    assert.equal(free[label]['aria-describedby'], undefined, label);
+  }
+});
+
+test('the payment block leads to the request after the deposit, for staff who may open it', () => {
+  const link = (set, permissions = [...EVERY, 'job_orders:view']) =>
+    elements(customPayment(request({ status: 'in_production', customRequestId: 'cr/1', ...set }), permissions).tree)
+      .find((node) => node.type === 'a' && text(node) === 'ดูคำขอ')?.props.href;
+  assert.equal(link({}), '/admin/custom-review?id=cr%2F1');
+  assert.equal(link({ depositPaid: false }), undefined);
+  assert.equal(link({}, EVERY), undefined);
+});
 
 test('the order view of a Custom order shows the badge, the request code and the banner, keeps the return card (TASK-0217) and tells the parcel card', () => {
   const seen = orderView({ custom: CUSTOM });

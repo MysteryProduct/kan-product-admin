@@ -36,8 +36,20 @@ class CustomReviewModel {
     return response.data;
   }
 
-  async approve(id: string, revision: number) {
-    const response = await axiosInstance.post<ReviewDetail>(`/custom-request/${id}/review/approve`, { revision });
+  /** `finishDate` (YYYY-MM-DD) is what the shop tells the customer (TASK-0459). */
+  async approve(id: string, revision: number, finishDate: string) {
+    const response = await axiosInstance.post<ReviewDetail>(`/custom-request/${id}/review/approve`, {
+      revision,
+      finish_date: finishDate,
+    });
+    return response.data;
+  }
+
+  /** TASK-0459: tells the customer another date; the first one still decides who was late. */
+  async moveFinishDate(id: string, finishDate: string) {
+    const response = await axiosInstance.post<ReviewDetail>(`/custom-request/${id}/finish-date`, {
+      finish_date: finishDate,
+    });
     return response.data;
   }
 

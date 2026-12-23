@@ -1,4 +1,6 @@
 // TASK-0210: pure helpers of the Custom file-review page (no DOM, no network).
+import { TH_WEEKDAYS } from '@/lib/date-field';
+import { formatThaiDate } from '@/lib/date-format';
 import type { DesignLayer, ReviewDetail, ReviewItem, ReviewOutcome, ReviewStatus } from '@/types/custom-review';
 
 export const STATUS_LABEL: Record<ReviewStatus, string> = {
@@ -219,6 +221,37 @@ export const formatAtShort = (value: string) => {
 export const QUICK_REASONS = ['ZIP เปิดไม่ได้', 'ไฟล์ไม่ครบ 2 ไฟล์', 'ภาพต้นฉบับขาดหรือขนาดไม่ตรง', 'ชื่อไฟล์ไม่ตรงคำขอ'];
 
 export const REASON_MAX = 500;
+
+/** Whole calendar days from `from` to `to` (both YYYY-MM-DD); negative when `to` is earlier. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** "วันศุกร์ อีก 24 วัน": a check on the day picked. */
+export function finishDayHint(date: string, today: string): string {
+  const days = daysBetween(today, date);
+  return `วัน${TH_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${days > 0 ? `อีก ${days} วัน` : 'วันนี้'}`;
+}
+
+/**
+ * TASK-0459: what the bar says beside the date told to the customer. Lateness is counted from the first
+ * date, and only while the goods are not made; whether a refund is due stays the API's answer.
+ */
+export function finishDateNote(
+  detail: Pick<ReviewDetail, 'finishDate' | 'status'>,
+  today: string,
+): { text: string; late: boolean } | null {
+  if (!detail.finishDate) return null;
+  const { promised, current } = detail.finishDate;
+  const making = canMoveFinishDate(detail.status);
+  const over = daysBetween(promised, today);
+  if (making && over > 0) return { text: `เลยวันแรกที่แจ้ง ${over} วัน`, late: true };
+  if (current !== promised) return { text: `แจ้งครั้งแรก ${formatThaiDate(promised)}`, late: false };
+  if (!making) return null;
+  return { text: over === 0 ? 'วันนี้' : `อีก ${-over} วัน`, late: false };
+}
+
+/** The API takes a date from the approval until the goods are made. */
+export const canMoveFinishDate = (status: string) =>
+  status === 'approved_for_production' || status === 'in_production';
 
 /** The reason with a quick phrase added, or null when it would pass the limit. */
 export function addQuickReason(reason: string, phrase: string): string | null {

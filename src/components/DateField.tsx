@@ -31,6 +31,8 @@ interface DateFieldProps {
   label: string;
   min?: string;
   max?: string;
+  /** Said for a typed day before `min`, in place of the general range message. */
+  minMessage?: string;
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -66,7 +68,7 @@ const Chevron = ({ d }: { d: string }) => (
  * native `YYYY-MM-DD` string, so it replaces the browser's native date input without touching the data sent.
  */
 export default function DateField({
-  id, value, onChange, label, min: minProp, max: maxProp, required = false, disabled = false, placeholder = 'วว/ดด/ปปปป',
+  id, value, onChange, label, min: minProp, max: maxProp, minMessage, required = false, disabled = false, placeholder = 'วว/ดด/ปปปป',
   presets = DEFAULT_DATE_PRESETS, className, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy,
 }: DateFieldProps) {
   // Every use below sees the caller's range narrowed to พ.ศ. 2443–2742, the years typing accepts (TASK-0391 F7).
@@ -130,7 +132,7 @@ export default function DateField({
       return;
     }
     const iso = parseDateText(typed);
-    const problem = iso ? rangeMessage(iso, minProp, maxProp) : invalidDateMessage(typed);
+    const problem = iso ? (minMessage && minProp && iso < minProp ? minMessage : rangeMessage(iso, minProp, maxProp)) : invalidDateMessage(typed);
     if (problem || !iso) {
       setError(problem);
       emit('');

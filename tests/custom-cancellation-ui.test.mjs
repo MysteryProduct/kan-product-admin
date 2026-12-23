@@ -301,17 +301,17 @@ test('a failed save keeps what was typed and shows the reason as an alert', asyn
 test('approval goes through the confirmation dialog and sends only the decision and the note', async () => {
   const ui = cancellation(viewOf({ current: cancellationRow() }), { seed: { [SLOT.note]: ' แจ้งลูกค้าแล้ว ' } });
   let tree = ui.draw();
-  assert.match(text(tree), /ยอดที่ต้องโอนคืน 120\.00 บาท/);
+  assert.match(text(tree), /โอนคืน 50% ของ 240\.00 บาท120\.00 บาท/);
   assert.equal(dialog(tree).props.isOpen, false);
   button(tree, 'อนุมัติยกเลิก').props.onClick();
   assert.deepEqual(ui.posts, [], 'the button itself decides nothing');
   tree = ui.draw();
   const confirm = dialog(tree);
   assert.equal(confirm.props.isOpen, true);
-  assert.equal(confirm.props.title, 'ยืนยันอนุมัติยกเลิกคำขอ CU256911260003');
+  assert.equal(confirm.props.title, 'อนุมัติยกเลิก CU256911260003?');
   assert.match(confirm.props.message, /ย้อนกลับไม่ได้/);
-  assert.match(text(confirm), /งานผลิตเริ่มผลิตแล้ว ระบบไม่ยกเลิกงานและไม่คืนวัตถุดิบให้เอง/);
-  assert.match(text(confirm), /ร้านต้องโอนคืน 120\.00 บาท/);
+  assert.match(text(confirm), /โอนคืน 120\.00 บาท แล้วมาบันทึกที่นี่/);
+  assert.match(text(confirm), /ต้องไปปิดงานที่เมนูผลิตสินค้า/);
   confirm.props.onConfirm();
   await settle();
   assert.deepEqual(ui.posts, [
@@ -369,7 +369,69 @@ test('before production starts the dialog says the job is cancelled and the refu
   );
   const words = text(dialog(ui.draw()));
   assert.match(words, /งานผลิตถูกยกเลิกและคืนยอดจองวัตถุดิบ/);
-  assert.match(words, /ร้านต้องโอนคืน 240\.00 บาท \(เต็มจำนวนที่รับชำระ\)/);
+  assert.match(words, /โอนคืน 240\.00 บาท แล้วมาบันทึกที่นี่/);
+});
+
+// --- TASK-0459: the shop is later than it told the customer -------------------
+
+const LATE = {
+  ...OPEN_PREVIEW,
+  lateReason: 'production',
+  promisedDate: '2027-01-15',
+  paidDate: null,
+  refundAmount: 240,
+};
+
+test('a late shop: the card gives the reason, both days and the whole amount, with no half rule', () => {
+  const ui = cancellation(
+    viewOf({ current: cancellationRow({ createdAt: '2027-01-18T03:00:00.000Z' }), preview: LATE }),
+    { props: { actionSlot: SLOT_NODE } },
+  );
+  const words = text(ui.draw());
+  assert.match(words, /ร้านช้ากว่าวันที่แจ้งแจ้งครั้งแรก 15 ม\.ค\. 2570ลูกค้าขอยกเลิก 18 ม\.ค\. 2570โอนคืนเต็มจำนวน240\.00 บาท/);
+  assert.doesNotMatch(words, /50%/);
+  assert.match(text(dialog(ui.draw())), /โอนคืน 240\.00 บาท แล้วมาบันทึกที่นี่ต้องไปปิดงานที่เมนูผลิตสินค้า/);
+});
+
+test('finished goods not sent within 7 days can be approved, and the stage goes with the approval', async () => {
+  const ui = cancellation(
+    viewOf({
+      current: cancellationRow(),
+      preview: { ...LATE, lateReason: 'dispatch', productionStage: 'produced', paidDate: '2027-01-05' },
+    }),
+  );
+  const tree = ui.draw();
+  assert.match(text(tree), /ร้านส่งช้าเกิน 7 วันชำระครบ 5 ม\.ค\. 2570 ยังไม่ได้ส่ง/);
+  assert.match(text(dialog(tree)), /วัตถุดิบที่ใช้ไปแล้วไม่คืนสต็อก/);
+  dialog(tree).props.onConfirm();
+  await settle();
+  assert.equal(ui.posts[0].body.expected_stage, 'produced');
+});
+
+test('goods finished in time say so and leave only the rejection', () => {
+  const tree = cancellation(
+    viewOf({ current: cancellationRow(), preview: { canRequest: false, blocked: 'produced', promisedDate: '2027-01-15' } }),
+  ).draw();
+  assert.match(text(tree), /ผลิตเสร็จทันกำหนด อนุมัติยกเลิกไม่ได้/);
+  assert.deepEqual(ofType(tree, 'button').map(text), ['ปฏิเสธคำขอ']);
+});
+
+test('a prepared parcel stops the approval, with a way to the parcel page', async () => {
+  const ui = cancellation(viewOf({ current: cancellationRow(), preview: { ...LATE, productionStage: 'produced' } }), {
+    seed: { [SLOT.data]: { code: 'CU1', jobOrderId: 'j', storeOrderId: 'st/1', view: viewOf({ current: cancellationRow(), preview: LATE }) } },
+    fail: 'ต้องยกเลิกพัสดุที่เตรียมไว้ก่อน',
+  });
+  dialog(ui.draw()).props.onConfirm();
+  await settle();
+  const [alert] = elements(ui.draw()).filter((node) => node.props?.role === 'alert');
+  assert.equal(text(alert), 'ต้องยกเลิกพัสดุที่เตรียมไว้ก่อน ไปหน้าจัดส่ง');
+  assert.equal(ofType(alert, 'a')[0].props.href, '/admin/store-fulfillment?orderId=st%2F1');
+});
+
+test('no request yet and the shop is late: everything would go back', () => {
+  const words = text(cancellation(viewOf({ canRequest: true, preview: LATE })).draw());
+  assert.match(words, /ร้านช้ากว่าวันที่แจ้ง ถ้ายกเลิกคืนเต็ม 240\.00 บาท/);
+  assert.doesNotMatch(words, /50%/);
 });
 
 test('rejecting sends the decision at once, and a second click while it runs sends nothing more', async () => {
@@ -387,7 +449,7 @@ test('a pending request on goods already produced can only be rejected', () => {
   );
   const tree = ui.draw();
   assert.deepEqual(ofType(tree, 'button').map(text), ['ปฏิเสธคำขอ']);
-  assert.match(text(tree), /งานนี้ผลิตเสร็จแล้ว อนุมัติยกเลิกไม่ได้ ปฏิเสธคำขอได้อย่างเดียว/);
+  assert.match(text(tree), /ผลิตเสร็จแล้ว อนุมัติยกเลิกไม่ได้/);
 });
 
 test('recording the transfer sends the reference and the day, and never an amount', async () => {
@@ -523,9 +585,9 @@ test('a request to decide is drawn in the top card, in three parts, and nothing 
   const [portal] = portals(tree);
   assert.equal(portal.props.target, SLOT_NODE);
   const card = portal.props.children;
-  assert.match(text(card), /^รอคุณพิจารณา: ลูกค้าขอยกเลิกคำขอผลิต/);
-  assert.match(text(card), /ระหว่างรอ ระบบไม่ให้รับชำระ สร้างงานผลิต หรือส่งเข้าหน้าจัดส่ง/);
-  assert.match(text(card), /ยอดที่ต้องโอนคืน 120\.00 บาท/);
+  assert.match(text(card), /^ลูกค้าขอยกเลิก รอคุณอนุมัติ/);
+  assert.match(text(card), /ระหว่างนี้รับเงิน ผลิต และส่งของไม่ได้/);
+  assert.match(text(card), /เริ่มผลิตแล้วโอนคืน 50% ของ 240\.00 บาท120\.00 บาท/);
   assert.equal(elements(card).filter((node) => node.props?.className === 'ka-so-cc__col' || node.props?.className === 'ka-so-cc__col ka-so-cc__col--calc').length, 3);
   assert.deepEqual(ofType(card, 'button').map(text), ['อนุมัติยกเลิก', 'ปฏิเสธคำขอ']);
   // Only the confirmation dialog is left outside the card.

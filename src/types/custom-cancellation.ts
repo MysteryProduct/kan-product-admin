@@ -2,7 +2,9 @@
 // No amount is ever sent: the API works out what is owed back.
 
 export type CustomCancellationStatus = 'pending' | 'approved' | 'rejected';
-export type CustomProductionStage = 'not_started' | 'in_progress';
+export type CustomProductionStage = 'not_started' | 'in_progress' | 'produced';
+/** TASK-0459: finished after the first date told, or not sent within 7 days of full payment. */
+export type CustomLateReason = 'production' | 'dispatch';
 
 export interface CustomCancellation {
   id: string;
@@ -16,6 +18,7 @@ export interface CustomCancellation {
   decisionNote: string | null;
   // Set by the approval: where production stood, and the job it left behind.
   productionStage: CustomProductionStage | null;
+  lateReason?: CustomLateReason | null;
   jobOrderId: string | null;
   jobOrderCode: string | null;
   // TASK-0373 R5: the kept job's status now; absent from an older API.
@@ -37,6 +40,11 @@ export interface CustomCancellationPreview {
   canRequest: boolean;
   blocked: 'cancelled' | 'produced' | null;
   productionStage?: CustomProductionStage;
+  // Why the shop is late, which gives everything back at any stage (TASK-0459).
+  lateReason?: CustomLateReason | null;
+  // The first finish date told to the customer, and the day the order was paid in full (YYYY-MM-DD).
+  promisedDate?: string | null;
+  paidDate?: string | null;
   paidAmount?: number;
   refundAmount?: number;
 }
