@@ -393,3 +393,49 @@ test('TASK-0467: what the employee asked for goes again after they sign in; a pa
   await assert.rejects(send('/auth/status', true));
   assert.deepEqual(sent.map(([url, , background]) => [url, background]), [['/dashboard/summary', '1'], ['/auth/status', '1']]);
 });
+
+test('TASK-0467: a loop one employee started sends nothing once someone else is signed in', async () => {
+  const user = (id) => JSON.stringify({ employee_id: id, employee_username: 'u' + id });
+  // Somebody signs in while the first delete is held; the loop lets each refusal go by, as the
+  // product page does. On the sign-in page openSession says so; in another tab only the cookie does.
+  for (const announced of [true, false]) {
+    const env = browserEnvironment();
+    const client = env.load('src/lib/axios.ts').default;
+    const { session, endExpiry } = env.load('src/lib/auth-storage.ts');
+    const sent = [];
+    const adapter = async (config) => {
+      sent.push(config.url);
+      if (sent.length > 1) return { status: 200, data: 'ok', config, headers: {}, statusText: 'OK' };
+      session.expired = true;
+      return rejectedResponse(401, {})(config);
+    };
+    session.owner = '1';
+    env.cookies.set('user', user('1'));
+    const loop = (async () => {
+      let failed = 0;
+      for (const id of ['a', 'b', 'c']) await client.delete('/product/' + id, { adapter }).catch(() => failed++);
+      return failed;
+    })();
+    await new Promise((done) => setTimeout(done, 5));
+    env.cookies.set('user', user('2'));
+    session.leaving = announced;
+    endExpiry(false);
+    assert.equal(await loop, 3);
+    assert.deepEqual(sent, ['/product/a']);
+    assert.deepEqual([...new Set(env.events)], ['auth:session-expired', ...(announced ? [] : ['auth:other-employee'])]);
+
+    // Signing in and out are the two things that are right for whoever is signed in.
+    for (const url of ['/auth/employee-login', '/auth/employee-login/verify', '/auth/logout']) await client.post(url, {}, { adapter });
+    assert.equal(sent.length, 4);
+  }
+});
+
+test('TASK-0467: while a new session is on its way, another one in the shared cookie only holds requests back', async () => {
+  const env = browserEnvironment();
+  const client = env.load('src/lib/axios.ts').default;
+  const { session } = env.load('src/lib/auth-storage.ts');
+  env.cookies.set('user', JSON.stringify({ employee_id: '2', employee_username: 'u2' }));
+  Object.assign(session, { owner: '1', changing: true });
+  await assert.rejects(client.get('/product', { adapter: async () => assert.fail('sent') }), { code: 'ERR_CANCELED' });
+  assert.deepEqual(env.events, []);
+});

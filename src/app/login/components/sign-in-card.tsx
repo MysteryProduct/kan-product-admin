@@ -148,7 +148,6 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
       ) : (
         <div className="ka-login__brand">
           {logo}
-          <p>Kan Product ระบบหลังร้าน</p>
         </div>
       )}
       <h1 id="login-title" ref={heading} tabIndex={-1}>{returning && step.name === 'password' ? 'หมดเวลาใช้งาน' : TITLES[step.name]}</h1>

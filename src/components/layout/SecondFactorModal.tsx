@@ -32,12 +32,15 @@ const FORM = 'second-factor-form';
 const authModel = new AuthModel();
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'ทำรายการไม่สำเร็จ กรุณาลองใหม่');
 
-/** Takes the focus when a view replaces the one that held it. */
-function ViewBody({ children }: { children: ReactNode }) {
+/**
+ * Takes the focus when a view replaces the one that held it. Not for the first view: the Modal
+ * places that focus itself, once it has noted which button opened it.
+ */
+function ViewBody({ replaces, children }: { replaces: boolean; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!body.current?.contains(document.activeElement)) body.current?.focus();
-  }, []);
+    if (replaces && !body.current?.contains(document.activeElement)) body.current?.focus();
+  }, [replaces]);
   return <div ref={body} tabIndex={-1} className="ka-2fa__dialog">{children}</div>;
 }
 
@@ -52,6 +55,7 @@ interface SecondFactorModalProps {
 export default function SecondFactorModal({ onClose, onChanged, onCleared }: SecondFactorModalProps) {
   const { user, confirmAuthenticatorChange } = useAuth();
   const [view, setView] = useState<View>({ name: 'overview' });
+  const [moved, setMoved] = useState(false);
   const [status, setStatus] = useState<SecondFactorStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -82,6 +86,7 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
 
   const show = (next: View, error: string | null = null) => {
     setView(next);
+    setMoved(true);
     setPassword('');
     setPasswordError(null);
     setKind('app');
@@ -338,7 +343,7 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
       closeOnEscape={view.name !== 'codes' && !pending}
       {...shell}
     >
-      <ViewBody key={view.name}>{body}</ViewBody>
+      <ViewBody key={view.name} replaces={moved}>{body}</ViewBody>
     </Modal>
   );
 }

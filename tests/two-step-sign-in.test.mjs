@@ -147,7 +147,11 @@ test('no change to the second step is sent without a password and a full code', 
   const sent = [];
   const page = mount(DIALOG, { api: { getSecondFactor: async () => status, clearSecondFactor: async (proof) => sent.push(proof) } });
   await settle();
+  // The first view leaves the focus to the Modal, which gives it back to the opener on closing.
+  const body = () => find(page.draw(), (node) => 'replaces' in node.props)[0].props.replaces;
+  assert.equal(body(), false);
   press(within(page), 'ล้าง');
+  assert.equal(body(), true);
   await submit(page);
   find(within(page), (node) => node.props.type === 'password')[0].props.onChange(typed('pw'));
   field(page).onChange('123');
@@ -306,7 +310,7 @@ async function provider(api = {}) {
       window: {
         addEventListener: (type, run) => { heard[type] = run; }, removeEventListener() {},
         dispatchEvent: (event) => events.push(event.type),
-        location: { assign: (path) => moved.push([path, page.now().user]) },
+        location: { assign: (path) => moved.push([path, page.now().user]), reload: () => moved.push(['reload']) },
       },
       localStorage: { removeItem() {} },
     },
@@ -381,7 +385,30 @@ test('TASK-0467: a session that runs out keeps its page and employee until they 
   const theirs = page.untilSignedIn();
   page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
   assert.equal(await theirs, false);
-  assert.deepEqual([page.now().user.employee_id, page.events.length], ['2', 1]);
+  // Only a new page is theirs; until it is there, this one shows and asks nothing.
+  assert.deepEqual([page.moved, page.now().user, page.now().isLoading, page.session.leaving, page.events.length], [[['/', null]], null, true, true, 1]);
+  assert.equal(JSON.parse(page.cookies.get('user')).employee_id, '2');
+  page.asked.status = 0;
+  page.heard.focus();
+  await settle();
+  assert.deepEqual([page.asked.status, page.now().isLoading], [0, true]);
+  page.heard.pageshow({ persisted: true });
+  assert.deepEqual(page.moved.at(-1), ['reload']);
+});
+
+test('TASK-0467: after signing out the page still belongs to that employee, until it is loaded again', async () => {
+  const page = await provider();
+  await page.now().logout();
+  page.now().openSession({ data: WORKER, permissions: [] });
+  assert.deepEqual([page.now().user.employee_id, page.moved.length], ['1', 0]);
+  page.heard.pageshow({ persisted: true });
+  await page.now().logout();
+  page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
+  assert.deepEqual(page.moved, [['/', null]]);
+  // A request that noticed first says the same.
+  const other = await provider();
+  other.heard['auth:other-employee']();
+  assert.deepEqual([other.moved, other.session.leaving], [[['/', null]], true]);
 });
 
 test('TASK-0467: another tab that lost the session does not take this page with it', async () => {

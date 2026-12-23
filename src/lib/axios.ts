@@ -3,6 +3,8 @@ import { getApiErrorMessage, isLoginRequest } from './api-error';
 import { reportApiFailure } from './error-reporter';
 import {
   activity,
+  isSomeoneElses,
+  OTHER_EMPLOYEE_EVENT,
   PERMISSIONS_REFRESH_EVENT,
   session,
   SESSION_EXPIRED_EVENT,
@@ -20,6 +22,8 @@ declare module 'axios' {
 const UNATTENDED_MS = 60_000;
 
 const isStatusCheck = (url = '') => /(?:^|\/)auth\/status(?:[?#]|$)/.test(url);
+/** The two that are right whoever is signed in. */
+const isSignInOrOut = (url = '') => isLoginRequest(url) || /(?:^|\/)auth\/logout$/.test(url);
 /** Someone is waiting for its answer. */
 const isAsked = (config?: InternalAxiosRequestConfig) =>
   !!config && !config.headers['X-Background'] && !isStatusCheck(config.url);
@@ -33,6 +37,12 @@ const axiosInstance = axios.create({
 });
 
 axiosInstance.interceptors.request.use((config) => {
+  // What one employee started must never be done as another.
+  if (typeof window !== 'undefined' && !isSignInOrOut(config.url) && isSomeoneElses()) {
+    // A change under way decides itself, when its answer comes, whose session stays.
+    if (!session.leaving && !session.changing) window.dispatchEvent(new Event(OTHER_EMPLOYEE_EVENT));
+    throw new axios.CanceledError();
+  }
   config.sessionVersion = session.version;
   const now = Date.now();
   // The API does not count these as use, so a screen left alone still runs out.
