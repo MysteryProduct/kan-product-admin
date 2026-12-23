@@ -3,6 +3,8 @@ import type { UserType } from '@/types/user';
 import type { AuthStatus } from '@/types/auth';
 
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
+/** Someone else is signed in now: this page has to go. */
+export const OTHER_EMPLOYEE_EVENT = 'auth:other-employee';
 export const PERMISSIONS_REFRESH_EVENT = 'auth:refresh-permissions';
 /** The same employee signed in again over an open page: what failed quietly meanwhile can be read again. */
 export const SESSION_RESUMED_EVENT = 'auth:session-resumed';
@@ -12,9 +14,18 @@ export const SESSION_RESUMED_EVENT = 'auth:session-resumed';
  * sessions this page has seen, so an answer to an older one is told apart; `changing` is true while a
  * change that kills this session waits for its new cookie: a 401 in that gap is not a sign-out.
  * `signingIn` is true between a right password and the end of the sign-in. `expired` is true while the
- * sign-in covers the page.
+ * sign-in covers the page. `owner` is the only employee this page ever works for, from its first
+ * sign-in until it is loaded again, signed out or not: a loop or a queue they started may still be
+ * running. `leaving` is true from the moment someone else signs in, until the browser loads anew.
  */
-export const session = { version: 0, changing: false, signingIn: false, expired: false };
+export const session = {
+  version: 0,
+  changing: false,
+  signingIn: false,
+  expired: false,
+  owner: null as string | null,
+  leaving: false,
+};
 
 const held: ((signedIn: boolean) => void)[] = [];
 
@@ -64,6 +75,13 @@ export function readCachedEmployee(): UserType | null {
   } catch {
     return null;
   }
+}
+
+/** The cookie all tabs share would sign this page's requests as somebody else. */
+export function isSomeoneElses(): boolean {
+  if (session.leaving) return true;
+  const current = readCachedEmployee();
+  return !!session.owner && !!current && current.employee_id !== session.owner;
 }
 
 export function employeeFromStatus(
