@@ -34,7 +34,8 @@ jobs:
           persist-credentials: false
       # The whole history, values never printed. No network: nothing it reads
       # can leave the runner. Merges are read against their first parent, since
-      # git shows no diff for them otherwise. Zero commits read is a failure.
+      # git shows no diff for them otherwise. Gitleaks exits 0 when git stops
+      # partway or reads nothing, so both are checked here.
       - shell: bash
         run: |
           git rev-parse HEAD
@@ -42,6 +43,7 @@ jobs:
             git /repo --redact=100 --no-banner --no-color --verbose \
             --log-opts="--all --full-history --diff-merges=first-parent" 2>&1 | tee "$RUNNER_TEMP/secrets.log"
           grep -qE '(^|[^0-9])[1-9][0-9]* commits scanned' "$RUNNER_TEMP/secrets.log"
+          if grep -E ' (ERR|FTL) |^fatal:' "$RUNNER_TEMP/secrets.log"; then exit 1; fi
         env:
           GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
 

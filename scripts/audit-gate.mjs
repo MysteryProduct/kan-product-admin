@@ -55,6 +55,10 @@ const CLAUSE = new RegExp(
 );
 const WILDCARD = /\.[xX*?].*$/;
 
+/** `16.5` names every 16.5.x, as it does for npm. */
+const widen = (version) =>
+  /^v?\d+(?:\.\d+)?$/.test(version) ? `${version}.x` : version;
+
 const normalize = (text) =>
   text
     .replaceAll('≥', '>=')
@@ -70,7 +74,8 @@ const pastWildcard = (version) => {
 };
 
 /** A wildcard takes the widest meaning it can have. */
-function bounds(operator = '=', version) {
+function bounds(operator = '=', text) {
+  const version = /^[<>]$|^>=$/.test(operator) ? text : widen(text);
   if (!WILDCARD.test(version)) return [{ operator, bound: version }];
   const from = { operator: '>=', bound: version.replace(WILDCARD, '') };
   const to = { operator: '<', bound: pastWildcard(version) };
@@ -123,6 +128,7 @@ export function isAffected(version, range, patched = '') {
 /** At or past the fix of its own minor line, or past every listed fix. */
 function isPatched(version, patched) {
   const fixes = (normalize(patched).match(new RegExp(VERSION, 'g')) ?? [])
+    .map(widen)
     .map((fix) => (WILDCARD.test(fix) ? pastWildcard(fix) : fix))
     .sort(compareVersions);
   if (!fixes.length) return false;

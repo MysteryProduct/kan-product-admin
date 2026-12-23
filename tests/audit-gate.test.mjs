@@ -40,6 +40,15 @@ test('advisory ranges, as maintainers write them', () => {
     ['17.0.0', '16.x', '', false],
     ['16.4.0', '≥16.0.0 ≤16.5.1', '', true],
     ['16.4.0', '>= 16.0.0 until 16.2.0', '', true],
+    // A short version names its whole line (review F11).
+    ['16.5.1', '>= 16.0.0 <= 16.5', '', true],
+    ['16.6.0', '>= 16.0.0 <= 16.5', '', false],
+    ['16.5.0', '>= 16.0.0 < 16.5', '', false],
+    ['15.4.4', '15.0.0 - 15.4', '', true],
+    ['16.4.0', '16', '', true],
+    ['16.4.0', '<= 16', '', true],
+    ['16.4.2', '16.4', '', true],
+    ['16.4.0', '>= 16.0.0', '16', true],
     ['16.5.2-canary.1', '>= 16.0.0, < 16.5.2', '16.5.2', true],
   ];
   for (const [version, range, patched, expected] of cases)
