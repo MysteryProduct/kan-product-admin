@@ -1,0 +1,56 @@
+name: admin security
+
+# TASK-0471. Runs on develop too, where the work is merged first.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - run: node scripts/audit-gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The whole history, values never printed. No network: nothing it reads
+      # can leave the runner.
+      - run: >-
+          docker run --rm --network none -v "$PWD:/repo:ro" "$GITLEAKS"
+          git /repo --redact=100 --no-banner --verbose
+        env:
+          GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: docker build -t app:scan --build-arg NEXT_PUBLIC_API_URL=http://localhost:3003/ .
+      - run: mkdir -p "$RUNNER_TEMP/image" && docker save app:scan -o "$RUNNER_TEMP/image/app.tar"
+      # Blocks on what an update can fix. The scanner gets the saved image, not
+      # the Docker socket.
+      - run: >-
+          docker run --rm -v "$RUNNER_TEMP/image:/scan:ro" -v "$PWD/.grype.yaml:/.grype.yaml:ro"
+          "$GRYPE" docker-archive:/scan/app.tar --config /.grype.yaml
+        env:
+          GRYPE: anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 # v0.124.0

@@ -1,0 +1,9 @@
+# TASK-0471: gitleaks 8.30.1 has no rule for the payment provider's secret keys.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "omise-secret-key"
+description = "Omise secret key"
+regex = '''\bskey_(?:test_)?[0-9a-z]{16,}\b'''
+keywords = ["skey_"]

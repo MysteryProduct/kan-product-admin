@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.1-alpine AS base
+FROM node:24.24.0-alpine AS base
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
 FROM base AS builder
@@ -19,7 +19,10 @@ ARG NEXT_PUBLIC_APP_VERSION
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN npm run build
 
-FROM node:24.22.1-alpine AS runner
+FROM node:24.24.0-alpine AS runner
+# TASK-0471: nothing here installs packages; npm would only bring its own
+# vulnerable dependencies into the running image.
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=5001
