@@ -19,6 +19,9 @@ const EVENT_LABELS: Record<AccessLogType, Record<string, string>> = {
     license_changed: 'ย้ายกลุ่มสิทธิ์',
     disabled: 'ปิดใช้งาน',
     enabled: 'เปิดใช้งาน',
+    password_set: 'ตั้งรหัสผ่านให้',
+    customer_records_read: 'เปิดข้อมูลลูกค้ามากผิดปกติ',
+    wrong_codes: 'ใส่รหัสยืนยันผิดหลายครั้ง',
     second_factor_reset: 'รีเซ็ตยืนยันตัวตนสองขั้น',
     second_factor_enabled: 'ตั้งค่ายืนยันตัวตนสองขั้น',
     second_factor_changed: 'เปลี่ยนเครื่องยืนยันตัวตน',
@@ -80,6 +83,8 @@ export function describeAccessLog(
       // The command has nobody signed in, so the log names the account itself.
       case 'employee:second_factor_reset':
         return entry.next_value?.via === 'server_command' ? ['ทำด้วยคำสั่งบนเซิร์ฟเวอร์'] : [];
+      case 'employee:customer_records_read':
+        return [`${entry.next_value?.count ?? '-'} รายการขึ้นไปในวันเดียว`];
       default:
         return [];
     }

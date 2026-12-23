@@ -88,6 +88,14 @@ test('employee events show the license involved; an unknown action falls back to
   });
 });
 
+test('what the owner was mailed about reads in Thai', () => {
+  assert.equal(describeAccessLog(entry('employee', 'password_set')).event, 'ตั้งรหัสผ่านให้');
+  assert.equal(describeAccessLog(entry('employee', 'wrong_codes')).event, 'ใส่รหัสยืนยันผิดหลายครั้ง');
+  const read = describeAccessLog(entry('employee', 'customer_records_read', null, { count: 300 }));
+  assert.equal(read.event, 'เปิดข้อมูลลูกค้ามากผิดปกติ');
+  assert.deepEqual(plain(read.details), ['300 รายการขึ้นไปในวันเดียว']);
+});
+
 test('a two-step reset reads in Thai and says when the server command did it', () => {
   const byAdmin = describeAccessLog(entry('employee', 'second_factor_reset'));
   assert.equal(byAdmin.event, 'รีเซ็ตยืนยันตัวตนสองขั้น');
