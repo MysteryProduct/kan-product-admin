@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DataTable, DataTableColumn } from '@/components/DataTable';
 import { PaginationMeta } from '@/types/pagination';
 import { Material, MaterialResponse } from '@/types/material';
@@ -16,6 +16,9 @@ import ColorModel from '@/models/color';
 import SizeModel from '@/models/size';
 import { formatThaiDate } from '@/lib/date-format';
 import { toNameOptions } from '@/lib/filter-options';
+import { createLatestGate } from '@/lib/latest-request';
+import FilterChip from '@/components/FilterChip';
+import type { RowMenuItem } from '@/components/RowMenu';
 import LoadErrorBanner, { failedLabels, loadErrorText, partialLoadText } from '@/components/LoadErrorBanner';
 
 const materialModel = new MaterialModel();
@@ -52,6 +55,9 @@ export default function MaterialsPage() {
 	const [materialToDelete, setMaterialToDelete] = useState<Material | null>(null);
 	const [colorOptions, setColorOptions] = useState<{ label: string; value: string }[]>([]);
 	const [sizeOptions, setSizeOptions] = useState<{ label: string; value: string }[]>([]);
+	// The button that retried, cleared or deleted leaves the page, so focus moves to the list instead of being lost.
+	const listRef = useRef<HTMLElement>(null);
+	const focusList = () => listRef.current?.focus();
 	const [resultDialog, setResultDialog] = useState<{
 		isOpen: boolean;
 		status: 'success' | 'error';
@@ -78,21 +84,32 @@ export default function MaterialsPage() {
 		};
 		void fetchOptions();
 	}, []);
-	const requestMaterials = useCallback((targetPage = currentPage) =>
-		materialModel
-			.getMaterials(targetPage, 10, appliedSearchQuery, sortField, sortOrder, filters)
+	// Filters stay open while the list loads, so a slower answer to an older query must not replace the current one.
+	const listGate = useRef(createLatestGate());
+	const requestMaterials = useCallback(() => {
+		const ticket = listGate.current.begin();
+		return materialModel
+			.getMaterials(currentPage, 10, appliedSearchQuery, sortField, sortOrder, filters)
 			.then((response) => {
+				if (!listGate.current.isLatest(ticket)) return;
 				setMaterials(response);
 				setMeta(response.meta);
 			})
 			.catch((error) => {
+				if (!listGate.current.isLatest(ticket)) return;
 				console.error('Failed to fetch materials:', error);
 				setListError(loadErrorText('รายการวัตถุดิบ', error));
 			})
-			.finally(() => setLoading(false)), [appliedSearchQuery, currentPage, sortField, sortOrder, filters]);
+			.finally(() => {
+				if (listGate.current.isLatest(ticket)) setLoading(false);
+			});
+	}, [appliedSearchQuery, currentPage, sortField, sortOrder, filters]);
 
 	// A new query shows the loading state at once (during render); the effect only sends the request.
-	const query = [appliedSearchQuery, currentPage, sortField, sortOrder, filters] as const;
+	// Asking again counts as a new query, so it uses the filters of that moment, not those of the click that caused it.
+	const [reload, setReload] = useState(0);
+	const askAgain = () => setReload((count) => count + 1);
+	const query = [appliedSearchQuery, currentPage, sortField, sortOrder, filters, reload] as const;
 	const [requested, setRequested] = useState<typeof query | null>(null);
 	if (!requested || query.some((value, index) => value !== requested[index])) {
 		setRequested(query);
@@ -102,13 +119,7 @@ export default function MaterialsPage() {
 
 	useEffect(() => {
 		void requestMaterials();
-	}, [requestMaterials]);
-
-	const fetchMaterials = (targetPage = currentPage) => {
-		setLoading(true);
-		setListError(null);
-		return requestMaterials(targetPage);
-	};
+	}, [requestMaterials, reload]);
 
 	const handleSearch = () => {
 		setCurrentPage(1);
@@ -116,6 +127,7 @@ export default function MaterialsPage() {
 	};
 
 	const handleClearSearch = () => {
+		focusList();
 		setSearchQuery('');
 		setAppliedSearchQuery('');
 		setCurrentPage(1);
@@ -139,25 +151,19 @@ export default function MaterialsPage() {
 		setSortOrder(sort.direction);
 	};
 
-	const handleFilterChange = (tableFilters: Record<string, string | string[]>) => {
-		const nextFilters: { color?: string[]; size?: string[] } = {};
-		for (const key of ['color', 'size'] as const) {
-			const value = tableFilters[key];
-			if (Array.isArray(value) && value.length > 0) {
-				nextFilters[key] = value;
-			}
-		}
+	const handleFilterChange = (key: 'color' | 'size', values: string[]) => {
 		setCurrentPage(1);
-		setFilters(nextFilters);
+		setFilters((prev) => {
+			const next = { ...prev };
+			if (values.length > 0) next[key] = values;
+			else delete next[key];
+			return next;
+		});
 	};
 
-	const handleRefreshMaterials = async (checkPageAfterDelete = false) => {
-		let targetPage = currentPage;
-		if (checkPageAfterDelete && currentPage > 1 && (materials?.data.length || 0) === 1) {
-			targetPage = currentPage - 1;
-			setCurrentPage(targetPage);
-		}
-		await fetchMaterials(targetPage);
+	const handleClearAll = () => {
+		handleClearSearch();
+		setFilters({});
 	};
 
 	const handleDelete = async () => {
@@ -167,7 +173,11 @@ export default function MaterialsPage() {
 
 		try {
 			await materialModel.deleteMaterial(materialToDelete.material_id);
-			await handleRefreshMaterials(true);
+			// The last row of a page is gone: show the page before it, unless another page was opened meanwhile.
+			if (materials?.data.length === 1) {
+				setCurrentPage((page) => (page === currentPage && page > 1 ? page - 1 : page));
+			}
+			askAgain();
 			setResultDialog({
 				isOpen: true,
 				status: 'success',
@@ -193,125 +203,110 @@ export default function MaterialsPage() {
 		}).format(amount);
 	};
 
+	const openDetail = (row: Material) => {
+		setSelectedMaterial(row);
+		setIsDetailOpen(true);
+	};
+
+	// Five columns, so the table fits beside the open sidebar from 640px up without scrolling sideways.
 	const columns: DataTableColumn<Material>[] = [
 		{
-			key: 'material_code',
-			label: 'รหัสวัตถุดิบ',
-			width: '140px',
-			render: (_, row) => <span className="font-mono break-all">{row.material_code || '-'}</span>,
-		},
-		{
 			key: 'material_name',
-			label: 'ชื่อวัตถุดิบ',
-			width: '260px',
-		},
-		{
-			key: 'material_description',
-			label: 'รายละเอียด',
-			render: (value) => {
-				const description = String(value || '-');
-				return description.length > 120 ? `${description.slice(0, 120)}...` : description;
+			label: 'วัตถุดิบ',
+			render: (_, row) => {
+				const description = row.material_description || '-';
+				return (
+					<div className="[overflow-wrap:anywhere]">
+						<button
+							type="button"
+							onClick={() => openDetail(row)}
+							className="cursor-pointer text-left font-semibold hover:text-[var(--brand-ink)] hover:underline"
+						>
+							{row.material_name}
+						</button>
+						<p className="text-sm font-normal text-[var(--ink-muted)]">
+							<span className="font-mono">{row.material_code || '-'}</span>
+							{'\u00a0· '}
+							{description.length > 120 ? `${description.slice(0, 120)}...` : description}
+						</p>
+					</div>
+				);
 			},
 		},
 		{
-			key: 'adddate',
-			label: 'วันที่เพิ่ม',
-			sortable: true,
-			render: (value) => formatThaiDate(value as Date),
+			key: 'color',
+			label: 'สี / ขนาด',
+			width: '136px',
+			render: (_, row) => (
+				<div className="[overflow-wrap:anywhere]">
+					<div>{row.color?.color_name || '-'}</div>
+					<div className="text-[var(--ink-muted)]">{row.size?.size_name || '-'}</div>
+				</div>
+			),
 		},
 		{
 			key: 'material_price',
 			label: 'ราคา',
+			width: '112px',
 			sortable: true,
-			render: (value) => `฿${formatCurrency(Number(value || 0))}`,
+			render: (value) => <div className="numeric whitespace-nowrap">฿{formatCurrency(Number(value || 0))}</div>,
 		},
 		{
-			key: 'color' as keyof Material,
-			label: 'สีสินค้า',
-			filterable: true,
-			filterType: 'multi-select',
-			filterOptions: colorOptions,
-			filterValue: (row) => row.color?.color_name || '',
-			render: (value) => (value as Material['color'])?.color_name,
+			key: 'adddate',
+			label: 'วันที่เพิ่ม',
+			width: '132px',
+			sortable: true,
+			render: (value) => <span className="whitespace-nowrap">{formatThaiDate(value as Date)}</span>,
 		},
-		{
-			key: 'size' as keyof Material,
-			label: 'ขนาดสินค้า',
-			filterable: true,
-			filterType: 'multi-select',
-			filterOptions: sizeOptions,
-			filterValue: (row) => row.size?.size_name || '',
-			render: (value) => (value as Material['size'])?.size_name,
-		},
-		{
-			key: 'material_id',
-			label: 'การจัดการ',
-			width: '180px',
-			render: (_, row) => (
-				<div className="flex items-center gap-2">
-					<button
-						onClick={() => {
-							setSelectedMaterial(row);
-							setIsDetailOpen(true);
-						}}
-						className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-						type="button"
-						title="ดูรายละเอียด"
-						aria-label="ดูรายละเอียด"
-					>
-						<svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-							<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-						</svg>
-					</button>
+	];
 
-					{canEditMaterial && (
-						<button
-							onClick={() => {
-								setSelectedMaterial(row);
-								setIsUpdateOpen(true);
-							}}
-							className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-							type="button"
-							title="แก้ไข"
-							aria-label="แก้ไข"
-						>
-							<svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-								<path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828zM5 12v3h3l8.293-8.293-3-3L5 12z" />
-							</svg>
-						</button>
-					)}
+	const rowMenu = (row: Material): RowMenuItem[] => [
+		{ label: 'ดูรายละเอียด', icon: 'view', onSelect: () => openDetail(row) },
+		...(canEditMaterial
+			? [{
+				label: 'แก้ไข',
+				icon: 'edit' as const,
+				onSelect: () => {
+					setSelectedMaterial(row);
+					setIsUpdateOpen(true);
+				},
+			}]
+			: []),
+		...(canDeleteMaterial
+			? [{
+				label: 'ลบ',
+				icon: 'delete' as const,
+				tone: 'danger' as const,
+				onSelect: () => {
+					setMaterialToDelete(row);
+					setIsDeleteDialogOpen(true);
+				},
+			}]
+			: []),
+	];
 
-					{canDeleteMaterial && (
-						<button
-							onClick={() => {
-								setMaterialToDelete(row);
-								setIsDeleteDialogOpen(true);
-							}}
-							className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--danger)]"
-							type="button"
-							title="ลบ"
-							aria-label="ลบ"
-						>
-							<svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-								<path
-									fillRule="evenodd"
-									d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-									clipRule="evenodd"
-								/>
-							</svg>
-						</button>
-					)}
-				</div>
-			),
-		},
+	// The API compares names in lower case, so the chips hold them that way.
+	const filterChips = ([['color', 'สี', colorOptions], ['size', 'ขนาด', sizeOptions]] as const).map(([key, label, names]) => ({
+		key,
+		label,
+		options: names.map((option) => ({ value: option.value.toLowerCase(), label: option.label })),
+		selected: filters[key] ?? [],
+	}));
+	const activeFilters = [
+		...(appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []),
+		...filterChips
+			.filter((chip) => chip.selected.length > 0)
+			.map((chip) => `${chip.label}: ${chip.options.filter((option) => chip.selected.includes(option.value)).map((option) => option.label).join(', ')}`),
 	];
 
 	return (
 		<div className="bg-[var(--bg-page)] p-2 sm:p-4 md:p-6 lg:p-8">
 			<LoadErrorBanner message={optionsError} className="mb-4" />
-			<LoadErrorBanner message={listError} onRetry={() => void fetchMaterials()} className="mb-4" />
-			<div className="overflow-hidden rounded-xl bg-[var(--bg-surface)] shadow-sm sm:rounded-2xl">
+			<LoadErrorBanner message={listError} onRetry={() => {
+				focusList();
+				askAgain();
+			}} className="mb-4" />
+			<section ref={listRef} tabIndex={-1} aria-label="รายการวัตถุดิบ" className="overflow-hidden rounded-xl bg-[var(--bg-surface)] shadow-sm sm:rounded-2xl">
 				<div className="border-b border-[var(--border)] p-3 sm:p-4 md:p-6">
 					<div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 						<div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:max-w-md sm:flex-1 sm:flex-row">
@@ -372,33 +367,50 @@ export default function MaterialsPage() {
 							</button>
 						)}
 					</div>
+					<div className="mt-3 flex flex-wrap gap-2">
+						{filterChips.map((chip) => (
+							<FilterChip
+								key={chip.key}
+								label={chip.label}
+								options={chip.options}
+								selected={chip.selected}
+								onChange={(values) => handleFilterChange(chip.key, values)}
+								// The old total would be wrong while the new list is on its way.
+								resultCount={loading ? undefined : meta?.total}
+							/>
+						))}
+					</div>
 				</div>
 
 				{loading && <LoadingSkeletonProps />}
-				<DataTable
-					activeFilters={appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []}
-					onClearFilters={handleClearSearch}
-					cardTitleKey="material_name"
-					cardsBesideHelp
-					data={materials?.data || []}
-					columns={columns}
-					keyField="material_id"
-					disabled={loading}
-					className="bg-[var(--bg-surface)] p-1"
-					paginationMeta={meta}
-					currentPage={currentPage}
-					onPageChange={setCurrentPage}
-					onFilterChange={handleFilterChange}
-					onSortChange={handleSortChange}
-				/>
+				{/* A failed load with nothing to show must not read "ไม่พบข้อมูล"; hidden, not removed, so the table keeps its sort. */}
+				<div hidden={Boolean(listError) && !materials?.data.length}>
+					<DataTable
+						activeFilters={activeFilters}
+						onClearFilters={handleClearAll}
+						cardTitleKey="material_name"
+						cardsBesideHelp
+						data={materials?.data || []}
+						columns={columns}
+						keyField="material_id"
+						rowActions={{ getLabel: (row) => row.material_name, items: rowMenu }}
+						loading={loading && !materials}
+						disabled={loading}
+						className="bg-[var(--bg-surface)] p-1 [&_td>.numeric]:text-right [&_th:nth-child(3)_.flex]:justify-end"
+						paginationMeta={meta}
+						currentPage={currentPage}
+						onPageChange={setCurrentPage}
+						onSortChange={handleSortChange}
+					/>
+				</div>
 
-			</div>
+			</section>
 
 			{canAddMaterial && (
 				<InsertMaterialForm
 					isOpen={isInsertOpen}
 					onClose={() => setIsInsertOpen(false)}
-					onSuccess={() => void handleRefreshMaterials()}
+					onSuccess={askAgain}
 				/>
 			)}
 
@@ -409,7 +421,7 @@ export default function MaterialsPage() {
 						setIsUpdateOpen(false);
 						setSelectedMaterial(null);
 					}}
-					onSuccess={() => void handleRefreshMaterials()}
+					onSuccess={askAgain}
 					initialData={selectedMaterial}
 				/>
 			)}
@@ -437,11 +449,15 @@ export default function MaterialsPage() {
 			/>
 
 			<ActionResultDialog
-				isOpen={resultDialog.isOpen}
+				// Told once the list has answered: closed earlier, focus would return to the deleted row and vanish with it.
+				isOpen={resultDialog.isOpen && !(resultDialog.status === 'success' && loading)}
 				status={resultDialog.status}
 				action="delete"
 				message={resultDialog.message}
-				onClose={() => setResultDialog((prev) => ({ ...prev, isOpen: false }))}
+				onClose={() => {
+					setResultDialog((prev) => ({ ...prev, isOpen: false }));
+					if (resultDialog.status === 'success') focusList();
+				}}
 			/>
 		</div>
 	);
