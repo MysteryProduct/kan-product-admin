@@ -92,9 +92,35 @@
     "password": "string",
     "username": "string"
   },
+  "POST /auth/employee-login/enroll": {
+    "step_token": "string"
+  },
+  "POST /auth/employee-login/enroll/confirm": {
+    "code": "string",
+    "step_token": "string"
+  },
+  "POST /auth/employee-login/verify": {
+    "code": "string",
+    "step_token": "string"
+  },
   "POST /auth/login": {
     "password": "string",
     "username": "string"
+  },
+  "POST /auth/second-factor/change": {
+    "code": "string",
+    "password": "string"
+  },
+  "POST /auth/second-factor/change/confirm": {
+    "code": "string"
+  },
+  "POST /auth/second-factor/disable": {
+    "code": "string",
+    "password": "string"
+  },
+  "POST /auth/second-factor/recovery-codes": {
+    "code": "string",
+    "password": "string"
   },
   "POST /category": {
     "category_name": "string",

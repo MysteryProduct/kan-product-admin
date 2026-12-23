@@ -76,6 +76,14 @@ http
         send(401, { message: 'Invalid credentials' });
         return;
       }
+      send(201, { next_step: 'verify', step_token: 'step' });
+      return;
+    }
+    if (pathname === '/auth/employee-login/verify') {
+      if (body.step_token !== 'step' || body.code !== '123456') {
+        send(400, { message: 'รหัสไม่ถูกต้องหรือใช้ไปแล้ว รอรหัสใหม่' });
+        return;
+      }
       send(201, {
         data: employee,
         access_token: token,

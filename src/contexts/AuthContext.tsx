@@ -8,8 +8,10 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
+import axios from 'axios';
 import Cookies from 'js-cookie';
 import AuthModel from '@/models/auth-model';
+import type { AuthResponse } from '@/types/auth';
 import type { UserType } from '@/types/user';
 import type { PermissionItem } from '@/types/permission';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -20,6 +22,7 @@ import {
   readCachedEmployee,
   storeEmployee,
   storeSession,
+  tokenChange,
   SESSION_EXPIRED_EVENT,
   PERMISSIONS_REFRESH_EVENT,
 } from '@/lib/auth-storage';
@@ -30,8 +33,9 @@ interface AuthContextType {
   isLoading: boolean;
   sessionError: string | null;
   refreshSession: () => Promise<void>;
-  login: (username: string, password: string) => Promise<void>;
+  openSession: (response: AuthResponse) => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  confirmAuthenticatorChange: (code: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -45,7 +49,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const requestVersion = useRef(0);
-  const loginPending = useRef(false);
 
   const logout = useCallback(() => {
     requestVersion.current += 1;
@@ -57,7 +60,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (loginPending.current) return;
     const version = ++requestVersion.current;
     const token = Cookies.get('token');
     if (!token) {
@@ -102,49 +104,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshSession, logout]);
 
-  const login = async (username: string, password: string) => {
-    if (!username || !password)
-      throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
-    if (loginPending.current)
-      throw new Error('กำลังเข้าสู่ระบบ กรุณารอสักครู่');
-    loginPending.current = true;
-    const version = ++requestVersion.current;
-    try {
-      const response = await authModel.getLogin({ username, password });
-      if (version !== requestVersion.current)
-        throw new Error('สถานะการเข้าสู่ระบบเปลี่ยนแล้ว กรุณาลองใหม่');
-      const employee = publicEmployee(response.data);
-      if (
-        !employee ||
-        !response.access_token ||
-        !Array.isArray(response.permissions)
-      )
-        throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
-      storeSession(response.access_token, employee);
-      setUser(employee);
-      setPermissions(response.permissions);
-      setSessionError(null);
-      setIsLoading(false);
-    } finally {
-      loginPending.current = false;
-    }
+  // The only place a signed-in session begins in the browser: both ways through the second step
+  // end here (TASK-0466).
+  const openSession = (response: AuthResponse) => {
+    const employee = publicEmployee(response.data);
+    if (
+      !employee ||
+      !response.access_token ||
+      !Array.isArray(response.permissions)
+    )
+      throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
+    // A status check still on its way belongs to the session before this one.
+    requestVersion.current += 1;
+    storeSession(response.access_token, employee);
+    setUser(employee);
+    setPermissions(response.permissions);
+    setSessionError(null);
+    setIsLoading(false);
   };
 
-  const changePassword = async (
-    currentPassword: string,
-    newPassword: string,
+  /** For a change that ends every session and answers with a new token for this one. */
+  const continueWithNewToken = async (
+    change: () => Promise<{ access_token: string }>,
   ) => {
     if (!user) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
-    const { access_token } = await authModel.changePassword(
-      currentPassword,
-      newPassword,
-    );
-    // The old token is already dead; keep the new one before anything else sends a request. A late
-    // 401 for a request made with the old token is ignored by the Axios client because its token
-    // no longer matches the cookie.
-    storeSession(access_token, user);
+    // The old token dies before the answer arrives. A 401 for a request made with it is ignored by
+    // the Axios client until then, and afterwards because it no longer matches the cookie.
+    const before = Cookies.get('token');
+    tokenChange.pending = true;
+    try {
+      const { access_token } = await change();
+      // Signed out, or in as someone else, in another tab meanwhile: that one stands.
+      if (Cookies.get('token') === before) storeSession(access_token, user);
+    } catch (error) {
+      tokenChange.pending = false;
+      // This session itself was over: the status check signs out as usual.
+      if (axios.isAxiosError(error) && error.response?.status === 401) await refreshSession();
+      throw error;
+    }
+    tokenChange.pending = false;
     await refreshSession();
   };
+
+  const changePassword = (currentPassword: string, newPassword: string) =>
+    continueWithNewToken(() =>
+      authModel.changePassword(currentPassword, newPassword),
+    );
+
+  const confirmAuthenticatorChange = (code: string) =>
+    continueWithNewToken(() => authModel.confirmAuthenticatorChange(code));
 
   return (
     <AuthContext.Provider
@@ -154,8 +162,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         sessionError,
         refreshSession,
-        login,
+        openSession,
         changePassword,
+        confirmAuthenticatorChange,
         logout,
         isAuthenticated: !!user,
       }}

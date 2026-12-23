@@ -108,6 +108,33 @@ test('401 on login preserves session and stays on the login form', async () => {
   assert.deepEqual(env.events, []);
 });
 
+test('401 in the second sign-in step says it ran out of time and touches no session', async () => {
+  for (const url of [
+    '/auth/employee-login/verify',
+    '/auth/employee-login/enroll',
+    '/auth/employee-login/enroll/confirm',
+  ]) {
+    const env = browserEnvironment();
+    env.cookies.set('token', 'existing-session');
+    const client = env.load('src/lib/axios.ts').default;
+    await assert.rejects(
+      client.post(
+        url,
+        { step_token: 'late', code: '123456' },
+        {
+          adapter: rejectedResponse(401, { message: 'x' }, (config) => {
+            assert.equal(config.headers.Authorization, undefined);
+          }),
+        },
+      ),
+      /หมดเวลา กรุณาเข้าสู่ระบบใหม่/,
+    );
+    assert.equal(env.cookies.get('token'), 'existing-session');
+    assert.deepEqual(env.redirects, []);
+    assert.deepEqual(env.events, []);
+  }
+});
+
 test('401 for the current authenticated request clears session and redirects', async () => {
   const env = browserEnvironment();
   env.cookies.set('token', 'expired-session');
@@ -301,4 +328,20 @@ test('settings updates reject missing response data instead of reporting false s
     new SettingsModel().updateSettings({ setting_id: 'settings-1' }),
     /ไม่ได้ส่งข้อมูล/,
   );
+});
+
+test('TASK-0466: a 401 for the old token while its replacement is on the way does not sign out', async () => {
+  const env = browserEnvironment();
+  env.cookies.set('token', 'current-session');
+  const client = env.load('src/lib/axios.ts').default;
+  const { tokenChange } = env.load('src/lib/auth-storage.ts');
+  const call = () => assert.rejects(client.get('/product', { adapter: rejectedResponse(401, {}) }));
+  tokenChange.pending = true;
+  await call();
+  assert.equal(env.cookies.get('token'), 'current-session');
+  assert.deepEqual(env.redirects, []);
+  tokenChange.pending = false;
+  await call();
+  assert.equal(env.cookies.get('token'), undefined);
+  assert.deepEqual(env.redirects, ['/login']);
 });

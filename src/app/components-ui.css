@@ -677,3 +677,89 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
   .ka-datecal__day { width: 100%; max-width: 48px; margin: 0 auto; }
   .ka-datecal__chip { flex: 1; }
 }
+
+/* ---------- Two-step sign-in (TASK-0466) ---------- */
+@layer components {
+/* The logo's two slashes, pale and behind the card. A gradient cannot widen the page. */
+.ka-login {
+  display: grid; place-items: center; min-height: 100dvh; padding: 32px 24px;
+  background: linear-gradient(114deg, transparent calc(50% + 48px), var(--brand-soft) calc(50% + 49px) calc(50% + 322px), transparent calc(50% + 323px) calc(50% + 388px), var(--brand-soft) calc(50% + 389px) calc(50% + 498px), transparent calc(50% + 499px)) var(--bg-page);
+}
+.ka-login__card { width: 100%; max-width: 496px; padding: 36px 40px; border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--shadow-raise); }
+.ka-login__brand { display: grid; justify-items: center; margin-bottom: 24px; }
+.ka-login__brand .ka-logo-plate { width: 80px; height: 80px; border-radius: var(--radius-panel); box-shadow: 0 0 0 1px var(--border); }
+.ka-login__brand img { width: 64px; height: 64px; }
+.ka-login__progress { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; margin-bottom: 24px; font: 500 14px/22px var(--ka-font); color: var(--ink-muted); }
+.ka-login__progress .ka-logo-plate { width: 44px; height: 44px; box-shadow: 0 0 0 1px var(--border); }
+.ka-login__progress img { width: 34px; height: 34px; }
+.ka-login__bars { display: flex; gap: 6px; }
+.ka-login__bars i { flex: 1; height: 6px; border-radius: 3px; background: var(--bg-muted); }
+.ka-login__bars i[data-on] { background: var(--action); }
+.ka-login h1 { font: 700 28px/40px var(--ka-font); color: var(--ink); text-align: center; outline: none; }
+.ka-login__lead { margin-top: 4px; font: 400 16px/26px var(--ka-font); color: var(--ink-muted); text-align: center; }
+.ka-login__form { display: grid; gap: 20px; margin-top: 24px; }
+.ka-login__form .ka-label { font-size: 15px; }
+.ka-login__form .ka-input { height: 48px; font-size: 16px; }
+.ka-login__form > .ka-btn { width: 100%; min-height: 48px; font-size: 16px; }
+.ka-login__form > .ka-btn--primary { font-weight: 600; }
+.ka-login__links { display: flex; justify-content: center; gap: 4px; margin: -8px 0 -12px; }
+.ka-login__form .ka-2fa__qr { width: 240px; }
+.ka-login__form > .ka-login__open-app { display: none; }
+
+/* Six boxes drawn under one real field, so pasting, autofill and screen readers meet a single input. */
+.ka-2fa__code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.ka-2fa__code span { display: grid; place-items: center; height: 60px; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--ink); font: 500 26px/1 var(--font-geist-mono), monospace; }
+.ka-login .ka-2fa__code span { height: 68px; font-size: 30px; }
+.ka-2fa__code span:nth-of-type(3) { margin-right: 4px; }
+.ka-2fa__code span:nth-of-type(4) { margin-left: 4px; }
+.ka-2fa__code:hover span { border-color: var(--ink-muted); }
+.ka-2fa__code[data-invalid] span { border-color: var(--danger); }
+.ka-2fa__code[data-waiting] span { background: var(--bg-subtle); color: var(--ink-muted); }
+.ka-2fa__code:focus-within span[data-here] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 4px var(--brand-soft); }
+.ka-2fa__code:focus-within span[data-here]:empty::after { content: ""; width: 2px; height: 28px; background: var(--ink); }
+.ka-2fa__code input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; cursor: text; }
+.ka-2fa__code input::selection { background: transparent; color: transparent; }
+.ka-2fa__label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ka-2fa__switch { color: var(--brand-ink); font: 500 14px/22px var(--ka-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Dark on white in both themes: scanners do not read an inverted code. */
+.ka-2fa__qr { display: block; justify-self: center; width: 208px; height: auto; border-radius: var(--radius-panel); background: #ffffff; color: #000000; box-shadow: 0 0 0 1px var(--border); outline: none; }
+.ka-2fa__keybox { display: grid; gap: 6px; font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
+.ka-2fa__key { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-subtle); }
+.ka-2fa__key code { display: grid; grid-template-columns: repeat(4, max-content); gap: 0 10px; font: 500 14px/22px var(--font-geist-mono), monospace; color: var(--ink); }
+.ka-btn.ka-2fa__copied { --btn-ink: var(--success); --btn-edge: var(--success); }
+
+.ka-2fa__codes { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-surface); }
+.ka-2fa__codes ol { display: grid; grid-template-columns: 1fr 1fr; }
+.ka-2fa__codes li { padding: 11px 20px; border-bottom: 1px solid var(--border); font: 500 17px/24px var(--font-geist-mono), monospace; color: var(--ink); }
+.ka-2fa__codes li:nth-child(odd) { border-right: 1px solid var(--border); }
+.ka-2fa__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; background: var(--bg-subtle); }
+.ka-2fa__acts .ka-btn { width: 100%; --btn-bg: var(--bg-surface); }
+.ka-2fa__kept { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); font: 500 16px/24px var(--ka-font); color: var(--ink); cursor: pointer; }
+.ka-2fa__kept:has(:checked) { border-color: var(--action); background: var(--brand-soft); }
+
+.ka-2fa__dialog { display: grid; gap: 20px; outline: none; }
+.ka-2fa__rows { border: 1px solid var(--border); border-radius: var(--radius-card); }
+.ka-2fa__row { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.ka-2fa__row + .ka-2fa__row { border-top: 1px solid var(--border); }
+.ka-2fa__row > div { flex: 1; min-width: 0; }
+.ka-2fa__row strong { display: block; font: 600 16px/24px var(--ka-font); color: var(--ink); }
+.ka-2fa__row p { font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
+.ka-2fa__row p[data-low] { color: var(--danger); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .ka-login {
+    place-items: start stretch; padding: 28px 20px 24px;
+    background: linear-gradient(114deg, transparent calc(100% - 104px), var(--brand-soft) calc(100% - 103px) calc(100% - 44px), transparent calc(100% - 43px) calc(100% - 26px), var(--brand-soft) calc(100% - 25px)) var(--bg-surface);
+  }
+  .ka-login:has(.ka-login__progress) { background: var(--bg-surface); }
+  .ka-login__card { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ka-login h1 { font-size: 24px; line-height: 36px; }
+  .ka-login__form > .ka-login__open-app { display: flex; }
+  .ka-login__form .ka-2fa__qr { width: 208px; }
+  .ka-2fa__code { gap: 6px; }
+  .ka-login .ka-2fa__code span { height: 60px; font-size: 26px; }
+  .ka-2fa__codes li { padding: 10px 12px; font-size: 16px; }
+  .ka-2fa__switch { min-height: 44px; }
+}
+}

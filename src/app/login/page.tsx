@@ -1,73 +1,200 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import axios from 'axios';
+import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import AuthModel from '@/models/auth-model';
+import type { FormError } from '@/components/second-factor/CodeField';
+import type { AuthenticatorSetup, AuthResponse } from '@/types/auth';
+import { CodeStep, RecoveryStep, ScanStep } from './components/login-steps';
+
+type Step =
+  | { name: 'password' }
+  | { name: 'verify'; stepToken: string }
+  | { name: 'scan' | 'enter'; stepToken: string; setup: AuthenticatorSetup }
+  | { name: 'recovery'; session: AuthResponse; codes: string[] };
+
+const TITLES: Record<Step['name'], string> = {
+  password: 'เข้าสู่ระบบ',
+  verify: 'ยืนยันตัวตน',
+  scan: 'สแกนด้วยแอปยืนยันตัวตน',
+  enter: 'กรอกรหัสจากแอป',
+  recovery: 'เก็บรหัสสำรอง',
+};
+const LEADS: Partial<Record<Step['name'], string[]>> = {
+  scan: ['เช่น Google Authenticator'],
+  enter: ['รหัสเปลี่ยนทุก 30 วินาที'],
+  recovery: ['ใช้แทนแอปเมื่อโทรศัพท์หาย รหัสละครั้ง', 'รหัสชุดนี้จะไม่แสดงอีก'],
+};
+/** Only the first sign-in counts its steps; every later one is a single code. */
+const SETUP_STEPS: Step['name'][] = ['scan', 'enter', 'recovery'];
+
+const authModel = new AuthModel();
+
+/** The step token ran out, or another window finished the setup: only the password helps now. */
+const mustStartAgain = (error: unknown) =>
+  axios.isAxiosError(error) && [401, 409].includes(error.response?.status ?? 0);
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const [step, setStep] = useState<Step>({ name: 'password' });
+  const [error, setError] = useState<FormError | null>(null);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const entered = useRef(false);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { openSession } = useAuth();
+  const toast = useToast();
   const router = useRouter();
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setIsLoading(true);
+  useEffect(() => {
+    if (error && step.name === 'password') passwordInput.current?.focus();
+  }, [error, step.name]);
 
+  // The field that held the focus is gone, and this step starts with reading.
+  useEffect(() => {
+    if (step.name === 'recovery') heading.current?.focus();
+  }, [step.name]);
+
+  /** One request at a time; a refusal shows in the step that sent it. */
+  const run = async (action: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError(null);
     try {
-      await login(username, password);
-      router.push('/');
-    } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'เข้าสู่ระบบไม่สำเร็จ');
+      await action();
+    } catch (failure) {
+      if (step.name !== 'password' && mustStartAgain(failure)) setStep({ name: 'password' });
+      setError({ text: failure instanceof Error ? failure.message : 'เข้าสู่ระบบไม่สำเร็จ' });
     } finally {
-      setIsLoading(false);
+      // Signed in: the form stays on screen until the next page draws, and must not send again.
+      if (!entered.current) {
+        busy.current = false;
+        setPending(false);
+      }
     }
   };
 
-  const fieldClass = 'w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-4 py-3 text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60';
+  const enter = (session: AuthResponse) => {
+    if (entered.current) return;
+    openSession(session);
+    entered.current = true;
+    if (session.recovery_codes_left !== undefined) {
+      toast({ message: `เหลือรหัสสำรอง ${session.recovery_codes_left} รหัส`, tone: 'info' });
+    }
+    router.push('/');
+  };
+
+  const submitPassword = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const { next_step, step_token: stepToken } = await authModel.getLogin({ username, password });
+      const setup = next_step === 'enroll' ? await authModel.startEnrollment(stepToken) : null;
+      setPassword('');
+      setStep(setup ? { name: 'scan', stepToken, setup } : { name: 'verify', stepToken });
+    });
+  };
+
+  const back = () => {
+    setError(null);
+    setStep({ name: 'password' });
+  };
+
+  const setupStep = SETUP_STEPS.indexOf(step.name) + 1;
+  const codeStep = { error, pending, onError: setError };
+  const logo = (
+    <span className="ka-logo-plate">
+      <Image src="/kan-product-mark.png" alt="" width={64} height={64} priority />
+    </span>
+  );
 
   return (
-    <main className="min-h-screen bg-[var(--color-bg-secondary)] p-4 sm:p-6">
-      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-md items-center sm:min-h-[calc(100vh-3rem)]">
-        <section className="surface w-full rounded-2xl p-6 sm:p-8" aria-labelledby="login-title">
-          <div className="mb-8 flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--brand)] text-[var(--on-brand)]" aria-hidden="true">
-              <svg className="h-7 w-7" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M11 17a1 1 0 001.447.894l4-2A1 1 0 0017 15V9.236a1 1 0 00-1.447-.894l-4 2a1 1 0 00-.553.894V17zM15.211 6.276a1 1 0 000-1.788l-4.764-2.382a1 1 0 00-.894 0L4.789 4.488a1 1 0 000 1.788l4.764 2.382a1 1 0 00.894 0l4.764 2.382zM4.447 8.342A1 1 0 003 9.236V15a1 1 0 00.553.894l4 2A1 1 0 009 17v-5.764a1 1 0 00-.553-.894l-4-2z" />
-              </svg>
+    <main className="ka-login">
+      <section className="ka-login__card" aria-labelledby="login-title">
+        {setupStep > 0 ? (
+          <div className="ka-login__progress">
+            {logo}
+            <div className="ka-login__bars" aria-hidden="true">
+              {SETUP_STEPS.map((name, index) => (
+                <i key={name} data-on={index < setupStep ? '' : undefined} />
+              ))}
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-[var(--brand-ink)]">Kan Product Admin</p>
-              <h1 id="login-title" className="text-2xl font-semibold text-[var(--color-text-primary)]">เข้าสู่ระบบ</h1>
-            </div>
+            <span>ขั้น {setupStep} จาก {SETUP_STEPS.length}</span>
           </div>
+        ) : (
+          <div className="ka-login__brand">
+            {logo}
+          </div>
+        )}
+        <h1 id="login-title" ref={heading} tabIndex={-1}>{TITLES[step.name]}</h1>
+        {LEADS[step.name] && (
+          <p className="ka-login__lead">
+            {LEADS[step.name]?.map((line) => <span key={line} className="block">{line}</span>)}
+          </p>
+        )}
 
-          <p className="mb-6 text-sm text-[var(--color-text-secondary)]">กรอกบัญชีผู้ใช้ขององค์กรเพื่อจัดการข้อมูลสินค้า</p>
-
-          {error && (
-            <div id="login-error" role="alert" aria-live="polite" className="mb-6 rounded-lg border border-[var(--color-error)] bg-[var(--color-bg-secondary)] p-4">
-              <p className="whitespace-pre-line text-sm font-medium text-[var(--color-error)]">{error}</p>
+        {step.name === 'password' && (
+          <form onSubmit={submitPassword} className="ka-login__form">
+            {error && (
+              <div id="login-error" role="alert" className="ka-banner ka-banner--danger">
+                <span className="whitespace-pre-line">{error.text}</span>
+              </div>
+            )}
+            <div className="ka-field">
+              <label htmlFor="username" className="ka-label">ชื่อผู้ใช้</label>
+              <input id="username" name="username" autoComplete="username" aria-describedby={error ? 'login-error' : undefined} type="text" value={username} onChange={(event) => setUsername(event.target.value)} className="ka-input" readOnly={pending} required autoFocus={!username} />
             </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label htmlFor="username" className="mb-2 block text-sm font-medium text-[var(--color-text-primary)]">ชื่อผู้ใช้</label>
-              <input id="username" name="username" autoComplete="username" aria-describedby={error ? 'login-error' : undefined} type="text" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="กรอกชื่อผู้ใช้" className={fieldClass} disabled={isLoading} required autoFocus />
+            <div className="ka-field">
+              <label htmlFor="password" className="ka-label">รหัสผ่าน</label>
+              <input ref={passwordInput} id="password" name="password" autoComplete="current-password" aria-describedby={error ? 'login-error' : undefined} type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="ka-input" readOnly={pending} required autoFocus={!!username} />
             </div>
-            <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-[var(--color-text-primary)]">รหัสผ่าน</label>
-              <input id="password" name="password" autoComplete="current-password" aria-describedby={error ? 'login-error' : undefined} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="กรอกรหัสผ่าน" className={fieldClass} disabled={isLoading} required />
-            </div>
-            <button type="submit" disabled={isLoading} className="ka-btn ka-btn--primary w-full">
-              {isLoading ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
+            <button type="submit" disabled={pending} aria-busy={pending} className="ka-btn ka-btn--primary">
+              เข้าสู่ระบบ
             </button>
           </form>
-        </section>
-      </div>
+        )}
+
+        {step.name === 'verify' && (
+          <CodeStep
+            {...codeStep}
+            recovery
+            backLabel="กลับ"
+            onBack={back}
+            onSubmit={(code) => void run(async () => enter(await authModel.verifySecondStep(step.stepToken, code)))}
+          />
+        )}
+
+        {step.name === 'scan' && (
+          <ScanStep setup={step.setup} onNext={() => setStep({ ...step, name: 'enter' })} onBack={back} />
+        )}
+
+        {step.name === 'enter' && (
+          <CodeStep
+            {...codeStep}
+            backLabel="กลับไปสแกน QR"
+            onBack={() => {
+              setError(null);
+              setStep({ ...step, name: 'scan' });
+            }}
+            onSubmit={(code) =>
+              void run(async () => {
+                const session = await authModel.confirmEnrollment(step.stepToken, code);
+                setStep({ name: 'recovery', session, codes: session.recovery_codes ?? [] });
+              })
+            }
+          />
+        )}
+
+        {step.name === 'recovery' && (
+          <RecoveryStep codes={step.codes} username={username} onEnter={() => enter(step.session)} />
+        )}
+      </section>
     </main>
   );
 }

@@ -71,6 +71,7 @@ export default function RowMenu({ label, items, trigger, triggerClassName, note,
     else if (event.key === 'Tab') setOpen(false);
   };
 
+  if (!items.length && !note) return null;
   return (
     <>
       <button

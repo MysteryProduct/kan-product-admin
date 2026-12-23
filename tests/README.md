@@ -4,7 +4,7 @@ Run `npm test` (or `node --test tests/*.test.mjs`) from the Admin root. Tests lo
 
 For browser checks, start `node tests/browser-api-fixture.mjs`, then start Next with `NEXT_PUBLIC_API_URL=http://127.0.0.1:3041/` and `node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3030`. Set the environment variable using the syntax of your shell. Open `http://127.0.0.1:3030/login`.
 
-The disposable fixture accepts username `worker` and password `123`, demonstrating that the Admin no longer invents a six-character login restriction. It runs only on localhost, keeps state in memory, and never writes business records. Its token is a fixture identifier, not a JWT accepted by the real API.
+The disposable fixture accepts username `worker`, password `123` and then code `123456`, demonstrating that the Admin no longer invents a six-character login restriction. It runs only on localhost, keeps state in memory, and never writes business records. Its token is a fixture identifier, not a JWT accepted by the real API.
 
 Browser scenarios:
 

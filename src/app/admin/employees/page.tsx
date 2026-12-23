@@ -38,6 +38,9 @@ export default function EmployeesPage() {
   const [employeeToEdit, setEmployeeToEdit] = useState<Employee | null>(null);
   const [employeeForPassword, setEmployeeForPassword] = useState<Employee | null>(null);
   const [employeeToDisable, setEmployeeToDisable] = useState<Employee | null>(null);
+  const [employeeToReset, setEmployeeToReset] = useState<Employee | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const [result, setResult] = useState<ResultState>({ isOpen: false, status: 'success', action: 'insert', message: '' });
 
   // The button that retried, cleared or deleted leaves the page, so focus moves to the list instead of being lost.
@@ -81,7 +84,7 @@ export default function EmployeesPage() {
 
   // An edit can take its row out of the search or off this page, with the button focus had returned to.
   // An open dialog holds focus itself, so this waits until it is closed.
-  const dialogOpen = formOpen || !!employeeToEdit || !!employeeForPassword || !!employeeToDisable || result.isOpen;
+  const dialogOpen = formOpen || !!employeeToEdit || !!employeeForPassword || !!employeeToDisable || !!employeeToReset || result.isOpen;
   useEffect(() => {
     if (loading || dialogOpen || !rowMayLeave.current) return;
     rowMayLeave.current = false;
@@ -144,6 +147,25 @@ export default function EmployeesPage() {
     }
   };
 
+  const resetSecondFactor = async (employee: Employee) => {
+    setResetting(true);
+    setResetError(null);
+    try {
+      await employeeModel.resetSecondFactor(employee.employee_id);
+      setEmployeeToReset(null);
+      setResult({
+        isOpen: true,
+        status: 'success',
+        action: 'update',
+        message: `รีเซ็ตยืนยันตัวตนสองขั้นของ ${employee.employee_username} แล้ว`,
+      });
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : 'รีเซ็ตไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // Short facts share a column, so the table fits beside the open sidebar from 640px up without scrolling sideways.
   const columns: DataTableColumn<Employee>[] = [
     {
@@ -187,16 +209,29 @@ export default function EmployeesPage() {
   const rowMenu = (row: Employee): RowMenuItem[] => {
     const disabled = !!row.employee_disabled_at;
     const isOwn = row.employee_id === user?.employee_id;
+    const items: RowMenuItem[] = [];
+    if (canEdit) items.push({ label: 'แก้ไข', icon: 'edit', onSelect: () => setEmployeeToEdit(row) });
     // Holding someone's account is holding their rights; the API refuses it too (TASK-0428).
-    const mayControl = isOwn || canAssignLicense;
-    const items: RowMenuItem[] = [{ label: 'แก้ไข', icon: 'edit', onSelect: () => setEmployeeToEdit(row) }];
+    const mayControl = canEdit && (isOwn || canAssignLicense);
     if (mayControl) items.push({ label: 'ตั้งรหัสผ่านใหม่', icon: 'key', onSelect: () => setEmployeeForPassword(row) });
     if (mayControl && disabled) {
       items.push({ label: 'เปิดใช้งาน', icon: 'check', onSelect: () => void setDisabled(row, false) });
     }
+    // One's own is changed from the account menu, where the password and a code are asked for.
+    if (canAssignLicense && !isOwn) {
+      items.push({
+        label: 'รีเซ็ตยืนยันตัวตนสองขั้น',
+        icon: 'lock',
+        tone: 'danger',
+        onSelect: () => {
+          setResetError(null);
+          setEmployeeToReset(row);
+        },
+      });
+    }
     // Disabling one's own account would lock the admin out, so the API refuses it too.
     if (mayControl && !disabled && !isOwn) {
-      items.push({ label: 'ปิดใช้งาน', icon: 'lock', tone: 'danger', onSelect: () => setEmployeeToDisable(row) });
+      items.push({ label: 'ปิดใช้งาน', icon: 'cancel', tone: 'danger', onSelect: () => setEmployeeToDisable(row) });
     }
     return items;
   };
@@ -276,7 +311,7 @@ export default function EmployeesPage() {
             data={employees?.data || []}
             columns={columns}
             keyField="employee_id"
-            rowActions={canEdit ? { getLabel: (row) => row.employee_username, items: rowMenu } : undefined}
+            rowActions={canEdit || canAssignLicense ? { getLabel: (row) => row.employee_username, items: rowMenu } : undefined}
             loading={loading && !employees}
             className="bg-[var(--bg-surface)]"
             paginationMeta={employees?.meta ?? null}
@@ -321,6 +356,20 @@ export default function EmployeesPage() {
         message={`ปิดใช้งาน "${employeeToDisable?.employee_username ?? ''}"? พนักงานจะเข้าสู่ระบบไม่ได้และ session ที่ใช้อยู่จะหมดผลทันที ข้อมูลและเอกสารที่เกี่ยวข้องยังอยู่ครบ เปิดใช้งานกลับได้ภายหลัง`}
         onConfirm={() => employeeToDisable && void setDisabled(employeeToDisable, true)}
         onCancel={() => setEmployeeToDisable(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={!!employeeToReset}
+        title="รีเซ็ตยืนยันตัวตนสองขั้น"
+        description=""
+        message={`${employeeToReset?.employee_username ?? ''} จะออกจากระบบทุกเครื่อง และต้องตั้งค่าใหม่เมื่อเข้าสู่ระบบครั้งหน้า`}
+        confirmLabel="รีเซ็ต"
+        busyLabel="กำลังรีเซ็ต…"
+        busy={resetting}
+        error={resetError}
+        closeOnConfirm={false}
+        onConfirm={() => employeeToReset && void resetSecondFactor(employeeToReset)}
+        onCancel={() => setEmployeeToReset(null)}
       />
 
       <ActionResultDialog

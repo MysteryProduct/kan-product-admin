@@ -19,6 +19,11 @@ const EVENT_LABELS: Record<AccessLogType, Record<string, string>> = {
     license_changed: 'ย้ายกลุ่มสิทธิ์',
     disabled: 'ปิดใช้งาน',
     enabled: 'เปิดใช้งาน',
+    second_factor_reset: 'รีเซ็ตยืนยันตัวตนสองขั้น',
+    second_factor_enabled: 'ตั้งค่ายืนยันตัวตนสองขั้น',
+    second_factor_changed: 'เปลี่ยนเครื่องยืนยันตัวตน',
+    second_factor_disabled: 'ล้างการยืนยันตัวตนสองขั้น',
+    recovery_codes_renewed: 'สร้างรหัสสำรองใหม่',
   },
 };
 
@@ -72,6 +77,9 @@ export function describeAccessLog(
         return [`กลุ่มสิทธิ์: ${licenseName(entry.next_value)}`];
       case 'employee:license_changed':
         return [`${licenseName(entry.previous_value)} → ${licenseName(entry.next_value)}`];
+      // The command has nobody signed in, so the log names the account itself.
+      case 'employee:second_factor_reset':
+        return entry.next_value?.via === 'server_command' ? ['ทำด้วยคำสั่งบนเซิร์ฟเวอร์'] : [];
       default:
         return [];
     }

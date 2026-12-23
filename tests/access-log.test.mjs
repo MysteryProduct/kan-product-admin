@@ -87,3 +87,14 @@ test('employee events show the license involved; an unknown action falls back to
     details: ['กลุ่มที่ไม่พบชื่อ → กลุ่มที่ไม่พบชื่อ'],
   });
 });
+
+test('a two-step reset reads in Thai and says when the server command did it', () => {
+  const byAdmin = describeAccessLog(entry('employee', 'second_factor_reset'));
+  assert.equal(byAdmin.event, 'รีเซ็ตยืนยันตัวตนสองขั้น');
+  assert.deepEqual(plain(byAdmin.details), []);
+  const byCommand = describeAccessLog(entry('employee', 'second_factor_reset', null, { via: 'server_command' }));
+  assert.deepEqual(plain(byCommand.details), ['ทำด้วยคำสั่งบนเซิร์ฟเวอร์']);
+  // What an employee does to their own second step.
+  for (const action of ['second_factor_enabled', 'second_factor_changed', 'second_factor_disabled', 'recovery_codes_renewed'])
+    assert.match(describeAccessLog(entry('employee', action)).event, /[ก-๙]/);
+});
