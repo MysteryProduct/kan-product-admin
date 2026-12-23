@@ -130,7 +130,7 @@ export default function LoginPage() {
         ) : (
           <div className="ka-login__brand">
             {logo}
-            <p>Kan Product ระบบหลังร้าน</p>
+            <p>Kan Product</p>
           </div>
         )}
         <h1 id="login-title" ref={heading} tabIndex={-1}>{TITLES[step.name]}</h1>
