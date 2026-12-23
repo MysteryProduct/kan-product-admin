@@ -37,8 +37,9 @@ axiosInstance.interceptors.request.use((config) => {
   const now = Date.now();
   // The API does not count these as use, so a screen left alone still runs out.
   if (now - activity.lastInput > UNATTENDED_MS) {
-    // Under the sign-in there is nothing to refresh, and every try would be refused.
-    if (session.expired) throw new axios.CanceledError();
+    // Under the sign-in there is nothing to refresh, and every try would be refused. Only the status
+    // check goes out: it is how the page learns of a sign-in in another tab.
+    if (session.expired && !isStatusCheck(config.url)) throw new axios.CanceledError();
     config.headers['X-Background'] = '1';
   } else activity.lastSent = now;
   return config;

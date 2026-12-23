@@ -375,6 +375,13 @@ test('TASK-0467: a session that runs out keeps its page and employee until they 
   assert.equal(page.session.version, version + 1);
   assert.equal(await waiting, true);
   assert.deepEqual(page.events, ['auth:session-resumed']);
+
+  // Back to the sign-in page, where anyone can sign in: what the first one asked for is dropped.
+  page.heard['auth:session-expired']();
+  const theirs = page.untilSignedIn();
+  page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
+  assert.equal(await theirs, false);
+  assert.deepEqual([page.now().user.employee_id, page.events.length], ['2', 1]);
 });
 
 test('TASK-0467: another tab that lost the session does not take this page with it', async () => {

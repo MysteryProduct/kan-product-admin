@@ -389,4 +389,7 @@ test('TASK-0467: what the employee asked for goes again after they sign in; a pa
   assert.equal(sent.length, 1);
   await assert.rejects(send('/dashboard/summary', true));
   assert.equal(sent.length, 1, 'nothing is sent under the cover');
+  // Except the question whether somebody signed in again in another tab.
+  await assert.rejects(send('/auth/status', true));
+  assert.deepEqual(sent.map(([url, , background]) => [url, background]), [['/dashboard/summary', '1'], ['/auth/status', '1']]);
 });

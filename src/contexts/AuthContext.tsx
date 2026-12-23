@@ -165,6 +165,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Anything still on its way belongs to the session before this one.
     requestVersion.current += 1;
     session.version += 1;
+    // Someone else may sign in on the sign-in page itself: what the first one asked for is not theirs.
+    const same = !owner.current || owner.current.employee_id === employee.employee_id;
     owner.current = employee;
     storeEmployee(employee);
     setUser(employee);
@@ -172,7 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionError(null);
     setIsExpired(false);
     setIsLoading(false);
-    endExpiry(true);
+    endExpiry(same);
   };
 
   /** For a change that ends every session and answers with a new cookie for this one. */
