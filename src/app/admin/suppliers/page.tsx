@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { Supplier, SupplierWithPayment } from '@/types/supplier';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SupplierWithPayment } from '@/types/supplier';
 import { PaginationMeta } from '@/types/pagination';
 import SupplierModel from '@/models/supplier';
 import SupplierInsertForm from './components/insert';
@@ -10,14 +10,16 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { DataTable, DataTableColumn } from '@/components/DataTable';
 import { usePermissions } from '@/hooks/usePermissions';
 import ActionResultDialog from '@/components/ActionResultDialog';
+import LoadErrorBanner, { loadErrorText } from '@/components/LoadErrorBanner';
+import LoadingSkeleton from '@/components/LoadingSkeleton';
+import type { RowMenuItem } from '@/components/RowMenu';
+import { createLatestGate } from '@/lib/latest-request';
 import { supplierVatLabel } from '@/lib/vat';
 
-type SupplierTableRow = SupplierWithPayment & {
-    rowNumber: number;
-};
-
-type SortField = 'supplier_name' | 'supplier_contact' | 'supplier_phone' | 'tax_id' | null;
+type SortField = 'supplier_name' | 'supplier_contact' | 'tax_id' | null;
 type SortOrder = 'ASC' | 'DESC';
+
+const supplierModel = new SupplierModel();
 
 export default function SupplierPage() {
     const { can } = usePermissions();
@@ -25,10 +27,10 @@ export default function SupplierPage() {
     const canEditSupplier = can('suppliers', 'edit');
     const canDeleteSupplier = can('suppliers', 'delete');
 
-    const [suppliers, setSuppliers] = useState<SupplierWithPayment[]>([]);
+    const [suppliers, setSuppliers] = useState<SupplierWithPayment[] | null>(null);
     const [meta, setMeta] = useState<PaginationMeta | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string | null>(null);
+    const [listError, setListError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [appliedSearchQuery, setAppliedSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState<number>(1);
@@ -39,7 +41,10 @@ export default function SupplierPage() {
     const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
     const [selectedSupplier, setSelectedSupplier] = useState<SupplierWithPayment | null>(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState<boolean>(false);
-    const [supplierToDelete, setSupplierToDelete] = useState<Supplier | null>(null);
+    const [supplierToDelete, setSupplierToDelete] = useState<SupplierWithPayment | null>(null);
+    // The button that retried, cleared or deleted leaves the page, so focus moves to the list instead of being lost.
+    const listRef = useRef<HTMLDivElement>(null);
+    const focusList = () => listRef.current?.focus();
     const [resultDialog, setResultDialog] = useState<{
         isOpen: boolean;
         status: 'success' | 'error';
@@ -56,53 +61,60 @@ export default function SupplierPage() {
     };
 
     const handleClearSearch = () => {
+        focusList();
         setSearchQuery('');
         setAppliedSearchQuery('');
         setCurrentPage(1);
     };
 
-    const requestSuppliers = (page = currentPage) =>
-        new SupplierModel()
-            .getSuppliers(page, 10, appliedSearchQuery, sortField, sortOrder)
+    // A slower answer to an older query must not replace the current one.
+    const listGate = useRef(createLatestGate());
+    const requestSuppliers = useCallback(() => {
+        const ticket = listGate.current.begin();
+        return supplierModel
+            .getSuppliers(currentPage, 10, appliedSearchQuery, sortField, sortOrder)
             .then((result) => {
+                if (!listGate.current.isLatest(ticket)) return;
                 setSuppliers(result.data);
                 setMeta(result.meta);
             })
-            .catch((err) => setError(err.message))
-            .finally(() => setLoading(false));
+            .catch((error) => {
+                if (!listGate.current.isLatest(ticket)) return;
+                setListError(loadErrorText('รายการผู้จัดจำหน่าย', error));
+            })
+            .finally(() => {
+                if (listGate.current.isLatest(ticket)) setLoading(false);
+            });
+    }, [currentPage, sortField, sortOrder, appliedSearchQuery]);
 
+    // Asking again counts as a new query, so it uses the search of that moment, not that of the click that caused it.
+    const [reload, setReload] = useState(0);
+    const rowMayLeave = useRef(false);
+    const askAgain = () => {
+        rowMayLeave.current = true;
+        setReload((count) => count + 1);
+    };
     // A new query shows the loading state at once (during render); the effect only sends the request.
-    const listQuery = [currentPage, sortField, sortOrder, appliedSearchQuery] as const;
+    const listQuery = [currentPage, sortField, sortOrder, appliedSearchQuery, reload] as const;
     const [requested, setRequested] = useState<typeof listQuery | null>(null);
     if (!requested || listQuery.some((value, index) => value !== requested[index])) {
         setRequested(listQuery);
         setLoading(true);
+        setListError(null);
     }
 
     useEffect(() => {
-        requestSuppliers();
-    }, [currentPage, sortField, sortOrder, appliedSearchQuery]);
+        void requestSuppliers();
+    }, [requestSuppliers, reload]);
 
-    const fetchSuppliers = (page = currentPage) => {
-        setLoading(true);
-        return requestSuppliers(page);
-    };
-
-    const handleRefreshSuppliers = async (checkPageAfterDelete = false) => {
-        setLoading(true);
-        try {
-            let targetPage = currentPage;
-            if (checkPageAfterDelete && currentPage > 1 && suppliers.length === 1) {
-                targetPage = currentPage - 1;
-                setCurrentPage(targetPage);
-            }
-            await fetchSuppliers(targetPage);
-        } catch (err: any) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    // An edit can take its row out of the search or off this page, with the button focus had returned to.
+    // An open dialog holds focus itself, so this waits until it is closed.
+    const dialogOpen = isFormOpen || isUpdateFormOpen || isDetailModalOpen || isDeleteDialogOpen || resultDialog.isOpen;
+    useEffect(() => {
+        if (loading || dialogOpen || !rowMayLeave.current) return;
+        rowMayLeave.current = false;
+        if (document.activeElement === document.body) listRef.current?.focus();
+    }, [loading, dialogOpen]);
 
     const handleSortChange = (sort: { key: string; direction: 'ASC' | 'DESC' } | null) => {
         if (!sort) {
@@ -113,7 +125,7 @@ export default function SupplierPage() {
         }
 
         const nextField = sort.key as SortField;
-        if (!['supplier_name', 'supplier_contact', 'supplier_phone', 'tax_id'].includes(nextField || '')) {
+        if (!['supplier_name', 'supplier_contact', 'tax_id'].includes(nextField || '')) {
             setSortField(null);
             setSortOrder('ASC');
             setCurrentPage(1);
@@ -130,7 +142,7 @@ export default function SupplierPage() {
         setIsUpdateFormOpen(true);
     };
 
-    const handleDelete = (supplier: Supplier) => {
+    const handleDelete = (supplier: SupplierWithPayment) => {
         setSupplierToDelete(supplier);
         setIsDeleteDialogOpen(true);
     };
@@ -143,20 +155,22 @@ export default function SupplierPage() {
     const confirmDelete = async () => {
         if (supplierToDelete) {
             try {
-                const supplierModel = new SupplierModel();
                 await supplierModel.deleteSupplier(supplierToDelete.supplier_id);
-                await handleRefreshSuppliers(true);
+                // The last row of a page is gone: show the page before it, unless another page was opened meanwhile.
+                if (suppliers?.length === 1) {
+                    setCurrentPage((page) => (page === currentPage && page > 1 ? page - 1 : page));
+                }
+                askAgain();
                 setResultDialog({
                     isOpen: true,
                     status: 'success',
                     message: 'ลบผู้จัดจำหน่ายสำเร็จ',
                 });
-            } catch (err: any) {
-                setError(err.message);
+            } catch (error) {
                 setResultDialog({
                     isOpen: true,
                     status: 'error',
-                    message: err?.message || 'เกิดข้อผิดพลาดในการลบผู้จัดจำหน่าย',
+                    message: error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการลบผู้จัดจำหน่าย',
                 });
             } finally {
                 setIsDeleteDialogOpen(false);
@@ -169,181 +183,62 @@ export default function SupplierPage() {
         setCurrentPage(page);
     };
 
-    const tableData = useMemo<SupplierTableRow[]>(() => {
-        return suppliers.map((supplier, index) => ({
-            ...supplier,
-            rowNumber: index + 1 + (currentPage - 1) * 10,
-        }));
-    }, [suppliers, currentPage]);
-
-    const columns = useMemo<DataTableColumn<SupplierTableRow>[]>(
-        () => [
-            {
-                key: 'rowNumber',
-                label: 'ลำดับ',
-                width: '110px',
-                render: (value) => (
-                    <div className="flex items-center">
-                        <div className="w-10 h-10 bg-[var(--brand-soft)] rounded-lg flex items-center justify-center text-[var(--brand-ink)] font-semibold text-sm">
-                            {value as number}
-                        </div>
-                    </div>
-                ),
-            },
-            {
-                key: 'supplier_code',
-                label: 'รหัสผู้จัดจำหน่าย',
-                width: '140px',
-                render: (_, row) => <span className="font-mono break-all">{row.supplier_code || '-'}</span>,
-            },
-            {
-                key: 'supplier_name',
-                label: 'ชื่อผู้จัดจำหน่าย',
-                sortable: true,
-                render: (value) => (
-                    <div className="font-semibold text-[var(--ink)] text-base">
-                        {value as string}
-                    </div>
-                ),
-            },
-            {
-                key: 'supplier_contact',
-                label: 'ติดต่อ',
-                sortable: true,
-                render: (value) => (
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-[var(--bg-subtle)] rounded-lg flex items-center justify-center">
-                            <svg className="w-4 h-4 text-[var(--ink-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                        </div>
-                        <div className="font-medium text-[var(--ink)]">
-                            {value as string}
-                        </div>
-                    </div>
-                ),
-            },
-            {
-                key: 'supplier_phone',
-                label: 'โทรศัพท์',
-                sortable: true,
-                render: (value) => (
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-[var(--bg-subtle)] rounded-lg flex items-center justify-center">
-                            <svg className="w-4 h-4 text-[var(--ink-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                            </svg>
-                        </div>
-                        <div className="font-medium text-[var(--ink)]">
-                            {value as string}
-                        </div>
-                    </div>
-                ),
-            },
-            {
-                key: 'supplier_address',
-                label: 'ที่อยู่',
-                width: '320px',
-                render: (value) => (
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-[var(--bg-subtle)] rounded-lg flex items-center justify-center">
-                            <svg className="w-4 h-4 text-[var(--ink-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 616 0z" />
-                            </svg>
-                        </div>
-                        <div className="text-[var(--ink)] max-w-[250px] truncate" title={value as string}>
-                            {value as string}
-                        </div>
-                    </div>
-                ),
-            },
-            {
-                key: 'tax_id',
-                label: 'เลขประจำตัวผู้เสียภาษี',
-                sortable: true,
-                render: (value) => (
-                    <div className="font-mono text-[var(--ink)] bg-[var(--bg-subtle)] px-3 py-1 rounded-lg inline-block border border-[var(--border)]">
-                        {value as string}
-                    </div>
-                ),
-            },
-            {
-                key: 'is_vat_register',
-                label: 'VAT',
-                render: (value) => (
-                    <span className="inline-flex rounded-full border border-[var(--border)] bg-[var(--neutral-soft)] px-3 py-1 text-[13px] font-semibold text-[var(--neutral)]">
-                        {supplierVatLabel(value as boolean | undefined)}
-                    </span>
-                ),
-            },
-            {
-                key: 'supplier_id',
-                label: 'การกระทำ',
-                width: '180px',
-                render: (_, row) => (
-                    <div className="flex items-center justify-center gap-1">
-                        <button
-                            onClick={() => handleViewDetail(row)}
-                            className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-                            title="View Details"
-                            aria-label="ดูรายละเอียด"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                        </button>
-                        {canEditSupplier && (
-                            <button
-                                onClick={() => handleEdit(row)}
-                                className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--brand-ink)]"
-                                title="Edit"
-                                aria-label="แก้ไข"
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                        )}
-                        {canDeleteSupplier && (
-                            <button
-                                onClick={() => handleDelete(row)}
-                                className="ka-btn ka-btn--ghost ka-btn--icon hover:text-[var(--danger)]"
-                                title="Delete"
-                                aria-label="ลบ"
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        )}
-                    </div>
-                ),
-            },
-        ],
-        [canDeleteSupplier, canEditSupplier]
-    );
-
-    if (loading) {
-        return (
-            <div className="flex-1 bg-[var(--bg-page)] p-8">
-                <div className="flex justify-center items-center h-64">
-                    <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[var(--action)]"></div>
+    // Short facts share a column, so the table fits beside the open sidebar from 640px up without scrolling sideways.
+    const columns: DataTableColumn<SupplierWithPayment>[] = [
+        {
+            key: 'supplier_name',
+            label: 'ผู้จัดจำหน่าย',
+            sortable: true,
+            render: (_, row) => (
+                <div className="[overflow-wrap:anywhere]">
+                    <button
+                        type="button"
+                        onClick={() => handleViewDetail(row)}
+                        className="cursor-pointer text-left font-semibold hover:text-[var(--brand-ink)] hover:underline"
+                    >
+                        {row.supplier_name}
+                    </button>
+                    <p className="text-sm font-normal text-[var(--ink-muted)]">
+                        <span className="font-mono">{row.supplier_code || '-'}</span>
+                        {'\u00a0· '}
+                        {row.supplier_address || '-'}
+                    </p>
                 </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="flex-1 bg-[var(--bg-page)] p-8">
-                <div className="bg-[var(--danger-soft)] border border-[var(--danger)] text-[var(--danger)] px-4 py-3 rounded">
-                    Error: {error}
+            ),
+        },
+        {
+            key: 'supplier_contact',
+            label: 'ติดต่อ',
+            width: '168px',
+            sortable: true,
+            render: (_, row) => (
+                <div className="[overflow-wrap:anywhere]">
+                    <div>{row.supplier_contact || '-'}</div>
+                    <div className="numeric text-[var(--ink-muted)]">{row.supplier_phone || '-'}</div>
                 </div>
-            </div>
-        );
-    }
+            ),
+        },
+        {
+            key: 'tax_id',
+            label: 'เลขผู้เสียภาษี',
+            width: '168px',
+            sortable: true,
+            render: (_, row) => (
+                <div className="[overflow-wrap:anywhere]">
+                    <div className="font-mono">{row.tax_id || '-'}</div>
+                    <div className="text-[var(--ink-muted)]">{supplierVatLabel(row.is_vat_register)}</div>
+                </div>
+            ),
+        },
+    ];
+
+    const rowMenu = (row: SupplierWithPayment): RowMenuItem[] => [
+        { label: 'ดูรายละเอียด', icon: 'view', onSelect: () => handleViewDetail(row) },
+        ...(canEditSupplier ? [{ label: 'แก้ไข', icon: 'edit' as const, onSelect: () => handleEdit(row) }] : []),
+        ...(canDeleteSupplier
+            ? [{ label: 'ลบ', icon: 'delete' as const, tone: 'danger' as const, onSelect: () => handleDelete(row) }]
+            : []),
+    ];
 
     return (
         <div className="flex-1 bg-[var(--bg-page)] p-2 sm:p-4 md:p-6 lg:p-8 min-h-screen">
@@ -360,7 +255,7 @@ export default function SupplierPage() {
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-[var(--ink-muted)] text-sm font-medium mb-1">ผู้จัดจำหน่ายทั้งหมด</p>
-                            <p className="text-3xl font-bold text-[var(--ink)]">{meta?.total || 0}</p>
+                            <p className="text-3xl font-bold text-[var(--ink)]">{meta?.total ?? '-'}</p>
                             <div className="flex items-center mt-2 text-[var(--ink-muted)] text-[13px]">
                                 <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
                                     <path fillRule="evenodd" d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
@@ -378,8 +273,18 @@ export default function SupplierPage() {
 
             </div>
 
+            {loading && <LoadingSkeleton />}
+            <LoadErrorBanner
+                message={listError}
+                onRetry={() => {
+                    focusList();
+                    askAgain();
+                }}
+                className="mb-4"
+            />
+
             {/* Main Content Card */}
-            <div className="bg-[var(--bg-surface)] rounded-2xl shadow-sm overflow-hidden border border-[var(--border)]">
+            <section ref={listRef} tabIndex={-1} aria-label="รายการผู้จัดจำหน่าย" className="bg-[var(--bg-surface)] rounded-2xl shadow-sm overflow-hidden border border-[var(--border)]">
                 {/* Search Bar and Add Button */}
                 <div className="p-6 border-b border-[var(--border)]">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
@@ -448,27 +353,33 @@ export default function SupplierPage() {
                     </div>
                 </div>
 
-                <DataTable
-                    activeFilters={appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []}
-                    onClearFilters={handleClearSearch}
-                    data={tableData}
-                    columns={columns}
-                    keyField="supplier_id"
-                    cardTitleKey="supplier_name"
-                    className="bg-[var(--bg-surface)] p-1"
-                    paginationMeta={meta}
-                    currentPage={currentPage}
-                    onPageChange={handlePageChange}
-                    onSortChange={handleSortChange}
-                />
-            </div>
+                {/* A failed load with nothing to show must not read "ไม่พบข้อมูล"; hidden, not removed, so the table keeps its sort. */}
+                <div hidden={Boolean(listError) && !suppliers?.length}>
+                    <DataTable
+                        activeFilters={appliedSearchQuery ? [`ค้นหา: ${appliedSearchQuery}`] : []}
+                        onClearFilters={handleClearSearch}
+                        data={suppliers || []}
+                        columns={columns}
+                        keyField="supplier_id"
+                        cardTitleKey="supplier_name"
+                        rowActions={{ getLabel: (row) => row.supplier_name, items: rowMenu }}
+                        loading={loading && !suppliers}
+                        disabled={loading}
+                        className="bg-[var(--bg-surface)] p-1"
+                        paginationMeta={meta}
+                        currentPage={currentPage}
+                        onPageChange={handlePageChange}
+                        onSortChange={handleSortChange}
+                    />
+                </div>
+            </section>
 
             {/* Modals and Forms */}
             {canAddSupplier && isFormOpen && (
                 <SupplierInsertForm
                     isOpen={isFormOpen}
                     onClose={() => setIsFormOpen(false)}
-                    onSuccess={handleRefreshSuppliers}
+                    onSuccess={askAgain}
                 />
             )}
 
@@ -476,7 +387,7 @@ export default function SupplierPage() {
                 <SupplierUpdateForm
                     isOpen={isUpdateFormOpen}
                     onClose={() => setIsUpdateFormOpen(false)}
-                    onUpdate={handleRefreshSuppliers}
+                    onUpdate={askAgain}
                     supplierId={selectedSupplier.supplier_id}
                 />
             )}
@@ -502,11 +413,15 @@ export default function SupplierPage() {
                 />
             )}
             <ActionResultDialog
-                isOpen={resultDialog.isOpen}
+                // Told once the list has answered: closed earlier, focus would return to the deleted row and vanish with it.
+                isOpen={resultDialog.isOpen && !(resultDialog.status === 'success' && loading)}
                 status={resultDialog.status}
                 action="delete"
                 message={resultDialog.message}
-                onClose={() => setResultDialog((prev) => ({ ...prev, isOpen: false }))}
+                onClose={() => {
+                    setResultDialog((prev) => ({ ...prev, isOpen: false }));
+                    if (resultDialog.status === 'success') focusList();
+                }}
             />
         </div>
     );

@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "src/app/admin/suppliers/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/ThemeToggle.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
