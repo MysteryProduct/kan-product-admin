@@ -4,6 +4,7 @@ import {
   applyExceptions,
   fromNpmAudit,
   fromRepository,
+  installedVersions,
   isAffected,
 } from '../scripts/audit-gate.mjs';
 
@@ -29,6 +30,17 @@ test('advisory ranges, as maintainers write them', () => {
     ['15.1.5', '>= 13.3, >= 14, >=15, >=16', '15.0.7, 15.1.11, 16.0.10', true],
     ['15.1.5', '>=13.5.1', '', true],
     ['1.2.3', 'all versions', '', true],
+    // Typed this way in the Next.js feed (TASK-0471 review F1).
+    ['16.3.2', '>= 16.0.0 < 16.3.?', '16.3.?', true],
+    ['16.5.2', '>= 16.0.0 < 16.3.?', '16.3.?', false],
+    ['16.3.2', '>= 16.0.0', '16.3.?', true],
+    ['15.2.0', '< 14.2.31, 15.0.0 - 15.4.4', '', true],
+    ['15.4.5', '< 14.2.31, 15.0.0 - 15.4.4', '', false],
+    ['16.4.0', '16.x', '', true],
+    ['17.0.0', '16.x', '', false],
+    ['16.4.0', '≥16.0.0 ≤16.5.1', '', true],
+    ['16.4.0', '>= 16.0.0 until 16.2.0', '', true],
+    ['16.5.2-canary.1', '>= 16.0.0, < 16.5.2', '16.5.2', true],
   ];
   for (const [version, range, patched, expected] of cases)
     assert.equal(
@@ -67,6 +79,21 @@ test('repository advisories: the installed version and package decide', () => {
   assert.deepEqual(fromRepository('left', '1.9.0', [advisory]), [finding]);
   assert.deepEqual(fromRepository('left', '2.0.0', [advisory]), []);
   assert.deepEqual(fromRepository('other', '1.9.0', [advisory]), []);
+  const named = { package: { name: 'left.js' }, vulnerable_version_range: '*' };
+  assert.equal(
+    fromRepository('left', '9.0.0', [{ ...advisory, vulnerabilities: [named] }])
+      .length,
+    1,
+  );
+});
+
+test('nested copies are checked too', () => {
+  const packages = {
+    'node_modules/next': { version: '16.5.2' },
+    'node_modules/a/node_modules/next': { version: '16.5.1' },
+    'node_modules/not-next': { version: '1.0.0' },
+  };
+  assert.deepEqual(installedVersions(packages, 'next'), ['16.5.2', '16.5.1']);
 });
 
 test('an exception holds through its last day, then blocks again', () => {
@@ -76,10 +103,13 @@ test('an exception holds through its last day, then blocks again', () => {
   assert.equal(applyExceptions([], [exception], '2027-01-01').unused.length, 1);
 });
 
-test('an exception without a reason or a date is refused', () => {
+test('an exception without a reason or a real, near date is refused', () => {
   for (const broken of [
     { ...exception, reason: ' ' },
     { ...exception, expires: undefined },
+    { ...exception, expires: '2027-99-99' },
+    { ...exception, expires: '2027-02-30' },
+    { ...exception, expires: '9999-12-31' },
   ])
     assert.throws(() => applyExceptions([finding], [broken], '2027-01-01'));
 });

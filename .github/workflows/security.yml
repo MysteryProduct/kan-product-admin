@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'
+      - run: node --test tests/audit-gate.test.mjs
       - run: node scripts/audit-gate.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -32,10 +33,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # The whole history, values never printed. No network: nothing it reads
-      # can leave the runner.
-      - run: >-
-          docker run --rm --network none -v "$PWD:/repo:ro" "$GITLEAKS"
-          git /repo --redact=100 --no-banner --verbose
+      # can leave the runner. Merges are read against their first parent, since
+      # git shows no diff for them otherwise. Zero commits read is a failure.
+      - shell: bash
+        run: |
+          git rev-parse HEAD
+          docker run --rm --network none -v "$PWD:/repo:ro" "$GITLEAKS" \
+            git /repo --redact=100 --no-banner --no-color --verbose \
+            --log-opts="--all --full-history --diff-merges=first-parent" 2>&1 | tee "$RUNNER_TEMP/secrets.log"
+          grep -qE '(^|[^0-9])[1-9][0-9]* commits scanned' "$RUNNER_TEMP/secrets.log"
         env:
           GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
 
