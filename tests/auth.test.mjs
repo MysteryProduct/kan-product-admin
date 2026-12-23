@@ -432,12 +432,25 @@ test('TASK-0467: a loop one employee started sends nothing once someone else is 
   }
 });
 
-test('TASK-0467: while a new session is on its way, another one in the shared cookie only holds requests back', async () => {
+test('TASK-0467: while a session or a sign-in is on its way, another one in the shared cookie only holds requests back', async () => {
   const env = browserEnvironment();
   const client = env.load('src/lib/axios.ts').default;
   const { session } = env.load('src/lib/auth-storage.ts');
   env.cookies.set('user', JSON.stringify({ employee_id: '2', employee_username: 'u2' }));
-  Object.assign(session, { owner: '1', changing: true });
-  await assert.rejects(client.get('/product', { adapter: async () => assert.fail('sent') }), { code: 'ERR_CANCELED' });
+  session.owner = '1';
+  const refusedQuietly = () => assert.rejects(client.get('/auth/status', { adapter: async () => assert.fail('sent') }), { code: 'ERR_CANCELED' });
+  session.changing = true;
+  await refusedQuietly();
+  // The recovery codes may be on screen: leaving now would lose them.
+  Object.assign(session, { changing: false, signingIn: true });
+  await refusedQuietly();
   assert.deepEqual(env.events, []);
+  session.signingIn = false;
+  await refusedQuietly();
+  assert.deepEqual(env.events, ['auth:other-employee']);
+
+  // Another tab on the sign-in page takes the name away: that is not somebody else.
+  env.cookies.clear();
+  const answer = await client.get('/product', { adapter: async (config) => ({ status: 200, data: 'ok', config, headers: {}, statusText: 'OK' }) });
+  assert.equal(answer.data, 'ok');
 });

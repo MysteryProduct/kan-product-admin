@@ -39,8 +39,10 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use((config) => {
   // What one employee started must never be done as another.
   if (typeof window !== 'undefined' && !isSignInOrOut(config.url) && isSomeoneElses()) {
-    // A change under way decides itself, when its answer comes, whose session stays.
-    if (!session.leaving && !session.changing) window.dispatchEvent(new Event(OTHER_EMPLOYEE_EVENT));
+    // A change under way decides itself, when its answer comes, whose session stays. A sign-in under
+    // way may be showing the recovery codes, once and only here; it leaves by itself when it is done.
+    if (!session.leaving && !session.changing && !session.signingIn)
+      window.dispatchEvent(new Event(OTHER_EMPLOYEE_EVENT));
     throw new axios.CanceledError();
   }
   config.sessionVersion = session.version;

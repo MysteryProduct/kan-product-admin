@@ -5,7 +5,7 @@ import Image from 'next/image';
 import axios from 'axios';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { session as pageSession } from '@/lib/auth-storage';
+import { publicEmployee, session as pageSession, storeEmployee } from '@/lib/auth-storage';
 import AuthModel from '@/models/auth-model';
 import type { FormError } from '@/components/second-factor/CodeField';
 import type { AuthenticatorSetup, AuthResponse } from '@/types/auth';
@@ -225,6 +225,10 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
           onSubmit={(code) =>
             void run(async () => {
               const session = await authModel.confirmEnrollment(step.stepToken, code);
+              // The cookie is theirs from here, while the codes are still being kept: pages other tabs
+              // left open for someone else must know at once.
+              const employee = publicEmployee(session.data);
+              if (employee) storeEmployee(employee);
               setStep({ name: 'recovery', session, codes: session.recovery_codes ?? [] });
             })
           }
