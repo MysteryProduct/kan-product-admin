@@ -1114,7 +1114,7 @@
   }
   .ka-pr-in[aria-invalid="true"] {
     border-color: var(--danger);
-    background: var(--danger-soft);
+    background: var(--danger-field);
   }
   textarea.ka-pr-in {
     height: auto;
@@ -1203,7 +1203,7 @@
   }
   .ka-pr-amt[data-error] {
     border-color: var(--danger);
-    background: var(--danger-soft);
+    background: var(--danger-field);
   }
   .ka-pr-amt span {
     padding: 0 12px;
@@ -1238,7 +1238,7 @@
   }
   .ka-pr-ferr {
     color: var(--danger);
-    font: 400 13px/21px var(--ka-font);
+    font: 600 14px/21px var(--ka-font);
   }
   .ka-pr-prev {
     display: flex;

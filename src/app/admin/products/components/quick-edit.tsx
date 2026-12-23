@@ -128,7 +128,7 @@ export default function QuickEdit({
             onChange={(e) => setName(e.target.value)}
           />
           {nameInvalid && (
-            <p className="text-[13px] text-[var(--danger)]">กรุณากรอกชื่อสินค้า (ไม่เกิน {NAME_MAX} ตัวอักษร)</p>
+            <p className="text-sm font-semibold text-[var(--danger)]">กรุณากรอกชื่อสินค้า (ไม่เกิน {NAME_MAX} ตัวอักษร)</p>
           )}
         </div>
         <div className="ka-field">

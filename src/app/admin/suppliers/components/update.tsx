@@ -324,12 +324,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         value={formData.tax_id}
                                         onChange={handleSupplierInputChange}
                                         maxLength={13}
-                                        className={`ka-input font-mono ${errors.tax_id ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                        className={`ka-input font-mono ${errors.tax_id ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกเลขประจำตัวผู้เสียภาษี 13 หลัก"
                                     />
                                     {errors.tax_id && (
-                                        <p className="mt-2 text-sm text-[var(--danger)] flex items-center space-x-1">
+                                        <p className="mt-2 text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -358,7 +358,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                       placeholder="เลือก…"
                                     />
                                     {errors.vat_registered && (
-                                        <p className="text-[var(--danger)] text-sm" role="alert">{errors.vat_registered}</p>
+                                        <p className="text-[var(--danger)] text-sm font-semibold" role="alert">{errors.vat_registered}</p>
                                     )}
                                 </div>
                                 <div className="space-y-2">
@@ -375,12 +375,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_name"
                                         value={formData.supplier_name}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_name ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                        className={`ka-input ${errors.supplier_name ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกชื่อผู้จัดจำหน่าย"
                                     />
                                     {errors.supplier_name && (
-                                        <p className="mt-2 text-sm text-[var(--danger)] flex items-center space-x-1">
+                                        <p className="mt-2 text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -403,12 +403,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_contact"
                                         value={formData.supplier_contact}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_contact ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                        className={`ka-input ${errors.supplier_contact ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกชื่อผู้ติดต่อ"
                                     />
                                     {errors.supplier_contact && (
-                                        <p className="mt-2 text-sm text-[var(--danger)] flex items-center space-x-1">
+                                        <p className="mt-2 text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -431,12 +431,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_phone"
                                         value={formData.supplier_phone}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_phone ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                        className={`ka-input ${errors.supplier_phone ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกเบอร์โทรศัพท์"
                                     />
                                     {errors.supplier_phone && (
-                                        <p className="mt-2 text-sm text-[var(--danger)] flex items-center space-x-1">
+                                        <p className="mt-2 text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -460,12 +460,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         value={formData.supplier_address}
                                         onChange={handleSupplierInputChange}
                                         rows={3}
-                                        className={`ka-textarea resize-none ${errors.supplier_address ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                        className={`ka-textarea resize-none ${errors.supplier_address ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกที่อยู่แบบละเอียด"
                                     />
                                     {errors.supplier_address && (
-                                        <p className="mt-2 text-sm text-[var(--danger)] flex items-center space-x-1">
+                                        <p className="mt-2 text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
@@ -504,7 +504,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
 
                             {errors.payments && (
                                 <div className="mb-6 p-4 bg-[var(--danger-soft)] border border-[var(--danger)] rounded-lg">
-                                    <p className="text-[var(--danger)] text-sm flex items-center space-x-2">
+                                    <p className="text-[var(--danger)] text-sm font-semibold flex items-center space-x-2">
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
@@ -554,12 +554,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_number}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_number', e.target.value)}
-                                                    className={`ka-input font-mono ${errors[`account_number_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                                    className={`ka-input font-mono ${errors[`account_number_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกเลขที่บัญชี"
                                                 />
                                                 {errors[`account_number_${index}`] && (
-                                                    <p className="text-sm text-[var(--danger)] flex items-center space-x-1">
+                                                    <p className="text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                         </svg>
@@ -580,12 +580,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.bank_name}
                                                     onChange={(e) => handlePaymentInputChange(index, 'bank_name', e.target.value)}
-                                                    className={`ka-input ${errors[`bank_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                                    className={`ka-input ${errors[`bank_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกชื่อธนาคาร"
                                                 />
                                                 {errors[`bank_name_${index}`] && (
-                                                    <p className="text-sm text-[var(--danger)] flex items-center space-x-1">
+                                                    <p className="text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                         </svg>
@@ -606,12 +606,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_name}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_name', e.target.value)}
-                                                    className={`ka-input ${errors[`account_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                                    className={`ka-input ${errors[`account_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกชื่อบัญชี"
                                                 />
                                                 {errors[`account_name_${index}`] && (
-                                                    <p className="text-sm text-[var(--danger)] flex items-center space-x-1">
+                                                    <p className="text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                         </svg>
@@ -633,12 +633,12 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_branch}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_branch', e.target.value)}
-                                                    className={`ka-input ${errors[`account_branch_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-soft)]' : ''
+                                                    className={`ka-input ${errors[`account_branch_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกสาขา"
                                                 />
                                                 {errors[`account_branch_${index}`] && (
-                                                    <p className="text-sm text-[var(--danger)] flex items-center space-x-1">
+                                                    <p className="text-sm text-[var(--danger)] font-semibold flex items-center space-x-1">
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                         </svg>
@@ -655,7 +655,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                         {/* Submit Error */}
                         {errors.submit && (
                             <div className="p-4 bg-[var(--danger-soft)] border border-[var(--danger)] rounded-lg">
-                                <p className="text-[var(--danger)] text-sm flex items-center space-x-2">
+                                <p className="text-[var(--danger)] text-sm font-semibold flex items-center space-x-2">
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>

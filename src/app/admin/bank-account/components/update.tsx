@@ -148,9 +148,10 @@ export default function UpdateBankAccountForm({ isOpen, onClose, onSuccess, init
 								type="text"
 								value={formData.account_number}
 								onChange={(event) => setFormData((prev) => ({ ...prev, account_number: event.target.value }))}
+								aria-invalid={!!errors.account_number}
 								className={INPUT_CLASSNAME}
 							/>
-							{errors.account_number && <p className="mt-1 text-[13px] text-[var(--danger)]">{errors.account_number}</p>}
+							{errors.account_number && <p className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.account_number}</p>}
 						</div>
 
 						<div>
@@ -159,19 +160,21 @@ export default function UpdateBankAccountForm({ isOpen, onClose, onSuccess, init
 								type="text"
 								value={formData.account_name}
 								onChange={(event) => setFormData((prev) => ({ ...prev, account_name: event.target.value }))}
+								aria-invalid={!!errors.account_name}
 								className={INPUT_CLASSNAME}
 							/>
-							{errors.account_name && <p className="mt-1 text-[13px] text-[var(--danger)]">{errors.account_name}</p>}
+							{errors.account_name && <p className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.account_name}</p>}
 						</div>
 
 						<div>
 							<label className="mb-1 block text-sm font-medium text-[var(--ink)]">ธนาคาร</label>
 							<CustomSelect aria-label="ธนาคาร"
+							  aria-invalid={!!errors.bank_name}
 							  value={formData.bank_name}
 							  onChange={(value) => setFormData((prev) => ({ ...prev, bank_name: value }))}
 							  options={THAI_BANK_OPTIONS.map((bank) => ({ value: bank.value, label: bank.label }))}
 							/>
-							{errors.bank_name && <p className="mt-1 text-[13px] text-[var(--danger)]">{errors.bank_name}</p>}
+							{errors.bank_name && <p className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.bank_name}</p>}
 						</div>
 
 						<div>

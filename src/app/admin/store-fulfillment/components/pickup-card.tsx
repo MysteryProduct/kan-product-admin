@@ -82,7 +82,7 @@ export function PickupWindow({ pickup }: { pickup: StorePickup }) {
     <div>
       <div className="ka-sf-row ka-sf-row--between mb-1.5">
         <span className="ka-label">เวลารับสินค้า {Math.round((end - start) / DAY_MS)} วัน</span>
-        <span className={late ? 'ka-sf-error' : 'ka-sf-cap'}>{late ? `เลยกำหนด ${days} วัน` : `เหลือ ${days} วัน`}</span>
+        <span className={late ? 'text-sm text-[var(--danger)]' : 'ka-sf-cap'}>{late ? `เลยกำหนด ${days} วัน` : `เหลือ ${days} วัน`}</span>
       </div>
       <div className={`ka-sf-meter ${late ? 'ka-sf-meter--late' : ''}`} aria-hidden="true">
         <i style={{ width: `${used}%` }} />

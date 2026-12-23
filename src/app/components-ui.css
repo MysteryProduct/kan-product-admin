@@ -535,7 +535,7 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-opt:hover { background: var(--bg-subtle); }
 .ka-opt[aria-checked="true"] { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); background: var(--brand-soft); }
 .ka-pick { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 10px 12px; border: 1px solid var(--border-control); border-radius: 10px; background: var(--bg-surface); color: var(--ink); font: 400 15px/24px var(--ka-font); cursor: pointer; }
-.ka-pick[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-pick[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
 .ka-pick__thumb { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-control); background: var(--bg-subtle); color: var(--border-control); }
 .ka-pick__thumb > svg { width: 20px; height: 20px; }
 .ka-step { display: flex; align-items: center; height: var(--control-height); overflow: hidden; border: 1px solid var(--border-control); border-radius: var(--radius-control); }
@@ -595,7 +595,7 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-datefield__live:not(:empty) { margin-top: 6px; }
 .ka-datefield:hover { border-color: var(--ink-muted); }
 .ka-datefield:has(.ka-datefield__input:focus-visible) { border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
-.ka-datefield[data-invalid] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-datefield[data-invalid] { border-color: var(--danger); background: var(--danger-field); }
 .ka-datefield[data-disabled] { border-color: var(--border-control); background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
 .ka-datefield__input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: 400 16px/26px var(--ka-font);

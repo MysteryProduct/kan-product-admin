@@ -166,7 +166,7 @@
   .ka-sf-divider { padding-top: 16px; border-top: 1px solid var(--border); }
   .ka-sf-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--bg-subtle); font: 400 15px/24px var(--ka-font); }
   .ka-sf-panel p { margin: 0; }
-  .ka-sf-error { margin: 0; color: var(--danger); font: 400 14px/22px var(--ka-font); }
+  .ka-sf-error { margin: 0; color: var(--danger); font: 600 14px/22px var(--ka-font); }
   .ka-sf-warn { margin: 0; color: var(--warning); font: 400 14px/22px var(--ka-font); }
   .ka-sf-qline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .ka-sf-qline:last-child { border-bottom: 0; }
@@ -175,7 +175,7 @@
   .ka-sf-qend { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
   .ka-sf-qend > .ka-error { margin: 0; }
   .ka-sf-stepper:has(> input[aria-invalid="true"]) { border-color: var(--danger); }
-  .ka-sf-stepper > input[aria-invalid="true"] { background: var(--danger-soft); }
+  .ka-sf-stepper > input[aria-invalid="true"] { background: var(--danger-field); }
   .ka-sf-check { display: flex; align-items: flex-start; gap: 10px; font: 400 15px/24px var(--ka-font); cursor: pointer; }
   .ka-sf-check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--action); }
 
