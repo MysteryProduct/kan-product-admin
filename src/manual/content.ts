@@ -29,6 +29,8 @@ import setupOrder from './articles/setup-order';
 import shipOrder from './articles/ship-order';
 import sizeCreate from './articles/size-create';
 import stockView from './articles/stock-view';
+import twoStepManage from './articles/two-step-manage';
+import twoStepSignIn from './articles/two-step-sign-in';
 import unitCreate from './articles/unit-create';
 import type { ManualArticle } from './types';
 
@@ -36,6 +38,8 @@ import type { ManualArticle } from './types';
 export const articles: ManualArticle[] = [
   salesOverview,
   setupOrder,
+  twoStepSignIn,
+  twoStepManage,
   saleOrderCreate,
   saleOrderEdit,
   saleOrderApprove,
