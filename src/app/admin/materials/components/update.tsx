@@ -1,42 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import MaterialModel from '@/models/material';
+import type { Material } from '@/types/material';
 import Modal from '@/components/Modal';
 import ActionResultDialog from '@/components/ActionResultDialog';
-import { Material } from '@/types/material';
-import SizeModel from '@/models/size';
-import ColorModel from '@/models/color';
-import CustomSelect from '@/components/CustomSelect';
+import { EMPTY_MATERIAL, materialPayload, type MaterialFormErrors } from '@/lib/material-form';
+import MaterialFields, { checkMaterial } from './material-fields';
+
 interface UpdateMaterialFormProps {
 	isOpen: boolean;
 	onClose: () => void;
 	onSuccess: () => void;
 	initialData: Material;
 }
-interface Color {
-	color_id: number;
-	color_name: string;
-	color_hex: string;
-}
 
-interface Size {
-	size_id: number;
-	size_name: string;
-}
 const materialModel = new MaterialModel();
-const sizeModel = new SizeModel();
-const colorModel = new ColorModel();
+
 export default function UpdateMaterialForm({ isOpen, onClose, onSuccess, initialData }: UpdateMaterialFormProps) {
-	const [materialName, setMaterialName] = useState('');
-	const [materialDescription, setMaterialDescription] = useState('');
-	const [materialPrice, setMaterialPrice] = useState('');
-	const [materialSize, setMaterialSize] = useState<number>(0);
-	const [materialColor, setMaterialColor] = useState<number>(0);
+	const [values, setValues] = useState(EMPTY_MATERIAL);
+	const [errors, setErrors] = useState<MaterialFormErrors>({});
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [sizeOptions, setSizeOptions] = useState<Size[]>([]);
-	const [colorOptions, setColorOptions] = useState<Color[]>([]);
+
 	const [resultDialog, setResultDialog] = useState<{
 		isOpen: boolean;
 		status: 'success' | 'error';
@@ -52,56 +37,26 @@ export default function UpdateMaterialForm({ isOpen, onClose, onSuccess, initial
 	if (!shownFor || shownFor[0] !== isOpen || shownFor[1] !== initialData) {
 		setShownFor([isOpen, initialData]);
 		if (isOpen) {
-			setMaterialName(initialData.material_name || '');
-			setMaterialDescription(initialData.material_description || '');
-			setMaterialPrice(String(initialData.material_price ?? ''));
-			setMaterialSize(initialData.size_id ?? 0);
-			setMaterialColor(initialData.color_id ?? 0);
-			setError(null);
+			setValues({
+				name: initialData.material_name || '',
+				description: initialData.material_description || '',
+				price: String(initialData.material_price ?? ''),
+				colorId: initialData.color_id ?? 0,
+				sizeId: initialData.size_id ?? 0,
+			});
+			setErrors({});
 		}
 	}
 
-	useEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-		const fetchOptions = async () => {
-			const sizes = await sizeModel.getSizes();
-			const colors = await colorModel.getColors();
-			setSizeOptions(sizes.data);
-			setColorOptions(colors.data);
-		};
-		fetchOptions();
-	}, [isOpen, initialData]);
-
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		setError(null);
-
-		const price = Number(materialPrice);
-		if (!materialName.trim()) {
-			setError('กรุณากรอกชื่อวัตถุดิบ');
-			return;
-		}
-		if (!materialDescription.trim()) {
-			setError('กรุณากรอกรายละเอียดวัตถุดิบ');
-			return;
-		}
-		if (Number.isNaN(price) || price < 0) {
-			setError('กรุณากรอกราคาที่ถูกต้อง');
-			return;
-		}
+		const found = checkMaterial(values);
+		setErrors(found ?? {});
+		if (found) return;
 
 		setIsSubmitting(true);
 		try {
-			await materialModel.updateMaterial({
-				material_id: initialData.material_id,
-				material_name: materialName.trim(),
-				material_description: materialDescription.trim(),
-				material_price: price,
-				size_id: materialSize,
-				color_id: materialColor,
-			});
+			await materialModel.updateMaterial({ material_id: initialData.material_id, ...materialPayload(values) });
 
 			setResultDialog({
 				isOpen: true,
@@ -128,15 +83,19 @@ export default function UpdateMaterialForm({ isOpen, onClose, onSuccess, initial
 		}
 	};
 
+	const handleClose = () => {
+		if (!isSubmitting) onClose();
+	};
+
 	if (!isOpen) {
 		return null;
 	}
 
 	return (
 		<>
-			<Modal guardUnsaved
+			<Modal guardUnsaved={!isSubmitting}
 				isOpen={isOpen}
-				onClose={onClose}
+				onClose={handleClose}
 				title="แก้ไขวัตถุดิบ"
 				size="lg"
 				closeOnBackdrop={!isSubmitting && !resultDialog.isOpen}
@@ -145,7 +104,7 @@ export default function UpdateMaterialForm({ isOpen, onClose, onSuccess, initial
 					<>
 						<button
 							type="button"
-							onClick={onClose}
+							onClick={handleClose}
 							className="ka-btn"
 							disabled={isSubmitting}
 						>
@@ -162,83 +121,16 @@ export default function UpdateMaterialForm({ isOpen, onClose, onSuccess, initial
 					</>
 				}
 			>
-				<form id="update-material-form" onSubmit={handleSubmit} className="space-y-6">
-					{error && (
-						<div className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-[var(--danger)]">
-							{error}
-						</div>
-					)}
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-[var(--ink)]">
-							ชื่อวัตถุดิบ <span className="text-[var(--danger)]">*</span>
-						</label>
-						<input
-							type="text"
-							value={materialName}
-							onChange={(e) => setMaterialName(e.target.value)}
-							className="ka-input"
-							placeholder="กรอกชื่อวัตถุดิบ"
-							disabled={isSubmitting}
-						/>
-					</div>
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-[var(--ink)]">
-							รายละเอียดวัตถุดิบ <span className="text-[var(--danger)]">*</span>
-						</label>
-						<textarea
-							rows={5}
-							value={materialDescription}
-							onChange={(e) => setMaterialDescription(e.target.value)}
-							className="ka-textarea resize-none"
-							placeholder="กรอกรายละเอียดวัตถุดิบ"
-							disabled={isSubmitting}
-						/>
-					</div>
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-[var(--ink)]">
-							ราคา <span className="text-[var(--danger)]">*</span>
-						</label>
-						<input
-							type="number"
-							min="0"
-							step="0.01"
-							value={materialPrice}
-							onChange={(e) => setMaterialPrice(e.target.value)}
-							className="ka-input"
-							placeholder="0.00"
-							disabled={isSubmitting}
-						/>
-					</div>
-					<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-
-						<CustomSelect
-							label="สี"
-							required
-							value={Number(materialColor)}
-							onChange={(value) => setMaterialColor(Number(value))}
-							options={colorOptions.map((color) => ({
-								value: color.color_id,
-								label: color.color_name,
-							}))}
-							placeholder="เลือกสี"
-							showColor
-						/>
-
-						<CustomSelect
-							label="ขนาด"
-							required
-							value={Number(materialSize)}
-							onChange={(value) => setMaterialSize(Number(value))}
-							options={sizeOptions.map((size) => ({
-								value: size.size_id,
-								label: size.size_name,
-							}))}
-							placeholder="เลือกหน่วยสินค้า"
-						/>
-					</div>
+				<form id="update-material-form" onSubmit={handleSubmit} noValidate className="space-y-6">
+					<MaterialFields
+						values={values}
+						errors={errors}
+						onChange={(nextValues, nextErrors) => {
+							setValues(nextValues);
+							setErrors(nextErrors);
+						}}
+						disabled={isSubmitting}
+					/>
 				</form>
 			</Modal>
 

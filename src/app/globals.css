@@ -41,8 +41,6 @@
   /* Kept apart from --action (TASK-0448): recheck the distance, not only the contrast, when either changes. */
   --danger: #a5003c;
   --danger-soft: #fee1e5;
-  /* The ground of a wrong field (TASK-0478); messages and badges keep --danger-soft. */
-  --danger-field: #fff7f8;
   --info: #1d5f9b;
   --info-soft: #e6eff9;
   --neutral: #454d57;
@@ -136,7 +134,6 @@ html.dark {
   --warning-soft: #33280f;
   --danger: #ff799b;
   --danger-soft: #441724;
-  --danger-field: #28191f;
   --info: #80b5ec;
   --info-soft: #15263a;
   --neutral: #c3cad3;
@@ -189,7 +186,6 @@ html.dark {
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --color-danger-field: var(--danger-field);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-neutral: var(--neutral);

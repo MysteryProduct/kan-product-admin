@@ -492,7 +492,7 @@
 .ka-jo-done__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .ka-jo-done__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink); font: 500 13px/20px var(--ka-font); }
 .ka-jo-done__field .ka-input { width: 100%; font-size: 16px; }
-.ka-jo-done__field .ka-input[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
+.ka-jo-done__field .ka-input[aria-invalid="true"] { border-color: var(--danger); }
 .ka-jo-done__field .ka-input:disabled { background: var(--bg-muted); color: var(--ink-muted); opacity: 1; }
 .ka-jo-done__errors { display: flex; flex-direction: column; gap: 2px; color: var(--danger); font: 600 14px/20px var(--ka-font); }
 .ka-jo-done__errors > span { display: flex; gap: 4px; }
@@ -528,7 +528,7 @@
 .ka-jo-typecard__label { font: 600 15px/24px var(--ka-font); }
 .ka-jo-typecard__hint { color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
 .ka-jo-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 4px 4px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--ink); font: 400 16px/24px var(--ka-font); text-align: left; cursor: pointer; }
-.ka-jo-pick[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
+.ka-jo-pick[aria-invalid="true"] { border-color: var(--danger); }
 .ka-jo-pick__swatch { flex: none; width: 20px; height: 20px; border: 1px solid var(--border-control); border-radius: 50%; background: var(--bg-muted); }
 .ka-jo-pick__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .ka-jo-pick__text--empty { color: var(--ink-muted); }

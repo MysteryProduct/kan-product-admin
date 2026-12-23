@@ -324,7 +324,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         value={formData.tax_id}
                                         onChange={handleSupplierInputChange}
                                         maxLength={13}
-                                        className={`ka-input font-mono ${errors.tax_id ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                        className={`ka-input font-mono ${errors.tax_id ? 'border-[var(--danger)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกเลขประจำตัวผู้เสียภาษี 13 หลัก"
                                     />
@@ -375,7 +375,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_name"
                                         value={formData.supplier_name}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_name ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                        className={`ka-input ${errors.supplier_name ? 'border-[var(--danger)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกชื่อผู้จัดจำหน่าย"
                                     />
@@ -403,7 +403,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_contact"
                                         value={formData.supplier_contact}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_contact ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                        className={`ka-input ${errors.supplier_contact ? 'border-[var(--danger)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกชื่อผู้ติดต่อ"
                                     />
@@ -431,7 +431,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         name="supplier_phone"
                                         value={formData.supplier_phone}
                                         onChange={handleSupplierInputChange}
-                                        className={`ka-input ${errors.supplier_phone ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                        className={`ka-input ${errors.supplier_phone ? 'border-[var(--danger)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกเบอร์โทรศัพท์"
                                     />
@@ -460,7 +460,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                         value={formData.supplier_address}
                                         onChange={handleSupplierInputChange}
                                         rows={3}
-                                        className={`ka-textarea resize-none ${errors.supplier_address ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                        className={`ka-textarea resize-none ${errors.supplier_address ? 'border-[var(--danger)]' : ''
                                             }`}
                                         placeholder="กรุณากรอกที่อยู่แบบละเอียด"
                                     />
@@ -554,7 +554,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_number}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_number', e.target.value)}
-                                                    className={`ka-input font-mono ${errors[`account_number_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                                    className={`ka-input font-mono ${errors[`account_number_${index}`] ? 'border-[var(--danger)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกเลขที่บัญชี"
                                                 />
@@ -580,7 +580,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.bank_name}
                                                     onChange={(e) => handlePaymentInputChange(index, 'bank_name', e.target.value)}
-                                                    className={`ka-input ${errors[`bank_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                                    className={`ka-input ${errors[`bank_name_${index}`] ? 'border-[var(--danger)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกชื่อธนาคาร"
                                                 />
@@ -606,7 +606,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_name}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_name', e.target.value)}
-                                                    className={`ka-input ${errors[`account_name_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                                    className={`ka-input ${errors[`account_name_${index}`] ? 'border-[var(--danger)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกชื่อบัญชี"
                                                 />
@@ -633,7 +633,7 @@ export default function UpdateSupplierModal({ isOpen, onClose, supplierId, onUpd
                                                     type="text"
                                                     value={payment.account_branch}
                                                     onChange={(e) => handlePaymentInputChange(index, 'account_branch', e.target.value)}
-                                                    className={`ka-input ${errors[`account_branch_${index}`] ? 'border-[var(--danger)] bg-[var(--danger-field)]' : ''
+                                                    className={`ka-input ${errors[`account_branch_${index}`] ? 'border-[var(--danger)]' : ''
                                                         }`}
                                                     placeholder="กรุณากรอกสาขา"
                                                 />

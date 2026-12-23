@@ -69,7 +69,7 @@ input.ka-pr-price__in { width: 84px; min-height: 32px; height: 32px; padding: 0 
 .ka-pr-c--q { position: relative; min-width: 0; }
 .ka-pr-step { display: flex; align-items: stretch; height: var(--control-height); overflow: hidden; border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-surface); }
 .ka-pr-step:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
-.ka-pr-step--err, .ka-pr-step--err:focus-within { border-color: var(--danger); background: var(--danger-field); }
+.ka-pr-step--err, .ka-pr-step--err:focus-within { border-color: var(--danger); }
 .ka-pr-step > button { display: grid; place-items: center; flex: none; width: 40px; border: 0; background: var(--bg-subtle); color: var(--ink); cursor: pointer; }
 .ka-pr-step > button:hover:not(:disabled) { background: var(--neutral-soft); }
 .ka-pr-step > button:disabled { color: var(--ink-subtle); cursor: not-allowed; }

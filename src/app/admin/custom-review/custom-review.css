@@ -37,7 +37,7 @@
 .ka-cr-in::placeholder { color: var(--ink-subtle); }
 .ka-cr-in:hover { border-color: var(--ink); }
 .ka-cr-in:focus, .ka-cr-in:focus-visible { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
-.ka-cr-in[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
+.ka-cr-in[aria-invalid="true"] { border-color: var(--danger); }
 textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-height: 26px; resize: vertical; }
 
 .ka-cr-ib {
