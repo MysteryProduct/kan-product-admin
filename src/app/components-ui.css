@@ -686,7 +686,7 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
   background: linear-gradient(114deg, transparent calc(50% + 48px), var(--brand-soft) calc(50% + 49px) calc(50% + 322px), transparent calc(50% + 323px) calc(50% + 388px), var(--brand-soft) calc(50% + 389px) calc(50% + 498px), transparent calc(50% + 499px)) var(--bg-page);
 }
 .ka-login__card { width: 100%; max-width: 496px; padding: 36px 40px; border-radius: var(--radius-panel); background: var(--bg-surface); box-shadow: var(--shadow-raise); }
-.ka-login__brand { display: grid; justify-items: center; gap: 12px; margin-bottom: 24px; font: 600 15px/22px var(--ka-font); color: var(--ink-muted); }
+.ka-login__brand { display: grid; justify-items: center; margin-bottom: 24px; }
 .ka-login__brand .ka-logo-plate { width: 80px; height: 80px; border-radius: var(--radius-panel); box-shadow: 0 0 0 1px var(--border); }
 .ka-login__brand img { width: 64px; height: 64px; }
 .ka-login__progress { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; margin-bottom: 24px; font: 500 14px/22px var(--ka-font); color: var(--ink-muted); }

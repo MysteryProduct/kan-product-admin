@@ -66,7 +66,8 @@ const title = (page) => text(page.one('h1').children);
 
 test('the first sign-in opens the session only after the recovery codes are kept', async () => {
   const opened = [];
-  const session = { recovery_codes: ['aaaa-bbbb'] };
+  const session = { recovery_codes: ['aaaa-bbbb'], data: { employee_id: '2', employee_username: 'new' } };
+  const cookies = new Map();
   let entered = 0;
   const page = mount(CARD, {
     props: { onEntered: () => { entered++; } },
@@ -76,6 +77,7 @@ test('the first sign-in opens the session only after the recovery codes are kept
       confirmEnrollment: async (token, code) => { assert.deepEqual([token, code], ['step', '123456']); return session; },
     },
     auth: { openSession: (response) => opened.push(response) },
+    mocks: { 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
   });
   await signIn(page);
   assert.equal(title(page), 'สแกนด้วยแอปยืนยันตัวตน');
@@ -84,6 +86,8 @@ test('the first sign-in opens the session only after the recovery codes are kept
   page.one('CodeStep').onSubmit('123456');
   await settle();
   assert.equal(title(page), 'เก็บรหัสสำรอง');
+  // Pages other tabs left open for someone else know from the first moment whose cookie it is.
+  assert.equal(JSON.parse(cookies.get('user')).employee_id, '2');
   assert.deepEqual([...page.one('RecoveryStep').codes], session.recovery_codes);
   assert.deepEqual(opened, []);
   page.one('RecoveryStep').onEnter();
@@ -147,7 +151,11 @@ test('no change to the second step is sent without a password and a full code', 
   const sent = [];
   const page = mount(DIALOG, { api: { getSecondFactor: async () => status, clearSecondFactor: async (proof) => sent.push(proof) } });
   await settle();
+  // The first view leaves the focus to the Modal, which gives it back to the opener on closing.
+  const body = () => find(page.draw(), (node) => 'replaces' in node.props)[0].props.replaces;
+  assert.equal(body(), false);
   press(within(page), 'ล้าง');
+  assert.equal(body(), true);
   await submit(page);
   find(within(page), (node) => node.props.type === 'password')[0].props.onChange(typed('pw'));
   field(page).onChange('123');
@@ -289,9 +297,9 @@ test('a click on six filled boxes selects them, so the next code replaces the ol
 
 const WORKER = { employee_id: '1', employee_username: 'worker' };
 /** The provider signed in as WORKER, with the window it listens on. */
-async function provider(api = {}) {
+async function provider(api = {}, signedIn = true) {
   const page = { now: () => mounted.one('Provider').value };
-  const cookies = new Map([['user', JSON.stringify(WORKER)]]);
+  const cookies = new Map(signedIn ? [['user', JSON.stringify(WORKER)]] : []);
   const events = [], heard = {}, moved = [], asked = { status: 0, logout: 0 };
   const status = { status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } };
   const mounted = mount('src/contexts/AuthContext.tsx', {
@@ -306,7 +314,7 @@ async function provider(api = {}) {
       window: {
         addEventListener: (type, run) => { heard[type] = run; }, removeEventListener() {},
         dispatchEvent: (event) => events.push(event.type),
-        location: { assign: (path) => moved.push([path, page.now().user]) },
+        location: { assign: (path) => moved.push([path, page.now().user]), reload: () => moved.push(['reload']) },
       },
       localStorage: { removeItem() {} },
     },
@@ -381,7 +389,48 @@ test('TASK-0467: a session that runs out keeps its page and employee until they 
   const theirs = page.untilSignedIn();
   page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
   assert.equal(await theirs, false);
-  assert.deepEqual([page.now().user.employee_id, page.events.length], ['2', 1]);
+  // Only a new page is theirs; until it is there, this one shows and asks nothing.
+  assert.deepEqual([page.moved, page.now().user, page.now().isLoading, page.session.leaving, page.events.length], [[['/', null]], null, true, true, 1]);
+  assert.equal(JSON.parse(page.cookies.get('user')).employee_id, '2');
+  page.asked.status = 0;
+  page.heard.focus();
+  await settle();
+  assert.deepEqual([page.asked.status, page.now().isLoading], [0, true]);
+  page.heard.pageshow({ persisted: true });
+  assert.deepEqual(page.moved.at(-1), ['reload']);
+});
+
+test('TASK-0467: the sign-in page moves on itself, unless a new page is already on its way', () => {
+  const page = mount('src/app/login/page.tsx', { mocks: { './components/sign-in-card': { __esModule: true, default: 'SignInCard' } } });
+  page.one('SignInCard').onEntered();
+  page.load('src/lib/auth-storage.ts').session.leaving = true;
+  page.one('SignInCard').onEntered();
+  assert.deepEqual(page.pushed, ['/']);
+});
+
+test('TASK-0467: a page belongs to whoever signed in on its own sign-in page', async () => {
+  const page = await provider({}, false);
+  assert.deepEqual([page.now().user, page.session.owner], [null, null]);
+  page.now().openSession({ data: WORKER, permissions: [] });
+  assert.deepEqual([page.session.owner, page.moved.length], ['1', 0]);
+  await page.now().logout();
+  page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
+  assert.deepEqual(page.moved, [['/', null]]);
+});
+
+test('TASK-0467: after signing out the page still belongs to that employee, until it is loaded again', async () => {
+  const page = await provider();
+  await page.now().logout();
+  page.now().openSession({ data: WORKER, permissions: [] });
+  assert.deepEqual([page.now().user.employee_id, page.moved.length], ['1', 0]);
+  page.heard.pageshow({ persisted: true });
+  await page.now().logout();
+  page.now().openSession({ data: { ...WORKER, employee_id: '2' }, permissions: [] });
+  assert.deepEqual(page.moved, [['/', null]]);
+  // A request that noticed first says the same.
+  const other = await provider();
+  other.heard['auth:other-employee']();
+  assert.deepEqual([other.moved, other.session.leaving], [[['/', null]], true]);
 });
 
 test('TASK-0467: another tab that lost the session does not take this page with it', async () => {

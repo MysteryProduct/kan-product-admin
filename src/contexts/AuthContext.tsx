@@ -24,6 +24,7 @@ import {
   readCachedEmployee,
   session,
   storeEmployee,
+  OTHER_EMPLOYEE_EVENT,
   SESSION_EXPIRED_EVENT,
   PERMISSIONS_REFRESH_EVENT,
 } from '@/lib/auth-storage';
@@ -77,12 +78,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     endExpiry(false);
   }, []);
 
+  /**
+   * Someone else is signed in: nothing of the first employee may stay on screen or go on running,
+   * and only loading the page anew ends the loops and queues they started.
+   */
+  const leaveToOther = useCallback(() => {
+    requestVersion.current += 1;
+    session.version += 1;
+    // From here no request goes out, not even the next one of a loop that a refusal lets go on.
+    session.leaving = true;
+    // Taken down first, or an unfinished form could ask to stay.
+    flushSync(() => {
+      setUser(null);
+      setPermissions([]);
+      setIsExpired(false);
+      // Signed out would send the page to the sign-in instead.
+      setIsLoading(true);
+    });
+    endExpiry(false);
+    window.location.assign('/');
+  }, []);
+
   const logout = useCallback(async () => {
     await authModel.logout();
     forgetSession();
   }, [forgetSession]);
 
   const refreshSession = useCallback(async () => {
+    if (session.leaving) return;
     const version = ++requestVersion.current;
     // Another tab may have dropped the name: on an open page only the API says the session is over.
     if (!readCachedEmployee() && !owner.current) {
@@ -99,18 +122,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       storeEmployee(employee);
-      if (owner.current && owner.current.employee_id !== employee.employee_id) {
-        // Another tab signed in as someone else: nothing of the first account may stay on screen.
-        // Taken down first, or an unfinished form could ask to stay and be sent as the other one.
-        flushSync(() => {
-          setUser(null);
-          setPermissions([]);
-          setIsExpired(false);
-        });
-        endExpiry(false);
-        window.location.assign('/');
+      if (session.owner && session.owner !== employee.employee_id) {
+        leaveToOther();
         return;
       }
+      session.owner = employee.employee_id;
       owner.current = employee;
       setUser(employee);
       setPermissions(Object.values(status.user.permissions ?? {}));
@@ -123,7 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       if (version === requestVersion.current) setIsLoading(false);
     }
-  }, [forgetSession]);
+  }, [forgetSession, leaveToOther]);
 
   useEffect(() => {
     // Background refresh does not toggle loading or unmount a form draft.
@@ -139,6 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsExpired(true);
       setIsLoading(false);
     };
+    // The browser's Back may bring this page back as it was left: with nothing on it.
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted && session.leaving) window.location.reload();
+    };
     const touch = () => {
       activity.lastInput = Date.now();
       if (owner.current && activity.lastInput - activity.lastSent > HEARTBEAT_MS) refresh();
@@ -146,15 +166,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('focus', refresh);
     window.addEventListener(PERMISSIONS_REFRESH_EVENT, refresh);
     window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+    window.addEventListener(OTHER_EMPLOYEE_EVENT, leaveToOther);
+    window.addEventListener('pageshow', restored);
     for (const type of INPUT_EVENTS) window.addEventListener(type, touch, { capture: true, passive: true });
     return () => {
       requestVersion.current += 1;
       window.removeEventListener('focus', refresh);
       window.removeEventListener(PERMISSIONS_REFRESH_EVENT, refresh);
       window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+      window.removeEventListener(OTHER_EMPLOYEE_EVENT, leaveToOther);
+      window.removeEventListener('pageshow', restored);
       for (const type of INPUT_EVENTS) window.removeEventListener(type, touch, { capture: true });
     };
-  }, [refreshSession, forgetSession]);
+  }, [refreshSession, forgetSession, leaveToOther]);
 
   // The only place a signed-in session begins in the browser: both ways through the second step
   // end here (TASK-0466).
@@ -162,19 +186,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const employee = publicEmployee(response.data);
     if (!employee || !Array.isArray(response.permissions))
       throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
+    storeEmployee(employee);
+    // Someone else may sign in on the sign-in page itself.
+    if (session.owner && session.owner !== employee.employee_id) return leaveToOther();
     // Anything still on its way belongs to the session before this one.
     requestVersion.current += 1;
     session.version += 1;
-    // Someone else may sign in on the sign-in page itself: what the first one asked for is not theirs.
-    const same = !owner.current || owner.current.employee_id === employee.employee_id;
+    session.owner = employee.employee_id;
     owner.current = employee;
-    storeEmployee(employee);
     setUser(employee);
     setPermissions(response.permissions);
     setSessionError(null);
     setIsExpired(false);
     setIsLoading(false);
-    endExpiry(same);
+    endExpiry(true);
   };
 
   /** For a change that ends every session and answers with a new cookie for this one. */
