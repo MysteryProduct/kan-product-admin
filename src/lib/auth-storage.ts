@@ -6,10 +6,15 @@ export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 export const PERMISSIONS_REFRESH_EVENT = 'auth:refresh-permissions';
 
 /**
- * True while a change that kills this session's token is waiting for its new one: a 401 for the old
- * token in that gap is not a sign-out.
+ * The session itself is an HttpOnly cookie this code cannot read (TASK-0467). `version` counts the
+ * sessions this page has seen, so an answer to an older one is told apart; `changing` is true while a
+ * change that kills this session waits for its new cookie: a 401 in that gap is not a sign-out.
+ * `signingIn` is true between a right password and the end of the sign-in.
  */
-export const tokenChange = { pending: false };
+export const session = { version: 0, changing: false, signingIn: false };
+
+/** When someone last touched this page: a request long after it is the page refreshing itself. */
+export const activity = { lastInput: Date.now(), lastSent: Date.now() };
 
 export function publicEmployee(value: unknown): UserType | null {
   if (!value || typeof value !== 'object') return null;
@@ -75,17 +80,9 @@ export function storeEmployee(user: UserType): void {
   if (typeof window !== 'undefined') localStorage.removeItem('permissions');
 }
 
-export function storeSession(token: string, user: UserType): void {
-  Cookies.set('token', token, {
-    expires: 7,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-  });
-  storeEmployee(user);
-}
-
 export function clearStoredSession(): void {
   Cookies.remove('user');
+  // Left by an Admin from before the session moved to its own cookie.
   Cookies.remove('token');
   if (typeof window !== 'undefined') localStorage.removeItem('permissions');
 }

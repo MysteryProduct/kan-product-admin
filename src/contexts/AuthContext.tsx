@@ -9,20 +9,19 @@ import React, {
   useRef,
 } from 'react';
 import axios from 'axios';
-import Cookies from 'js-cookie';
 import AuthModel from '@/models/auth-model';
 import type { AuthResponse } from '@/types/auth';
 import type { UserType } from '@/types/user';
 import type { PermissionItem } from '@/types/permission';
 import { getApiErrorMessage } from '@/lib/api-error';
 import {
+  activity,
   clearStoredSession,
   employeeFromStatus,
   publicEmployee,
   readCachedEmployee,
+  session,
   storeEmployee,
-  storeSession,
-  tokenChange,
   SESSION_EXPIRED_EVENT,
   PERMISSIONS_REFRESH_EVENT,
 } from '@/lib/auth-storage';
@@ -36,9 +35,18 @@ interface AuthContextType {
   openSession: (response: AuthResponse) => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   confirmAuthenticatorChange: (code: string) => Promise<void>;
-  logout: () => void;
+  /** Ends the session at the API first; rejects, and stays signed in, when that fails. */
+  logout: () => Promise<void>;
+  /** For when the API has already ended it. */
+  forgetSession: () => void;
+  /** The session ran out while this page was open; `user` is still whose page it is. */
+  isExpired: boolean;
   isAuthenticated: boolean;
 }
+
+/** Someone who types for long without a request still counts as using Admin. */
+const HEARTBEAT_MS = 5 * 60_000;
+const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const authModel = new AuthModel();
@@ -50,42 +58,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
-  const logout = useCallback(() => {
+  const [isExpired, setIsExpired] = useState(false);
+  // Whose page this is, for callbacks that outlive a render.
+  const owner = useRef<string | null>(null);
+
+  const forgetSession = useCallback(() => {
     requestVersion.current += 1;
+    session.version += 1;
+    owner.current = null;
     clearStoredSession();
     setUser(null);
     setPermissions([]);
     setSessionError(null);
+    setIsExpired(false);
     setIsLoading(false);
   }, []);
 
+  const logout = useCallback(async () => {
+    await authModel.logout();
+    forgetSession();
+  }, [forgetSession]);
+
   const refreshSession = useCallback(async () => {
     const version = ++requestVersion.current;
-    const token = Cookies.get('token');
-    if (!token) {
-      logout();
+    if (!readCachedEmployee()) {
+      forgetSession();
       return;
     }
     try {
       const status = await authModel.getStatus();
-      if (version !== requestVersion.current || Cookies.get('token') !== token)
-        return;
+      // The sign-in in progress says itself when it is done.
+      if (version !== requestVersion.current || session.signingIn) return;
       const employee = employeeFromStatus(status, readCachedEmployee());
       if (!employee) {
-        logout();
+        forgetSession();
         return;
       }
       storeEmployee(employee);
+      if (owner.current && owner.current !== employee.employee_id) {
+        // Another tab signed in as someone else: nothing of the first account may stay on screen.
+        window.location.assign('/');
+        return;
+      }
+      owner.current = employee.employee_id;
       setUser(employee);
       setPermissions(Object.values(status.user.permissions ?? {}));
       setSessionError(null);
+      setIsExpired(false);
     } catch (error) {
       if (version === requestVersion.current)
         setSessionError(getApiErrorMessage(error));
     } finally {
       if (version === requestVersion.current) setIsLoading(false);
     }
-  }, [logout]);
+  }, [forgetSession]);
 
   useEffect(() => {
     // Background refresh does not toggle loading or unmount a form draft.
@@ -93,66 +119,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const refresh = () => {
       void refreshSession();
     };
+    // The page stays mounted under the sign-in that covers it, with everything typed in it.
+    const expire = () => {
+      if (!owner.current) return forgetSession();
+      requestVersion.current += 1;
+      setIsExpired(true);
+      setIsLoading(false);
+    };
+    const touch = () => {
+      activity.lastInput = Date.now();
+      if (owner.current && activity.lastInput - activity.lastSent > HEARTBEAT_MS) refresh();
+    };
     window.addEventListener('focus', refresh);
     window.addEventListener(PERMISSIONS_REFRESH_EVENT, refresh);
-    window.addEventListener(SESSION_EXPIRED_EVENT, logout);
+    window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+    for (const type of INPUT_EVENTS) window.addEventListener(type, touch, { capture: true, passive: true });
     return () => {
       requestVersion.current += 1;
       window.removeEventListener('focus', refresh);
       window.removeEventListener(PERMISSIONS_REFRESH_EVENT, refresh);
-      window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+      for (const type of INPUT_EVENTS) window.removeEventListener(type, touch, { capture: true });
     };
-  }, [refreshSession, logout]);
+  }, [refreshSession, forgetSession]);
 
   // The only place a signed-in session begins in the browser: both ways through the second step
   // end here (TASK-0466).
   const openSession = (response: AuthResponse) => {
     const employee = publicEmployee(response.data);
-    if (
-      !employee ||
-      !response.access_token ||
-      !Array.isArray(response.permissions)
-    )
+    if (!employee || !Array.isArray(response.permissions))
       throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
-    // A status check still on its way belongs to the session before this one.
+    // Anything still on its way belongs to the session before this one.
     requestVersion.current += 1;
-    storeSession(response.access_token, employee);
+    session.version += 1;
+    owner.current = employee.employee_id;
+    storeEmployee(employee);
     setUser(employee);
     setPermissions(response.permissions);
     setSessionError(null);
+    setIsExpired(false);
     setIsLoading(false);
   };
 
-  /** For a change that ends every session and answers with a new token for this one. */
-  const continueWithNewToken = async (
-    change: () => Promise<{ access_token: string }>,
-  ) => {
+  /** For a change that ends every session and answers with a new cookie for this one. */
+  const continueWithNewSession = async (change: () => Promise<void>) => {
     if (!user) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
-    // The old token dies before the answer arrives. A 401 for a request made with it is ignored by
-    // the Axios client until then, and afterwards because it no longer matches the cookie.
-    const before = Cookies.get('token');
-    tokenChange.pending = true;
+    // The old session dies before the answer arrives. A 401 for a request made with it is ignored
+    // by the Axios client until then, and afterwards because its version is not the current one.
+    session.changing = true;
     try {
-      const { access_token } = await change();
-      // Signed out, or in as someone else, in another tab meanwhile: that one stands.
-      if (Cookies.get('token') === before) storeSession(access_token, user);
+      await change();
+      session.version += 1;
+      // Signed out, or in as someone else, in another tab meanwhile: the new cookie must not bring
+      // this one back.
+      if (readCachedEmployee()?.employee_id !== user.employee_id) await logout();
     } catch (error) {
-      tokenChange.pending = false;
-      // This session itself was over: the status check signs out as usual.
+      session.changing = false;
+      // This session itself was over: the status check shows the sign-in as usual.
       if (axios.isAxiosError(error) && error.response?.status === 401) await refreshSession();
       throw error;
     }
-    tokenChange.pending = false;
+    session.changing = false;
     await refreshSession();
   };
 
   const changePassword = (currentPassword: string, newPassword: string) =>
-    continueWithNewToken(() =>
+    continueWithNewSession(() =>
       authModel.changePassword(currentPassword, newPassword),
     );
 
   const confirmAuthenticatorChange = (code: string) =>
-    continueWithNewToken(() => authModel.confirmAuthenticatorChange(code));
+    continueWithNewSession(() => authModel.confirmAuthenticatorChange(code));
 
   return (
     <AuthContext.Provider
@@ -166,6 +203,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         changePassword,
         confirmAuthenticatorChange,
         logout,
+        forgetSession,
+        isExpired,
         isAuthenticated: !!user,
       }}
     >

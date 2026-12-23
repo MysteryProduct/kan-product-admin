@@ -704,6 +704,14 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-login__form > .ka-btn--primary { font-weight: 600; }
 .ka-login__links { display: flex; justify-content: center; gap: 4px; margin: -8px 0 -12px; }
 .ka-login__form .ka-2fa__qr { width: 240px; }
+/* The cover over a page whose session ran out: the same look, in the browser's top layer. */
+.ka-login--cover { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; overflow: auto; }
+.ka-login__who { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--radius-control); background: var(--bg-subtle); }
+.ka-login__who > span { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font: 600 18px/1 var(--ka-font); }
+.ka-login__who p { min-width: 0; margin: 0; }
+.ka-login__who b, .ka-login__who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ka-login__who b { font: 600 16px/24px var(--ka-font); color: var(--ink); }
+.ka-login__who small { font: 400 14px/20px var(--ka-font); color: var(--ink-muted); }
 .ka-login__form > .ka-login__open-app { display: none; }
 
 /* Six boxes drawn under one real field, so pasting, autofill and screen readers meet a single input. */

@@ -59,7 +59,7 @@ export async function openPage(file, { rights, user = { employee_id: 'me', licen
     '@/components/DataTable': { DataTable: 'DataTable' },
     '@/components/LoadErrorBanner': { ...wrap('Banner'), loadErrorText: (what, error) => `โหลด${what}ไม่สำเร็จ: ${error.message}` },
     '@/hooks/usePermissions': { usePermissions: () => ({ can: (menu, right) => rights.includes(`${menu}:${right}`) }) },
-    '@/contexts/AuthContext': { useAuth: () => ({ user, logout: () => loggedOut.push(1), refreshSession: async () => {} }) },
+    '@/contexts/AuthContext': { useAuth: () => ({ user, forgetSession: () => loggedOut.push(1), refreshSession: async () => {} }) },
     ...Object.fromEntries(Object.entries(models).map(([name, methods]) => [name, wrap(class { constructor() { Object.assign(this, methods); } })])),
     ...Object.fromEntries(['LoadingSkeleton', 'ConfirmDialog', 'ActionResultDialog', 'StatusBadge'].map((name) => [`@/components/${name}`, wrap(name)])),
     ...Object.fromEntries(children.map((name) => [name, wrap(name.split('/').at(-1))])),

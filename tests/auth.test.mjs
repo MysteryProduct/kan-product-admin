@@ -57,7 +57,6 @@ function rejectedResponse(status, data, beforeReject) {
 
 test('403 preserves the session and Axios response; refreshes permissions', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'current-session');
   env.cookies.set('user', 'cached-user');
   const client = env.load('src/lib/axios.ts').default;
   const data = { message: 'Forbidden' };
@@ -77,7 +76,6 @@ test('403 preserves the session and Axios response; refreshes permissions', asyn
       return true;
     },
   );
-  assert.equal(env.cookies.get('token'), 'current-session');
   assert.equal(env.cookies.get('user'), 'cached-user');
   assert.deepEqual(env.redirects, []);
   assert.deepEqual(env.events, ['auth:refresh-permissions']);
@@ -85,7 +83,6 @@ test('403 preserves the session and Axios response; refreshes permissions', asyn
 
 test('401 on login preserves session and stays on the login form', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'existing-session');
   const client = env.load('src/lib/axios.ts').default;
   await assert.rejects(
     client.post(
@@ -103,7 +100,6 @@ test('401 on login preserves session and stays on the login form', async () => {
     ),
     /ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง/,
   );
-  assert.equal(env.cookies.get('token'), 'existing-session');
   assert.deepEqual(env.redirects, []);
   assert.deepEqual(env.events, []);
 });
@@ -115,7 +111,6 @@ test('401 in the second sign-in step says it ran out of time and touches no sess
     '/auth/employee-login/enroll/confirm',
   ]) {
     const env = browserEnvironment();
-    env.cookies.set('token', 'existing-session');
     const client = env.load('src/lib/axios.ts').default;
     await assert.rejects(
       client.post(
@@ -129,39 +124,52 @@ test('401 in the second sign-in step says it ran out of time and touches no sess
       ),
       /หมดเวลา กรุณาเข้าสู่ระบบใหม่/,
     );
-    assert.equal(env.cookies.get('token'), 'existing-session');
     assert.deepEqual(env.redirects, []);
     assert.deepEqual(env.events, []);
   }
 });
 
-test('401 for the current authenticated request clears session and redirects', async () => {
+test('a 401 tells the page its session ran out and leaves the page where it is', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'expired-session');
   env.cookies.set('user', 'cached-user');
   const client = env.load('src/lib/axios.ts').default;
   await assert.rejects(
     client.get('/auth/status', { adapter: rejectedResponse(401, {}) }),
   );
-  assert.equal(env.cookies.size, 0);
-  assert.deepEqual(env.redirects, ['/login']);
+  assert.equal(env.cookies.get('user'), 'cached-user');
+  assert.deepEqual(env.redirects, []);
   assert.deepEqual(env.events, ['auth:session-expired']);
 });
 
-test('a late 401 from an old token does not invalidate a new session', async () => {
+test('a late 401 from an old session does not end a new one', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'old-session');
   const client = env.load('src/lib/axios.ts').default;
+  const { session } = env.load('src/lib/auth-storage.ts');
   await assert.rejects(
     client.get('/user', {
-      adapter: rejectedResponse(401, {}, () =>
-        env.cookies.set('token', 'new-session'),
-      ),
+      adapter: rejectedResponse(401, {}, () => {
+        session.version += 1;
+      }),
     }),
   );
-  assert.equal(env.cookies.get('token'), 'new-session');
-  assert.deepEqual(env.redirects, []);
   assert.deepEqual(env.events, []);
+});
+
+test('every request carries the cookie and no token; one long after the last touch says so', async () => {
+  const env = browserEnvironment();
+  const client = env.load('src/lib/axios.ts').default;
+  const { activity } = env.load('src/lib/auth-storage.ts');
+  const sent = [];
+  const adapter = (config) => {
+    sent.push([config.withCredentials, config.headers.Authorization, config.headers['X-Background']]);
+    return Promise.resolve({ status: 200, data: {}, config, headers: {}, statusText: 'OK' });
+  };
+  await client.get('/product', { adapter });
+  const used = activity.lastSent;
+  activity.lastInput -= 61_000;
+  await client.get('/product', { adapter });
+  assert.deepEqual(sent, [[true, undefined, undefined], [true, undefined, '1']]);
+  assert.equal(activity.lastSent, used);
 });
 
 test('400 validation arrays retain every message and original response details', async () => {
@@ -187,7 +195,6 @@ test('400 validation arrays retain every message and original response details',
 
 test('network failures preserve session and can be retried', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'current-session');
   const client = env.load('src/lib/axios.ts').default;
   await assert.rejects(
     client.get('/auth/status', {
@@ -198,14 +205,12 @@ test('network failures preserve session and can be retried', async () => {
     }),
     /ไม่สามารถเชื่อมต่อ/,
   );
-  assert.equal(env.cookies.get('token'), 'current-session');
   assert.deepEqual(env.events, []);
   assert.deepEqual(env.redirects, []);
 });
 
 test('a failed status refresh does not recursively trigger another refresh', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'current-session');
   const client = env.load('src/lib/axios.ts').default;
   await assert.rejects(
     client.get('/auth/status', { adapter: rejectedResponse(403, {}) }),
@@ -301,7 +306,7 @@ test('session restoration uses the verified API identity and excludes hashes', (
 test('corrupt profile cookies do not prevent restoring identity from the API', () => {
   const env = browserEnvironment();
   env.cookies.set('user', 'invalid JSON');
-  const { readCachedEmployee, employeeFromStatus, storeSession } = env.load(
+  const { readCachedEmployee, employeeFromStatus, storeEmployee } = env.load(
     'src/lib/auth-storage.ts',
   );
   assert.equal(readCachedEmployee(), null);
@@ -313,9 +318,8 @@ test('corrupt profile cookies do not prevent restoring identity from the API', (
     null,
   );
   assert.equal(employee.employee_id, 'employee-1');
-  storeSession('test-session', { ...employee, password: 'never-store' });
+  storeEmployee({ ...employee, password: 'never-store' });
   assert.equal(JSON.parse(env.cookies.get('user')).password, undefined);
-  assert.equal(env.cookies.get('token'), 'test-session');
   assert.deepEqual(env.removedKeys, ['permissions']);
 });
 
@@ -330,18 +334,15 @@ test('settings updates reject missing response data instead of reporting false s
   );
 });
 
-test('TASK-0466: a 401 for the old token while its replacement is on the way does not sign out', async () => {
+test('TASK-0466: a 401 for the old session while its replacement is on the way does not sign out', async () => {
   const env = browserEnvironment();
-  env.cookies.set('token', 'current-session');
   const client = env.load('src/lib/axios.ts').default;
-  const { tokenChange } = env.load('src/lib/auth-storage.ts');
+  const { session } = env.load('src/lib/auth-storage.ts');
   const call = () => assert.rejects(client.get('/product', { adapter: rejectedResponse(401, {}) }));
-  tokenChange.pending = true;
+  session.changing = true;
   await call();
-  assert.equal(env.cookies.get('token'), 'current-session');
-  assert.deepEqual(env.redirects, []);
-  tokenChange.pending = false;
+  assert.deepEqual(env.events, []);
+  session.changing = false;
   await call();
-  assert.equal(env.cookies.get('token'), undefined);
-  assert.deepEqual(env.redirects, ['/login']);
+  assert.deepEqual(env.events, ['auth:session-expired']);
 });

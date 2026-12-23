@@ -36,7 +36,7 @@ function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks 
     '@/components/LoadErrorBanner': named('Banner', { loadErrorText: (what, error) => error.message }),
     '@/components/second-factor/AuthenticatorKey': named('AuthenticatorKey'),
     '@/components/second-factor/RecoveryCodes': named('RecoveryCodes'),
-    './components/login-steps': { CodeStep: 'CodeStep', ScanStep: 'ScanStep', RecoveryStep: 'RecoveryStep' },
+    './login-steps': { CodeStep: 'CodeStep', ScanStep: 'ScanStep', RecoveryStep: 'RecoveryStep' },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { employee_username: 'worker' }, ...auth }) },
     '@/models/auth-model': named(class { constructor() { Object.assign(this, api); } }),
     ...mocks,
@@ -47,6 +47,7 @@ function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks 
   draw();
   return { draw, one, toasts, pushed, load };
 }
+const CARD = 'src/app/login/components/sign-in-card.tsx';
 const typed = (value) => ({ target: { value } });
 const event = { preventDefault() {} };
 
@@ -58,8 +59,10 @@ const title = (page) => text(page.one('h1').children);
 
 test('the first sign-in opens the session only after the recovery codes are kept', async () => {
   const opened = [];
-  const session = { access_token: 'token', recovery_codes: ['aaaa-bbbb'] };
-  const page = mount('src/app/login/page.tsx', {
+  const session = { recovery_codes: ['aaaa-bbbb'] };
+  let entered = 0;
+  const page = mount(CARD, {
+    props: { onEntered: () => { entered++; } },
     api: {
       getLogin: async () => ({ next_step: 'enroll', step_token: 'step' }),
       startEnrollment: async () => ({ secret: 'KEY', otpauth_uri: 'otpauth://x' }),
@@ -78,13 +81,13 @@ test('the first sign-in opens the session only after the recovery codes are kept
   assert.deepEqual(opened, []);
   page.one('RecoveryStep').onEnter();
   assert.deepEqual(opened, [session]);
-  assert.deepEqual(page.pushed, ['/']);
+  assert.equal(entered, 1);
   assert.deepEqual(page.toasts, []);
 });
 
 test('a later sign-in asks for a code only; a recovery code says how many are left', async () => {
-  const answers = [{ access_token: 'token', recovery_codes_left: 1 }];
-  const page = mount('src/app/login/page.tsx', {
+  const answers = [{ recovery_codes_left: 1 }];
+  const page = mount(CARD, {
     api: { getLogin: async () => ({ next_step: 'verify', step_token: 'step' }), verifySecondStep: async () => answers.pop() },
     auth: { openSession() {} },
   });
@@ -98,7 +101,7 @@ test('a later sign-in asks for a code only; a recovery code says how many are le
 
 test('a wrong code keeps the step; a step that ran out goes back to the password and says why', async () => {
   let failure = refused(400, 'รหัสไม่ถูกต้องหรือใช้ไปแล้ว รอรหัสใหม่');
-  const page = mount('src/app/login/page.tsx', {
+  const page = mount(CARD, {
     api: {
       getLogin: async () => ({ next_step: 'verify', step_token: 'step' }),
       verifySecondStep: async () => { throw failure; },
@@ -207,7 +210,7 @@ test('renewed recovery codes close by Esc or the backdrop never, by the button o
 
 test('a code is sent once, while it is checked and after it opened the session; the password does not stay', async () => {
   let answer, sent = 0;
-  const page = mount('src/app/login/page.tsx', {
+  const page = mount(CARD, {
     api: {
       getLogin: async () => ({ next_step: 'verify', step_token: 'step' }),
       verifySecondStep: () => { sent++; return new Promise((done) => { answer = done; }); },
@@ -220,7 +223,7 @@ test('a code is sent once, while it is checked and after it opened the session; 
   await signIn(page);
   page.one('CodeStep').onSubmit('111111');
   page.one('CodeStep').onSubmit('111111');
-  answer({ access_token: 'token' });
+  answer({});
   await settle();
   page.one('CodeStep').onSubmit('111111');
   assert.equal(sent, 1);
@@ -277,46 +280,132 @@ test('a click on six filled boxes selects them, so the next code replaces the ol
   assert.deepEqual([clicked('123456'), clicked('123')], [1, 0]);
 });
 
-test('a new device keeps this session: the new token is stored, and a late 401 in between does not sign out', async () => {
-  const cookies = new Map([['token', 'old'], ['user', JSON.stringify({ employee_id: '1', employee_username: 'worker' })]]);
-  let answer, asked = 0;
+const WORKER = { employee_id: '1', employee_username: 'worker' };
+/** The provider signed in as WORKER, with the window it listens on. */
+async function provider(api = {}) {
+  const cookies = new Map([['user', JSON.stringify(WORKER)]]);
+  const heard = {}, moved = [], asked = { status: 0, logout: 0 };
+  const status = { status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } };
   const page = mount('src/contexts/AuthContext.tsx', {
     pick: 'AuthProvider',
     api: {
-      getStatus: async () => { asked++; return { status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } }; },
-      confirmAuthenticatorChange: () => new Promise((done, fail) => { answer = { done, fail }; }),
+      getStatus: async () => { asked.status++; return status; },
+      logout: async () => { asked.logout++; },
+      ...api,
     },
     mocks: { 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
-    globals: { window: { addEventListener() {}, removeEventListener() {} }, localStorage: { removeItem() {} } },
+    globals: {
+      window: { addEventListener: (type, run) => { heard[type] = run; }, removeEventListener() {}, location: { assign: (path) => moved.push(path) } },
+      localStorage: { removeItem() {} },
+    },
   });
   await settle();
-  const { tokenChange } = page.load('src/lib/auth-storage.ts');
-  const change = () => page.one('Provider').value.confirmAuthenticatorChange('123456');
+  const { session, activity } = page.load('src/lib/auth-storage.ts');
+  return { cookies, heard, moved, asked, status, session, activity, now: () => page.one('Provider').value };
+}
+
+test('a new device keeps this session, and a late 401 in between does not sign out', async () => {
+  let answer;
+  const page = await provider({ confirmAuthenticatorChange: () => new Promise((done, fail) => { answer = { done, fail }; }) });
+  const { session, cookies, asked } = page;
+  const change = () => page.now().confirmAuthenticatorChange('123456');
+  const first = session.version;
 
   const refusal = assert.rejects(change());
   answer.fail(refused(400, 'รหัสไม่ถูกต้อง'));
   await refusal;
-  assert.deepEqual([cookies.get('token'), tokenChange.pending], ['old', false]);
+  assert.deepEqual([session.version, session.changing], [first, false]);
 
   const changed = change();
-  assert.equal(tokenChange.pending, true);
-  answer.done({ access_token: 'new' });
+  assert.equal(session.changing, true);
+  answer.done();
   await changed;
-  assert.deepEqual([cookies.get('token'), tokenChange.pending], ['new', false]);
+  assert.deepEqual([session.version, session.changing, asked.logout], [first + 1, false, 0]);
 
-  // Signed in as someone else in another tab while this one waited: theirs stays.
+  // Signed out in another tab while this one waited: the cookie that came with the answer goes too.
   const late = change();
-  cookies.set('token', 'theirs');
-  answer.done({ access_token: 'mine' });
+  cookies.delete('user');
+  answer.done();
   await late;
-  assert.equal(cookies.get('token'), 'theirs');
+  assert.equal(asked.logout, 1);
+  assert.equal(page.now().user, null);
+});
 
-  // The session itself was over: its status is asked for again, which signs out.
-  asked = 0;
-  const over = assert.rejects(change());
-  answer.fail(refused(401, 'หมดเวลา'));
-  await over;
-  assert.equal(asked, 1);
+test('a change refused because the session was over asks for its status, which shows the sign-in', async () => {
+  const page = await provider({ confirmAuthenticatorChange: async () => { throw refused(401, 'หมดเวลา'); } });
+  page.asked.status = 0;
+  await assert.rejects(page.now().confirmAuthenticatorChange('123456'));
+  assert.equal(page.asked.status, 1);
+});
+
+test('TASK-0467: a session that runs out keeps its page and employee until they sign in again', async () => {
+  const page = await provider();
+  page.heard['auth:session-expired']();
+  assert.deepEqual([page.now().isExpired, page.now().user.employee_id, page.now().isAuthenticated], [true, '1', true]);
+
+  // Between the password and the end of the sign-in the cookie may work already; the cover stays.
+  page.session.signingIn = true;
+  page.heard.focus();
+  await settle();
+  assert.equal(page.now().isExpired, true);
+  page.session.signingIn = false;
+
+  page.now().openSession({ data: WORKER, permissions: [] });
+  assert.equal(page.now().isExpired, false);
+});
+
+test('TASK-0467: a sign-in in another tab uncovers the page for the same employee and drops it for another', async () => {
+  const page = await provider();
+  page.heard['auth:session-expired']();
+  page.heard.focus();
+  await settle();
+  assert.deepEqual([page.now().isExpired, page.moved.length], [false, 0]);
+  page.status.user.sub = '2';
+  page.heard.focus();
+  await settle();
+  assert.deepEqual(page.moved, ['/']);
+  assert.equal(page.now().user.employee_id, '1');
+});
+
+test('TASK-0467: signing out ends the session at the API first, and says so when it could not', async () => {
+  let fail = true;
+  const page = await provider({ logout: async () => { if (fail) throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้'); } });
+  await assert.rejects(page.now().logout());
+  assert.equal(page.now().user.employee_id, '1');
+  fail = false;
+  await page.now().logout();
+  assert.equal(page.now().user, null);
+  assert.equal(page.cookies.size, 0);
+});
+
+test('TASK-0467: typing for long without a request still counts as using Admin', async () => {
+  const page = await provider();
+  page.asked.status = 0;
+  page.heard.keydown();
+  assert.equal(page.asked.status, 0);
+  page.activity.lastInput = 0;
+  page.activity.lastSent -= 5 * 60_000 + 1;
+  page.heard.keydown();
+  assert.equal(page.asked.status, 1);
+  assert.ok(Date.now() - page.activity.lastInput < 1000);
+});
+
+test('TASK-0467: signing in again over an open page is for that employee only', async () => {
+  const sent = [];
+  let left = 0;
+  const page = mount(CARD, {
+    api: { getLogin: async (body) => { sent.push(body); throw refused(401, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'); } },
+    props: { returning: { ...WORKER, employee_firstname: 'สมศรี' }, onLeave: async () => { left++; } },
+  });
+  assert.equal(title(page), 'หมดเวลาใช้งาน');
+  assert.equal(find(page.draw(), (node) => node.props.id === 'login-username').length, 0);
+  find(page.draw(), (node) => node.props.type === 'password')[0].props.onChange(typed('pw'));
+  await signIn(page);
+  assert.deepEqual(sent.map((body) => ({ ...body })), [{ username: 'worker', password: 'pw' }]);
+  assert.equal(title(page), 'หมดเวลาใช้งาน');
+  press(page.draw(), 'ออกจากระบบ (งานที่ค้างจะหาย)');
+  await settle();
+  assert.equal(left, 1);
 });
 
 test('the account dialog belongs to one employee, and a row with no commands has no menu button', () => {
