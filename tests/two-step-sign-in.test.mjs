@@ -137,7 +137,11 @@ test('no change to the second step is sent without a password and a full code', 
   const sent = [];
   const page = mount(DIALOG, { api: { getSecondFactor: async () => status, clearSecondFactor: async (proof) => sent.push(proof) } });
   await settle();
+  // The first view leaves the focus to the Modal, which gives it back to the opener on closing.
+  const body = () => find(page.draw(), (node) => 'replaces' in node.props)[0].props.replaces;
+  assert.equal(body(), false);
   press(within(page), 'ล้าง');
+  assert.equal(body(), true);
   await submit(page);
   find(within(page), (node) => node.props.type === 'password')[0].props.onChange(typed('pw'));
   field(page).onChange('123');
