@@ -396,6 +396,14 @@ test('TASK-0467: a session that runs out keeps its page and employee until they 
   assert.deepEqual(page.moved.at(-1), ['reload']);
 });
 
+test('TASK-0467: the sign-in page moves on itself, unless a new page is already on its way', () => {
+  const page = mount('src/app/login/page.tsx', { mocks: { './components/sign-in-card': { __esModule: true, default: 'SignInCard' } } });
+  page.one('SignInCard').onEntered();
+  page.load('src/lib/auth-storage.ts').session.leaving = true;
+  page.one('SignInCard').onEntered();
+  assert.deepEqual(page.pushed, ['/']);
+});
+
 test('TASK-0467: after signing out the page still belongs to that employee, until it is loaded again', async () => {
   const page = await provider();
   await page.now().logout();

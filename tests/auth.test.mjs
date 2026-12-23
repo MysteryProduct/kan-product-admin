@@ -417,7 +417,9 @@ test('TASK-0467: a loop one employee started sends nothing once someone else is 
       return failed;
     })();
     await new Promise((done) => setTimeout(done, 5));
-    env.cookies.set('user', user('2'));
+    // Announced, the page stays shut even when the cookie no longer names anybody.
+    if (announced) env.cookies.clear();
+    else env.cookies.set('user', user('2'));
     session.leaving = announced;
     endExpiry(false);
     assert.equal(await loop, 3);
