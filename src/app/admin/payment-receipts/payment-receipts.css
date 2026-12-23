@@ -1114,7 +1114,6 @@
   }
   .ka-pr-in[aria-invalid="true"] {
     border-color: var(--danger);
-    background: var(--danger-field);
   }
   textarea.ka-pr-in {
     height: auto;
@@ -1203,7 +1202,6 @@
   }
   .ka-pr-amt[data-error] {
     border-color: var(--danger);
-    background: var(--danger-field);
   }
   .ka-pr-amt span {
     padding: 0 12px;

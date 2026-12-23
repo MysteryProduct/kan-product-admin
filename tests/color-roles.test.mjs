@@ -55,9 +55,8 @@ for (const [name, t] of Object.entries(THEMES)) {
     for (const ground of ['bg-page', 'bg-surface', 'bg-subtle', 'bg-muted']) {
       assert.ok(contrast(t.danger, t[ground]) >= 4.5, `danger on ${ground}`);
     }
-    // A wrong field (TASK-0478): what is typed, its hint, and its edge.
-    for (const ink of ['ink', 'ink-subtle']) assert.ok(contrast(t[ink], t['danger-field']) >= 4.5, `${ink} in a wrong field`);
-    assert.ok(contrast(t.danger, t['danger-field']) >= 3, 'the edge of a wrong field');
+    // A wrong field keeps the ordinary ground (TASK-0480): what is typed and its hint.
+    for (const ink of ['ink', 'ink-subtle']) assert.ok(contrast(t[ink], t['bg-surface']) >= 4.5, `${ink} in a field`);
     assert.ok(contrast(t['bg-surface'], t.danger) >= 4.5, 'danger button, hovered');
     assert.ok(contrast(t['ink-muted'], t['bg-muted']) >= 4.5, 'a button that is off');
   });
@@ -103,17 +102,34 @@ test('the stock pages do not use the brand tile as a status or a type', () => {
   }
 });
 
-test('a wrong field never takes the ground of messages and badges (TASK-0478)', () => {
+test('a wrong field keeps the ordinary ground (TASK-0480)', () => {
   const files = fs.readdirSync(src, { recursive: true }).map(String);
   for (const file of files.filter((name) => name.endsWith('.css'))) {
     const text = fs.readFileSync(path.join(src, file), 'utf8');
     for (const [, selector, body] of text.matchAll(/([^{}]*)\{([^{}]*)\}/g))
-      if (/aria-invalid|data-invalid|data-error|data-bad|--err\b/.test(selector)) assert.doesNotMatch(body, /danger-soft/, `${file}: ${selector.trim()}`);
+      if (/aria-invalid|data-invalid|data-error|data-bad|--err\b/.test(selector)) {
+        assert.doesNotMatch(body, /background[^;]*danger/, `${file}: ${selector.trim()}`);
+        assert.match(body, /border(-color)?:[^;]*danger/, `${file}: ${selector.trim()}`);
+      }
   }
   for (const file of files.filter((name) => name.endsWith('.tsx')))
     assert.doesNotMatch(
       fs.readFileSync(path.join(src, file), 'utf8'),
-      /className=\{`ka-(?:input|textarea|select)[^`]*danger-soft/,
+      /className=\{`ka-(?:input|textarea|select)[^`]*bg-\[var\(--danger/,
       file,
     );
+});
+
+test('a wrong field keeps its danger edge under the pointer and while typing (TASK-0480)', () => {
+  // These controls have a hover or focus rule that outranks the plain wrong-field rule.
+  for (const [file, selector] of [
+    ['components.css', '.ka-select__trigger[aria-invalid="true"]:hover:not(:disabled)'],
+    ['components-ui.css', '.ka-datefield[data-invalid]:has(.ka-datefield__input:focus-visible)'],
+    ['admin/sale-orders/sale-orders.css', '.ka-so-stepper[data-bad]:has(input:focus-visible)'],
+  ]) {
+    const text = fs.readFileSync(path.join(src, 'app', file), 'utf8');
+    const body = text.slice(text.indexOf(selector)).split('}')[0];
+    assert.ok(text.includes(selector), selector);
+    assert.match(body, /border-color: var\(--danger\)/, selector);
+  }
 });
