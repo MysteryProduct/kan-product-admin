@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import Cookies from 'js-cookie';
 import AuthModel from '@/models/auth-model';
+import type { AuthResponse } from '@/types/auth';
 import type { UserType } from '@/types/user';
 import type { PermissionItem } from '@/types/permission';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -30,7 +31,7 @@ interface AuthContextType {
   isLoading: boolean;
   sessionError: string | null;
   refreshSession: () => Promise<void>;
-  login: (username: string, password: string) => Promise<void>;
+  openSession: (response: AuthResponse) => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
@@ -45,7 +46,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const requestVersion = useRef(0);
-  const loginPending = useRef(false);
 
   const logout = useCallback(() => {
     requestVersion.current += 1;
@@ -57,7 +57,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (loginPending.current) return;
     const version = ++requestVersion.current;
     const token = Cookies.get('token');
     if (!token) {
@@ -102,32 +101,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshSession, logout]);
 
-  const login = async (username: string, password: string) => {
-    if (!username || !password)
-      throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
-    if (loginPending.current)
-      throw new Error('กำลังเข้าสู่ระบบ กรุณารอสักครู่');
-    loginPending.current = true;
-    const version = ++requestVersion.current;
-    try {
-      const response = await authModel.getLogin({ username, password });
-      if (version !== requestVersion.current)
-        throw new Error('สถานะการเข้าสู่ระบบเปลี่ยนแล้ว กรุณาลองใหม่');
-      const employee = publicEmployee(response.data);
-      if (
-        !employee ||
-        !response.access_token ||
-        !Array.isArray(response.permissions)
-      )
-        throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
-      storeSession(response.access_token, employee);
-      setUser(employee);
-      setPermissions(response.permissions);
-      setSessionError(null);
-      setIsLoading(false);
-    } finally {
-      loginPending.current = false;
-    }
+  // The only place a signed-in session begins in the browser: both ways through the second step
+  // end here (TASK-0466).
+  const openSession = (response: AuthResponse) => {
+    const employee = publicEmployee(response.data);
+    if (
+      !employee ||
+      !response.access_token ||
+      !Array.isArray(response.permissions)
+    )
+      throw new Error('ข้อมูลบัญชีพนักงานจาก API ไม่ถูกต้อง');
+    // A status check still on its way belongs to the session before this one.
+    requestVersion.current += 1;
+    storeSession(response.access_token, employee);
+    setUser(employee);
+    setPermissions(response.permissions);
+    setSessionError(null);
+    setIsLoading(false);
   };
 
   const changePassword = async (
@@ -154,7 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         sessionError,
         refreshSession,
-        login,
+        openSession,
         changePassword,
         logout,
         isAuthenticated: !!user,

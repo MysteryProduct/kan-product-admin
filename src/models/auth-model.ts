@@ -1,5 +1,10 @@
 import axiosInstance from '@/lib/axios';
-import type { AuthResponse, AuthStatus } from '@/types/auth';
+import type {
+  AuthenticatorSetup,
+  AuthResponse,
+  AuthStatus,
+  LoginStep,
+} from '@/types/auth';
 
 interface LoginDto {
   username: string;
@@ -7,10 +12,41 @@ interface LoginDto {
 }
 
 export default class AuthModel {
-  async getLogin(loginDto: LoginDto): Promise<AuthResponse> {
-    const response = await axiosInstance.post<AuthResponse>(
+  async getLogin(loginDto: LoginDto): Promise<LoginStep> {
+    const response = await axiosInstance.post<LoginStep>(
       '/auth/employee-login',
       loginDto,
+    );
+    return response.data;
+  }
+
+  // The second step of signing in. `step_token` works for these three routes only.
+  async verifySecondStep(
+    step_token: string,
+    code: string,
+  ): Promise<AuthResponse> {
+    const response = await axiosInstance.post<AuthResponse>(
+      '/auth/employee-login/verify',
+      { step_token, code },
+    );
+    return response.data;
+  }
+
+  async startEnrollment(step_token: string): Promise<AuthenticatorSetup> {
+    const response = await axiosInstance.post<AuthenticatorSetup>(
+      '/auth/employee-login/enroll',
+      { step_token },
+    );
+    return response.data;
+  }
+
+  async confirmEnrollment(
+    step_token: string,
+    code: string,
+  ): Promise<AuthResponse> {
+    const response = await axiosInstance.post<AuthResponse>(
+      '/auth/employee-login/enroll/confirm',
+      { step_token, code },
     );
     return response.data;
   }

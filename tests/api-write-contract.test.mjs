@@ -113,6 +113,12 @@ const ADDRESS = { recipient_name: 'สมชาย', recipient_phone: '080000000
 const EMPLOYEE = { employee_firstname: 'สมชาย', employee_lastname: 'ใจดี', employee_address: '1 ถนน', employee_phone: '0800000000', employee_email: 'a@b.test' };
 const LINE = { sale_order_list_id: 'L1', quantity: 2, name: 'สินค้า', remaining: 5 };
 const CASES = [
+  // TASK-0466: the password, then the second step with the token it earned.
+  ['auth-model', 'sign in with a password', m => m('auth-model').getLogin({ username: 'worker', password: 'pw' })],
+  ['auth-model', 'sign in with a code', m => m('auth-model').verifySecondStep('step', '123456')],
+  ['auth-model', 'set the app up', m => m('auth-model').startEnrollment('step')],
+  ['auth-model', 'confirm the app', m => m('auth-model').confirmEnrollment('step', '123456')],
+  ['auth-model', 'change own password', m => m('auth-model').changePassword('old', 'new-password')],
   // TASK-0210: only the revision looked at (and the reason) is sent; the reviewer comes from the session.
   ['custom-review', 'custom review received', m => m('custom-review').received('R1', 1)],
   ['custom-review', 'custom review needs changes', m => m('custom-review').needsChanges('R1', 1, 'ZIP เปิดไม่ได้')],

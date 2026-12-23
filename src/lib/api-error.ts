@@ -2,7 +2,15 @@ import axios from 'axios';
 
 export function isLoginRequest(url?: string): boolean {
   const path = url?.split(/[?#]/)[0];
-  return !!path && /(?:^|\/)auth\/(?:employee-login|login)\/?$/.test(path);
+  return (
+    !!path &&
+    /(?:^|\/)auth\/(?:employee-login(?:\/.+)?|login)\/?$/.test(path)
+  );
+}
+
+/** The routes after the password (TASK-0466): there a 401 means the step ran out of time. */
+function isSecondStepRequest(url?: string): boolean {
+  return /(?:^|\/)auth\/employee-login\/./.test(url ?? '');
 }
 
 export function getApiErrorMessage(error: unknown): string {
@@ -14,6 +22,8 @@ export function getApiErrorMessage(error: unknown): string {
   const status = error.response?.status;
   if (status === 403)
     return 'คุณไม่มีสิทธิ์ดำเนินการนี้ กรุณาติดต่อผู้ดูแลระบบ';
+  if (status === 401 && isSecondStepRequest(error.config?.url))
+    return 'หมดเวลา กรุณาเข้าสู่ระบบใหม่';
   if (status === 401)
     return isLoginRequest(error.config?.url)
       ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'

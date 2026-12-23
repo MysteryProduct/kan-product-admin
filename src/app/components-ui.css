@@ -677,3 +677,19 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
   .ka-datecal__day { width: 100%; max-width: 48px; margin: 0 auto; }
   .ka-datecal__chip { flex: 1; }
 }
+
+/* ---------- Second sign-in step (TASK-0466) ---------- */
+.ka-2fa__step { font: 600 16px/24px var(--ka-font); color: var(--ink); outline: none; }
+.ka-2fa__intro { font: 400 15px/24px var(--ka-font); color: var(--ink-muted); outline: none; }
+.ka-input.ka-2fa__code { font-size: 20px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.ka-2fa__intro span { display: block; }
+.ka-2fa__setup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+/* Dark on white in both themes: scanners do not read an inverted code. */
+.ka-2fa__qr { width: 176px; height: 176px; flex: none; border: 1px solid var(--border); border-radius: var(--radius-control); background: white; color: black; }
+.ka-2fa__key { display: grid; flex: 1 1 152px; gap: var(--space-2); min-width: 0; }
+.ka-2fa__secret { display: grid; grid-template-columns: repeat(4, max-content); gap: 2px 8px; font: 500 14px/22px var(--font-geist-mono), monospace; color: var(--ink); }
+.ka-2fa__copy { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ka-2fa__recovery { display: grid; gap: var(--space-3); }
+.ka-2fa__codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-control); background: var(--bg-subtle); list-style: none; text-align: center; font: 500 16px/24px var(--font-geist-mono), monospace; color: var(--ink); }
+.ka-2fa__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ka-2fa__kept { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); font: 400 16px/24px var(--ka-font); color: var(--ink); cursor: pointer; }

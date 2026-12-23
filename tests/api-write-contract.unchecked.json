@@ -1,5 +1,3 @@
 [
-  "auth-model POST /auth/change-password",
-  "auth-model POST /auth/employee-login",
   "store-lot POST /store-lots/:id/release"
 ]

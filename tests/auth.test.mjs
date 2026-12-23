@@ -108,6 +108,33 @@ test('401 on login preserves session and stays on the login form', async () => {
   assert.deepEqual(env.events, []);
 });
 
+test('401 in the second sign-in step says it ran out of time and touches no session', async () => {
+  for (const url of [
+    '/auth/employee-login/verify',
+    '/auth/employee-login/enroll',
+    '/auth/employee-login/enroll/confirm',
+  ]) {
+    const env = browserEnvironment();
+    env.cookies.set('token', 'existing-session');
+    const client = env.load('src/lib/axios.ts').default;
+    await assert.rejects(
+      client.post(
+        url,
+        { step_token: 'late', code: '123456' },
+        {
+          adapter: rejectedResponse(401, { message: 'x' }, (config) => {
+            assert.equal(config.headers.Authorization, undefined);
+          }),
+        },
+      ),
+      /หมดเวลา กรุณาเข้าสู่ระบบใหม่/,
+    );
+    assert.equal(env.cookies.get('token'), 'existing-session');
+    assert.deepEqual(env.redirects, []);
+    assert.deepEqual(env.events, []);
+  }
+});
+
 test('401 for the current authenticated request clears session and redirects', async () => {
   const env = browserEnvironment();
   env.cookies.set('token', 'expired-session');
