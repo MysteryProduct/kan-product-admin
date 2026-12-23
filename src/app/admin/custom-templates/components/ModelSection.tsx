@@ -233,7 +233,7 @@ export function ModelSection({ form, onChange, readOnly, file, busy, loadBytes, 
         )}
         <span className="text-sm text-[var(--ink-muted)]">GLB เท่านั้น ไม่เกิน 15 MB — ระบบตรวจจากเนื้อไฟล์</span>
       </div>
-      {fileNote && <p className="mt-2 text-sm text-[var(--danger)]" role="alert">{fileNote}</p>}
+      {fileNote && <p className="mt-2 text-sm font-semibold text-[var(--danger)]" role="alert">{fileNote}</p>}
 
       {!file && <p className="mt-3 text-sm text-[var(--ink-muted)]">ยังไม่มีไฟล์โมเดล</p>}
       {file && (

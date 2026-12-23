@@ -258,13 +258,14 @@ export default function SettingsPage() {
 						<div>
 							<label className="mb-2 block text-sm font-medium text-[var(--ink)]">บัญชีรับเงินเริ่มต้น</label>
 							<CustomSelect aria-label="บัญชีรับเงินเริ่มต้น"
+							  aria-invalid={!!errors.account_id}
 							  value={formData.account_id}
 							  onChange={(value) => setFormData((prev) => ({ ...prev, account_id: value }))}
 							  options={bankAccounts.map((account) => ({ value: account.account_id, label: `${account.bank_name}- ${account.account_number}(${account.account_name})` }))}
 							  placeholder="เลือกบัญชี"
 							  disabled={!canSave || saving}
 							/>
-							{errors.account_id && <p className="mt-1 text-[13px] text-[var(--danger)]">{errors.account_id}</p>}
+							{errors.account_id && <p className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.account_id}</p>}
 						</div>
 
 						<div>
@@ -276,10 +277,11 @@ export default function SettingsPage() {
 								step="0.01"
 								value={formData.vat_rate}
 								onChange={(event) => setFormData((prev) => ({ ...prev, vat_rate: event.target.value }))}
+								aria-invalid={!!errors.vat_rate}
 								className="ka-input"
 								disabled={!canSave || saving}
 							/>
-							{errors.vat_rate && <p className="mt-1 text-[13px] text-[var(--danger)]">{errors.vat_rate}</p>}
+							{errors.vat_rate && <p className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.vat_rate}</p>}
 						</div>
 					</div>
 
@@ -305,7 +307,7 @@ export default function SettingsPage() {
 									disabled={!canSave || saving}
 								/>
 								{errors.low_stock_threshold && (
-									<p id="low_stock_threshold_error" className="mt-1 text-[13px] text-[var(--danger)]">
+									<p id="low_stock_threshold_error" className="mt-1 text-sm font-semibold text-[var(--danger)]">
 										{errors.low_stock_threshold}
 									</p>
 								)}
@@ -350,7 +352,7 @@ export default function SettingsPage() {
 									aria-describedby={errors.shop_tax_id ? 'shop_tax_id_error' : undefined}
 									disabled={!canSave || saving}
 								/>
-								{errors.shop_tax_id && <p id="shop_tax_id_error" className="mt-1 text-[13px] text-[var(--danger)]">{errors.shop_tax_id}</p>}
+								{errors.shop_tax_id && <p id="shop_tax_id_error" className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors.shop_tax_id}</p>}
 							</div>
 							<div>
 								<label htmlFor="shop_branch_type" className="mb-2 block text-sm font-medium text-[var(--ink)]">สำนักงานใหญ่/สาขา</label>
@@ -412,7 +414,7 @@ export default function SettingsPage() {
 										aria-describedby={errors[field.name] ? `${field.name}_error` : undefined}
 										disabled={!canSave || saving}
 									/>
-									{errors[field.name] && <p id={`${field.name}_error`} className="mt-1 text-[13px] text-[var(--danger)]">{errors[field.name]}</p>}
+									{errors[field.name] && <p id={`${field.name}_error`} className="mt-1 text-sm font-semibold text-[var(--danger)]">{errors[field.name]}</p>}
 								</div>
 							))}
 							<div className="md:col-span-2">
@@ -437,7 +439,7 @@ export default function SettingsPage() {
 									ต้องตรงกับชื่อที่แอปธนาคารแสดงเมื่อสแกน QR ของร้าน หน้าชำระเงินแสดงชื่อนี้ให้ลูกค้าเทียบก่อนกดยืนยัน เว้นว่างได้ (หน้าชำระเงินจะให้ลูกค้าตรวจยอดเงินอย่างเดียว)
 								</p>
 								{errors.promptpay_account_name && (
-									<p id="promptpay_account_name_error" className="mt-1 text-[13px] text-[var(--danger)]">
+									<p id="promptpay_account_name_error" className="mt-1 text-sm font-semibold text-[var(--danger)]">
 										{errors.promptpay_account_name}
 									</p>
 								)}

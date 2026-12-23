@@ -76,8 +76,8 @@ input.ka-input { height: var(--control-height); padding-block: 0; }
 .ka-input:focus-visible, .ka-textarea:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
 .ka-input:disabled, .ka-textarea:disabled { background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
 .ka-input[readonly] { background: var(--bg-subtle); border-color: var(--border); }
-.ka-field[data-invalid] .ka-input, .ka-input[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
-.ka-error { display: flex; gap: var(--space-1); align-items: flex-start; font: 500 13px/20px var(--ka-font); color: var(--danger); }
+.ka-field[data-invalid] :is(.ka-input, .ka-textarea), :is(.ka-input, .ka-textarea)[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
+.ka-error { display: flex; gap: var(--space-1); align-items: flex-start; font: 600 14px/20px var(--ka-font); color: var(--danger); }
 .ka-error svg { width: 16px; height: 16px; margin-top: 2px; flex: none; }
 .ka-input-wrap { position: relative; }
 .ka-input-wrap > svg { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; translate: 0 -50%; color: var(--ink-subtle); pointer-events: none; }
@@ -97,7 +97,7 @@ input.ka-input { height: var(--control-height); padding-block: 0; }
 }
 .ka-select__trigger:hover:not(:disabled) { border-color: var(--ink); }
 .ka-select__trigger:focus-visible, .ka-select__trigger[aria-expanded="true"] { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
-.ka-select__trigger[aria-invalid="true"] { border-color: var(--danger); }
+.ka-select__trigger[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
 .ka-select__trigger:disabled { background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
 .ka-select__value { display: flex; min-width: 0; flex: 1; align-items: center; gap: var(--space-2); }
 .ka-select__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

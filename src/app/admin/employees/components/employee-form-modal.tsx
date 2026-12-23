@@ -323,6 +323,7 @@ export default function EmployeeFormModal({
             <CustomSelect
               label="กลุ่มสิทธิ์"
               required
+              aria-invalid={!!errors.license_id}
               value={form.license_id}
               onChange={(value) => {
                 setForm((current) => ({ ...current, license_id: value }));

@@ -37,7 +37,7 @@
 .ka-cr-in::placeholder { color: var(--ink-subtle); }
 .ka-cr-in:hover { border-color: var(--ink); }
 .ka-cr-in:focus, .ka-cr-in:focus-visible { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
-.ka-cr-in[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.ka-cr-in[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-field); }
 textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-height: 26px; resize: vertical; }
 
 .ka-cr-ib {
@@ -266,7 +266,7 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 }
 .ka-cr-qc:hover { background: var(--bg-subtle); }
 .ka-cr-qc:disabled { border-color: transparent; background: var(--bg-muted); color: var(--ink-muted); cursor: not-allowed; }
-.ka-cr-ferr { display: flex; align-items: center; gap: 6px; font: 400 14px/22px var(--ka-font); color: var(--danger); }
+.ka-cr-ferr { display: flex; align-items: center; gap: 6px; font: 600 14px/22px var(--ka-font); color: var(--danger); }
 .ka-cr-frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ka-cr-fnote { display: flex; flex: 1 1 300px; flex-direction: column; margin: 0; }
 

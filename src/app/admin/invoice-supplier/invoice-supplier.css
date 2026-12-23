@@ -108,7 +108,7 @@
 .ka-is-label { color: var(--ink); font: 500 14px/22px var(--ka-font); }
 .ka-is-req { color: var(--danger); }
 .ka-is-help { margin: 0; color: var(--ink-muted); font: 400 13px/20px var(--ka-font); }
-.ka-is-err { margin: 0; color: var(--danger); font: 400 13px/20px var(--ka-font); }
+.ka-is-err { margin: 0; color: var(--danger); font: 600 14px/20px var(--ka-font); }
 .ka-is-ro { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--control-height); padding: 0 12px; border-radius: var(--radius-control); background: var(--bg-muted); color: var(--ink); font: 600 16px/26px var(--ka-font); }
 .ka-is-ro svg { width: 16px; height: 16px; flex: none; color: var(--ink-muted); }
 .ka-is-status-slot { display: flex; align-items: center; min-height: var(--control-height); }
