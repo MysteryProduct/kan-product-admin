@@ -21,7 +21,7 @@ type ResultState = { isOpen: boolean; status: 'success' | 'error'; action: Actio
 
 export default function EmployeesPage() {
   const { can } = usePermissions();
-  const { user, logout } = useAuth();
+  const { user, forgetSession } = useAuth();
   const canEdit = can('employees', 'edit');
   const canAssignLicense = can('employee_permissions', 'edit');
   // Assigning a license grants that license's rights, so adding an employee also takes
@@ -117,7 +117,7 @@ export default function EmployeesPage() {
       message: `ตั้งรหัสผ่านใหม่ให้ ${employee.employee_username} แล้ว พนักงานต้องเข้าสู่ระบบใหม่ทุกเครื่อง`,
     });
     // A reset of one's own password ends this session as well.
-    if (employee.employee_id === user?.employee_id) logout();
+    if (employee.employee_id === user?.employee_id) forgetSession();
   };
 
   const handleSaved = (username: string) => {

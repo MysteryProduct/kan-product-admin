@@ -4,22 +4,29 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import RowMenu from '@/components/RowMenu';
+import { useToast } from '@/components/Toast';
 import ActionResultDialog from '@/components/ActionResultDialog';
 import ChangePasswordModal from '@/components/layout/ChangePasswordModal';
 import SecondFactorModal from '@/components/layout/SecondFactorModal';
 
 /** The employee card at the foot of the sidebar; it opens the password, second-step and sign-out commands. */
 export default function SidebarUser() {
-  const { user, logout } = useAuth();
+  const { user, logout, forgetSession } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const [passwordOpen, setPasswordOpen] = React.useState(false);
   const [secondFactorOpen, setSecondFactorOpen] = React.useState(false);
   const [result, setResult] = React.useState<string | null>(null);
   const name = user?.employee_username || 'User';
 
-  const leave = () => {
-    logout();
-    router.push('/login');
+  const leave = async () => {
+    try {
+      await logout();
+      router.push('/login');
+    } catch {
+      // Still signed in, and on a shared computer that must not look like signed out.
+      toast({ message: 'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่', tone: 'danger' });
+    }
   };
 
   return (
@@ -39,7 +46,7 @@ export default function SidebarUser() {
         items={[
           { label: 'เปลี่ยนรหัสผ่าน', icon: 'key', onSelect: () => setPasswordOpen(true) },
           { label: 'ยืนยันตัวตนสองขั้น', icon: 'lock', onSelect: () => setSecondFactorOpen(true) },
-          { label: 'ออกจากระบบ', icon: 'logout', onSelect: leave },
+          { label: 'ออกจากระบบ', icon: 'logout', onSelect: () => void leave() },
         ]}
       />
       <ChangePasswordModal
@@ -59,7 +66,10 @@ export default function SidebarUser() {
             setSecondFactorOpen(false);
             setResult('เปลี่ยนเครื่องแล้ว เครื่องอื่นต้องเข้าสู่ระบบใหม่');
           }}
-          onCleared={leave}
+          onCleared={() => {
+            forgetSession();
+            router.push('/login');
+          }}
         />
       )}
       <ActionResultDialog

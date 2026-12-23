@@ -53,17 +53,16 @@ export default class AuthModel {
     return response.data;
   }
 
-  // Changes the signed-in employee's own password. The answer carries a new token: the old one,
-  // like every other session the employee has, stops working at once.
+  // Changes the signed-in employee's own password. The answer sets a new session cookie: the old
+  // one, like every other session the employee has, stops working at once.
   async changePassword(
     current_password: string,
     new_password: string,
-  ): Promise<{ access_token: string }> {
-    const response = await axiosInstance.post<{ access_token: string }>(
-      '/auth/change-password',
-      { current_password, new_password },
-    );
-    return response.data;
+  ): Promise<void> {
+    await axiosInstance.post('/auth/change-password', {
+      current_password,
+      new_password,
+    });
   }
 
   async getSecondFactor(): Promise<SecondFactorStatus> {
@@ -85,15 +84,9 @@ export default class AuthModel {
     return response.data;
   }
 
-  // Ends every other session, so the answer carries a new token like changePassword.
-  async confirmAuthenticatorChange(
-    code: string,
-  ): Promise<{ access_token: string }> {
-    const response = await axiosInstance.post<{ access_token: string }>(
-      '/auth/second-factor/change/confirm',
-      { code },
-    );
-    return response.data;
+  // Ends every other session, so the answer sets a new cookie like changePassword.
+  async confirmAuthenticatorChange(code: string): Promise<void> {
+    await axiosInstance.post('/auth/second-factor/change/confirm', { code });
   }
 
   async renewRecoveryCodes({ password, code }: OwnerProof): Promise<string[]> {
@@ -107,6 +100,11 @@ export default class AuthModel {
   // Ends every session, this one included; the next sign-in sets the app up again.
   async clearSecondFactor({ password, code }: OwnerProof): Promise<void> {
     await axiosInstance.post('/auth/second-factor/disable', { password, code });
+  }
+
+  // Works on a session that has already run out: there is still a cookie to clear.
+  async logout(): Promise<void> {
+    await axiosInstance.post('/auth/logout');
   }
 
   async getStatus(): Promise<AuthStatus> {

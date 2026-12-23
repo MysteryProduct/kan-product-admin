@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SESSION_RESUMED_EVENT } from '@/lib/auth-storage';
 import { usePermissions } from '@/hooks/usePermissions';
 import StockModel, { type StockKind } from '@/models/stock';
 import StoreLotModel from '@/models/store-lot';
@@ -73,10 +74,12 @@ export function useStockPending(): StockPending | undefined {
     const timer = window.setInterval(() => void load(), REFRESH_MS);
     const refresh = () => void load();
     window.addEventListener(REFRESH_EVENT, refresh);
+    window.addEventListener(SESSION_RESUMED_EVENT, refresh);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.removeEventListener(REFRESH_EVENT, refresh);
+      window.removeEventListener(SESSION_RESUMED_EVENT, refresh);
     };
   }, [isLoaded, canLots, canMaterial, canProduct, addMaterial, addProduct]);
 
