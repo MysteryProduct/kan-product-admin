@@ -21,6 +21,7 @@ import {
   toggleCell,
 } from '@/lib/permission-matrix';
 import type { EmployeeLicense, LicensePermissionMatrix } from '@/types/employee-license';
+import '../permission-matrix.css';
 
 interface PermissionMatrixProps {
   license: EmployeeLicense;
@@ -47,7 +48,9 @@ const MENU_TITLES = new Map<string, string>([
 // employee_licenses.
 const adminPagesFor = (menuName: string) => [
   ...new Set([
-    ...SIDEBAR_LEAVES.filter((leaf) => leaf.menu_name.toLowerCase() === menuName.toLowerCase()).map((leaf) => leaf.href),
+    ...SIDEBAR_LEAVES.filter((leaf) => leaf.menu_name.toLowerCase() === menuName.toLowerCase()).map(
+      (leaf) => leaf.href,
+    ),
     ...getPathsForMenu(menuName),
   ]),
 ];
@@ -55,11 +58,14 @@ const adminPagesFor = (menuName: string) => [
 function TriStateCheckbox({
   state,
   label,
+  text,
   disabled,
   onChange,
 }: {
   state: SelectionState;
   label: string;
+  /** Shown beside the box on a card, where no column header names it. */
+  text: string;
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -78,6 +84,9 @@ function TriStateCheckbox({
         aria-label={label}
         onChange={(event) => onChange(event.target.checked)}
       />
+      <span className="ka-perm__act" aria-hidden="true">
+        {text}
+      </span>
     </label>
   );
 }
@@ -97,6 +106,8 @@ export default function PermissionMatrix({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
 
   const apply = (next: LicensePermissionMatrix) => {
     const loaded = draftFromMenus(next.menus);
@@ -158,6 +169,11 @@ export default function PermissionMatrix({
   const menuTitle = (menuName: string) => MENU_TITLES.get(menuName) ?? menuName;
   const editable = canEdit && !saving;
 
+  // The save button is disabled while it saves, which drops its focus; a refused save gives it back.
+  useEffect(() => {
+    if (saveError && document.activeElement === document.body) saveRef.current?.focus();
+  }, [saveError]);
+
   const handleSave = async () => {
     setSaving(true);
     setSaveError(null);
@@ -177,7 +193,7 @@ export default function PermissionMatrix({
     <section className="ka-card min-w-0" aria-labelledby="permission-matrix-title" aria-busy={loading}>
       <div className="ka-card__head flex-wrap">
         <div className="min-w-0">
-          <h2 id="permission-matrix-title" className="ka-card__title break-words">
+          <h2 ref={titleRef} tabIndex={-1} id="permission-matrix-title" className="ka-card__title break-words">
             สิทธิ์รายเมนู: {license.license_name}
           </h2>
           <p className="ka-help mt-1">
@@ -211,96 +227,107 @@ export default function PermissionMatrix({
       {!loading && matrix && (
         <>
           {saveError && (
-            <div role="alert" className="ka-banner ka-banner--danger mx-4 mt-4 whitespace-pre-line">
+            <div role="alert" className="ka-banner ka-banner--danger m-4 whitespace-pre-line">
               <span>
                 <strong>บันทึกไม่สำเร็จ</strong> {saveError} ค่าที่ติ๊กไว้ยังอยู่
               </span>
             </div>
           )}
 
-          <div className="ka-table-scroll max-h-[70vh]">
-            <table className="ka-table">
-              <caption className="sr-only">สิทธิ์ของกลุ่ม {license.license_name} แยกตามเมนูและการกระทำ</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="left-0 z-[2] min-w-40 sm:min-w-56">
-                    เมนู
-                  </th>
-                  <th scope="col" className="text-center">
-                    ทั้งแถว
-                  </th>
-                  {PERMISSION_ACTIONS.map((action) => (
-                    <th key={action} scope="col" className="text-center">
-                      <span className="flex flex-col items-center gap-1">
-                        {PERMISSION_ACTION_LABELS[action]}
-                        {canEdit && (
-                          <TriStateCheckbox
-                            state={columnState(draft, action)}
-                            label={`${PERMISSION_ACTION_LABELS[action]} ทุกเมนู`}
-                            disabled={!editable}
-                            onChange={(checked) => setDraft((current) => setColumn(current, action, checked))}
-                          />
-                        )}
-                      </span>
+          {/* Below its own 500px the same table is laid out as one card per menu, so its roles are written out. */}
+          <div className={canEdit ? 'ka-perm' : 'ka-perm ka-perm--readonly'}>
+            <span id="permission-matrix-changed" hidden>
+              แก้แล้ว ยังไม่บันทึก
+            </span>
+            {/* Shorter on a phone so the save buttons stay on the same screen as the cards. */}
+            <div className="ka-table-scroll max-h-[max(52vh,280px)] md:max-h-[70vh]">
+              <table role="table" className="ka-table">
+                <caption className="sr-only">สิทธิ์ของกลุ่ม {license.license_name} แยกตามเมนูและการกระทำ</caption>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">
+                      <span className="ka-perm__menu">เมนู</span>
+                      <span className="ka-perm__every">ทุกเมนู</span>
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {groups.map((group) => (
-                  <MatrixGroup key={group.group} group={group.group}>
-                    {group.menus.map((menu) => {
-                      const title = menuTitle(menu.menu_name);
-                      const pages = adminPagesFor(menu.menu_name);
-                      const flags = draft[menu.menu_id];
-                      const isChanged = changed.includes(menu.menu_id);
-                      const granted = rowState(draft, menu.menu_id) !== 'none';
-                      return (
-                        <tr key={menu.menu_id}>
-                          {/* Stays in view while the actions scroll sideways on a phone; its ground
-                              matches the row tint the table gives rows with a ticked box. */}
-                          <th
-                            scope="row"
-                            className={`sticky top-auto left-0 z-[1] font-normal text-[var(--ink)] whitespace-normal ${
-                              granted ? 'bg-[var(--brand-soft)]' : 'bg-[var(--bg-surface)]'
-                            }`}
-                          >
-                            <span className="font-medium">{title}</span>
-                            {isChanged && <span className="ka-badge ka-badge--warning ml-2 align-middle">แก้แล้ว</span>}
-                            <span className="block text-[13px] leading-5 text-[var(--ink-muted)]">
-                              {title !== menu.menu_name && <>{menu.menu_name} · </>}
-                              {pages.length ? `หน้า ${pages.join(', ')}` : 'ไม่ได้คุมหน้าใดใน Admin'}
-                            </span>
-                          </th>
-                          <td className="text-center">
+                    <th role="columnheader" scope="col" className="ka-perm__all text-center">
+                      ทั้งแถว
+                    </th>
+                    {PERMISSION_ACTIONS.map((action) => (
+                      <th key={action} role="columnheader" scope="col" className="ka-perm__tick text-center">
+                        <span className="ka-perm__head">
+                          <span className="ka-perm__label">{PERMISSION_ACTION_LABELS[action]}</span>
+                          {canEdit && (
                             <TriStateCheckbox
-                              state={rowState(draft, menu.menu_id)}
-                              label={`ทุกการกระทำของ ${title}`}
+                              state={columnState(draft, action)}
+                              label={`${PERMISSION_ACTION_LABELS[action]} ทุกเมนู`}
+                              text={PERMISSION_ACTION_LABELS[action]}
                               disabled={!editable}
-                              onChange={(checked) => setDraft((current) => setRow(current, menu.menu_id, checked))}
+                              onChange={(checked) => setDraft((current) => setColumn(current, action, checked))}
                             />
-                          </td>
-                          {PERMISSION_ACTIONS.map((action) => (
-                            <td key={action} className="text-center">
-                              <label className="ka-check-hit">
-                                <input
-                                  type="checkbox"
-                                  className="ka-check"
-                                  checked={flags?.[`permission_${action}`] === true}
-                                  disabled={!editable}
-                                  aria-label={`${PERMISSION_ACTION_LABELS[action]} ${title}`}
-                                  onChange={() => setDraft((current) => toggleCell(current, menu.menu_id, action))}
-                                />
-                              </label>
+                          )}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {groups.map((group) => (
+                    <MatrixGroup key={group.group} group={group.group}>
+                      {group.menus.map((menu) => {
+                        const title = menuTitle(menu.menu_name);
+                        const pages = adminPagesFor(menu.menu_name);
+                        const flags = draft[menu.menu_id];
+                        const isChanged = changed.includes(menu.menu_id);
+                        return (
+                          <tr key={menu.menu_id} role="row">
+                            <th role="rowheader" scope="row">
+                              <span className="ka-perm__name">
+                                {title}
+                                {isChanged && <span className="ka-badge ka-badge--warning">แก้แล้ว</span>}
+                              </span>
+                              <span className="ka-perm__sub">
+                                {pages.length ? pages.join(', ') : 'ไม่ได้คุมหน้าใดใน Admin'}
+                              </span>
+                            </th>
+                            <td role="cell" className="ka-perm__all text-center">
+                              <TriStateCheckbox
+                                state={rowState(draft, menu.menu_id)}
+                                label={`ทุกการกระทำของ ${title}`}
+                                text="ทุกการกระทำ"
+                                disabled={!editable}
+                                onChange={(checked) => setDraft((current) => setRow(current, menu.menu_id, checked))}
+                              />
                             </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </MatrixGroup>
-                ))}
-              </tbody>
-            </table>
+                            {PERMISSION_ACTIONS.map((action) => {
+                              const ticked = flags?.[`permission_${action}`] === true;
+                              const edited = ticked !== (original[menu.menu_id]?.[`permission_${action}`] === true);
+                              return (
+                                <td key={action} role="cell" className="ka-perm__tick text-center">
+                                  <label className="ka-check-hit">
+                                    <input
+                                      type="checkbox"
+                                      className={edited ? 'ka-check ka-perm__edited' : 'ka-check'}
+                                      checked={ticked}
+                                      disabled={!editable}
+                                      aria-label={`${PERMISSION_ACTION_LABELS[action]} ${title}`}
+                                      aria-describedby={edited ? 'permission-matrix-changed' : undefined}
+                                      onChange={() => setDraft((current) => toggleCell(current, menu.menu_id, action))}
+                                    />
+                                    <span className="ka-perm__act" aria-hidden="true">
+                                      {PERMISSION_ACTION_LABELS[action]}
+                                    </span>
+                                  </label>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </MatrixGroup>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {canEdit && (
@@ -312,7 +339,7 @@ export default function PermissionMatrix({
                   'ไม่มีการเปลี่ยนแปลง'
                 )}
               </p>
-              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <div className="flex gap-2 max-sm:*:flex-1">
                 <button
                   type="button"
                   className="ka-btn min-h-11"
@@ -320,11 +347,14 @@ export default function PermissionMatrix({
                   onClick={() => {
                     setDraft(original);
                     setSaveError(null);
+                    // This button is disabled by the reset, so focus would be lost with it.
+                    titleRef.current?.focus({ preventScroll: true });
                   }}
                 >
                   คืนค่าเดิม
                 </button>
                 <button
+                  ref={saveRef}
                   type="button"
                   className="ka-btn ka-btn--primary min-h-11"
                   disabled={!dirty || saving}
@@ -344,7 +374,11 @@ export default function PermissionMatrix({
         status="success"
         action="update"
         message={`บันทึกสิทธิ์ของกลุ่ม ${license.license_name} แล้ว`}
-        onClose={() => setSavedOpen(false)}
+        onClose={() => {
+          setSavedOpen(false);
+          // The save button is disabled again by now, so there is no opener to return focus to.
+          titleRef.current?.focus();
+        }}
       />
     </section>
   );
@@ -353,12 +387,8 @@ export default function PermissionMatrix({
 function MatrixGroup({ group, children }: { group: string; children: React.ReactNode }) {
   return (
     <>
-      <tr>
-        <th
-          scope="colgroup"
-          colSpan={2 + PERMISSION_ACTIONS.length}
-          className="static py-2 text-[13px] tracking-wide"
-        >
+      <tr role="row">
+        <th role="rowheader" scope="colgroup" colSpan={2 + PERMISSION_ACTIONS.length}>
           {group}
         </th>
       </tr>
