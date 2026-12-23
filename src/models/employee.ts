@@ -44,6 +44,11 @@ class EmployeeModel {
     await axiosInstance.post(`/employee/${id}/password`, { employee_password });
   }
 
+  // Ends every session the employee has; their next sign-in sets the app up again.
+  async resetSecondFactor(id: string): Promise<void> {
+    await axiosInstance.post(`/employee/${id}/second-factor/reset`);
+  }
+
   async createEmployee(body: CreateEmployeeDto): Promise<void> {
     await axiosInstance.post('/employee', pickDefined(body, CREATE_FIELDS));
   }

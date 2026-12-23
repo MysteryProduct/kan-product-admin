@@ -12,6 +12,18 @@ export interface AuthenticatorSetup {
   otpauth_uri: string;
 }
 
+/** The signed-in employee's own second step. */
+export interface SecondFactorStatus {
+  enabled_at: string;
+  recovery_codes_left: number;
+}
+
+/** Every change to the second step asks who is there again. */
+export interface OwnerProof {
+  password: string;
+  code: string;
+}
+
 export interface AuthResponse {
   data: UserType;
   access_token: string;

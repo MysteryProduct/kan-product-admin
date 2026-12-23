@@ -33,6 +33,7 @@ interface AuthContextType {
   refreshSession: () => Promise<void>;
   openSession: (response: AuthResponse) => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  confirmAuthenticatorChange: (code: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -120,21 +121,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   };
 
-  const changePassword = async (
-    currentPassword: string,
-    newPassword: string,
+  /** For a change that ends every session and answers with a new token for this one. */
+  const continueWithNewToken = async (
+    change: () => Promise<{ access_token: string }>,
   ) => {
     if (!user) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
-    const { access_token } = await authModel.changePassword(
-      currentPassword,
-      newPassword,
-    );
+    const { access_token } = await change();
     // The old token is already dead; keep the new one before anything else sends a request. A late
     // 401 for a request made with the old token is ignored by the Axios client because its token
     // no longer matches the cookie.
     storeSession(access_token, user);
     await refreshSession();
   };
+
+  const changePassword = (currentPassword: string, newPassword: string) =>
+    continueWithNewToken(() =>
+      authModel.changePassword(currentPassword, newPassword),
+    );
+
+  const confirmAuthenticatorChange = (code: string) =>
+    continueWithNewToken(() => authModel.confirmAuthenticatorChange(code));
 
   return (
     <AuthContext.Provider
@@ -146,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshSession,
         openSession,
         changePassword,
+        confirmAuthenticatorChange,
         logout,
         isAuthenticated: !!user,
       }}

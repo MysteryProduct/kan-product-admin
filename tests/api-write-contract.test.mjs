@@ -118,6 +118,10 @@ const CASES = [
   ['auth-model', 'sign in with a code', m => m('auth-model').verifySecondStep('step', '123456')],
   ['auth-model', 'set the app up', m => m('auth-model').startEnrollment('step')],
   ['auth-model', 'confirm the app', m => m('auth-model').confirmEnrollment('step', '123456')],
+  ['auth-model', 'move the app to another device', m => m('auth-model').startAuthenticatorChange({ password: 'pw', code: '123456' })],
+  ['auth-model', 'confirm the other device', m => m('auth-model').confirmAuthenticatorChange('123456')],
+  ['auth-model', 'renew the recovery codes', m => m('auth-model').renewRecoveryCodes({ password: 'pw', code: '123456' })],
+  ['auth-model', 'clear the second step', m => m('auth-model').clearSecondFactor({ password: 'pw', code: '123456' })],
   ['auth-model', 'change own password', m => m('auth-model').changePassword('old', 'new-password')],
   // TASK-0210: only the revision looked at (and the reason) is sent; the reviewer comes from the session.
   ['custom-review', 'custom review received', m => m('custom-review').received('R1', 1)],

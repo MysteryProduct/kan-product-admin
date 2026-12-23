@@ -6,14 +6,21 @@ import { useAuth } from '@/contexts/AuthContext';
 import RowMenu from '@/components/RowMenu';
 import ActionResultDialog from '@/components/ActionResultDialog';
 import ChangePasswordModal from '@/components/layout/ChangePasswordModal';
+import SecondFactorModal from '@/components/layout/SecondFactorModal';
 
-/** The employee card at the foot of the sidebar; it opens the password and sign-out commands. */
+/** The employee card at the foot of the sidebar; it opens the password, second-step and sign-out commands. */
 export default function SidebarUser() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [passwordOpen, setPasswordOpen] = React.useState(false);
-  const [passwordChanged, setPasswordChanged] = React.useState(false);
+  const [secondFactorOpen, setSecondFactorOpen] = React.useState(false);
+  const [result, setResult] = React.useState<string | null>(null);
   const name = user?.employee_username || 'User';
+
+  const leave = () => {
+    logout();
+    router.push('/login');
+  };
 
   return (
     <div className="ka-sidebar__me">
@@ -31,14 +38,8 @@ export default function SidebarUser() {
         }
         items={[
           { label: 'เปลี่ยนรหัสผ่าน', icon: 'key', onSelect: () => setPasswordOpen(true) },
-          {
-            label: 'ออกจากระบบ',
-            icon: 'logout',
-            onSelect: () => {
-              logout();
-              router.push('/login');
-            },
-          },
+          { label: 'ยืนยันตัวตนสองขั้น', icon: 'lock', onSelect: () => setSecondFactorOpen(true) },
+          { label: 'ออกจากระบบ', icon: 'logout', onSelect: leave },
         ]}
       />
       <ChangePasswordModal
@@ -46,15 +47,25 @@ export default function SidebarUser() {
         onClose={() => setPasswordOpen(false)}
         onChanged={() => {
           setPasswordOpen(false);
-          setPasswordChanged(true);
+          setResult('เปลี่ยนรหัสผ่านแล้ว เครื่องอื่นที่เข้าสู่ระบบค้างไว้ต้องเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่');
         }}
       />
+      {secondFactorOpen && (
+        <SecondFactorModal
+          onClose={() => setSecondFactorOpen(false)}
+          onChanged={() => {
+            setSecondFactorOpen(false);
+            setResult('เปลี่ยนเครื่องแล้ว เครื่องอื่นต้องเข้าสู่ระบบใหม่');
+          }}
+          onCleared={leave}
+        />
+      )}
       <ActionResultDialog
-        isOpen={passwordChanged}
+        isOpen={result !== null}
         status="success"
         action="update"
-        message="เปลี่ยนรหัสผ่านแล้ว เครื่องอื่นที่เข้าสู่ระบบค้างไว้ต้องเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่"
-        onClose={() => setPasswordChanged(false)}
+        message={result ?? undefined}
+        onClose={() => setResult(null)}
       />
     </div>
   );

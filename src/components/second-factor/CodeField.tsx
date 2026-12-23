@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export type CodeKind = 'app' | 'recovery';
 
@@ -9,6 +9,7 @@ export interface FormError {
   text: string;
 }
 
+const DIGITS = 6;
 const compact = (value: string) => value.replace(/[\s-]/g, '');
 
 /** Why the typed code cannot be right, before it costs one of the five tries. */
@@ -21,59 +22,90 @@ export function codeProblem(kind: CodeKind, value: string): string | null {
 
 interface CodeFieldProps {
   kind: CodeKind;
-  label: string;
-  labelClassName?: string;
   value: string;
   onChange: (value: string) => void;
-  error: FormError | null;
+  error?: FormError | null;
   pending: boolean;
   autoFocus?: boolean;
+  /** Beside the label, such as the button that switches to a recovery code. */
+  action?: ReactNode;
 }
 
-export default function CodeField({
-  kind,
-  label,
-  labelClassName = 'ka-label',
-  value,
-  onChange,
-  error,
-  pending,
-  autoFocus = false,
-}: CodeFieldProps) {
+export default function CodeField({ kind, value, onChange, error = null, pending, autoFocus = false, action }: CodeFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState(false);
+
+  // The boxes show where the next digit goes, so the caret stays at the end unless all is selected.
+  const followSelection = (field: HTMLInputElement) => {
+    const { length } = field.value;
+    const all = length > 0 && field.selectionStart === 0 && field.selectionEnd === length;
+    setSelected(all);
+    if (!all && field.selectionStart !== length) field.setSelectionRange(length, length);
+  };
 
   useEffect(() => {
-    if (!error) return;
-    input.current?.focus();
-    input.current?.select();
+    const field = input.current;
+    if (!error || !field) return;
+    field.focus();
+    // Selected, so typing the next code replaces this one. React's onSelect misses a selection made here.
+    field.addEventListener('select', () => setSelected(true), { once: true });
+    field.select();
   }, [error]);
+
+  const props = {
+    ref: input,
+    id,
+    name: 'code',
+    type: 'text',
+    spellCheck: false,
+    value,
+    // Not disabled while waiting: a disabled field drops the focus.
+    readOnly: pending,
+    autoFocus,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? `${id}-error` : undefined,
+  };
 
   return (
     <div className="ka-field" data-invalid={error ? '' : undefined}>
-      <label htmlFor={id} className={labelClassName}>
-        {label}
-      </label>
-      <input
-        ref={input}
-        id={id}
-        name="code"
-        type="text"
-        inputMode={kind === 'app' ? 'numeric' : 'text'}
-        autoComplete={kind === 'app' ? 'one-time-code' : 'off'}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        maxLength={20}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        // Not disabled while waiting: a disabled field drops the focus.
-        readOnly={pending}
-        autoFocus={autoFocus}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="ka-input ka-2fa__code"
-      />
+      <div className="ka-2fa__label">
+        <label htmlFor={id} className="ka-label">
+          {kind === 'app' ? 'รหัส 6 หลักจากแอป' : 'รหัสสำรอง'}
+        </label>
+        {action}
+      </div>
+      {kind === 'app' ? (
+        <div className="ka-2fa__code" data-invalid={error ? '' : undefined} data-waiting={pending ? '' : undefined}>
+          {Array.from({ length: DIGITS }, (_, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              data-here={index === (selected ? 0 : Math.min(value.length, DIGITS - 1)) ? '' : undefined}
+            >
+              {value[index]}
+            </span>
+          ))}
+          <input
+            {...props}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, DIGITS))}
+            onSelect={(event) => followSelection(event.currentTarget)}
+          />
+        </div>
+      ) : (
+        <input
+          {...props}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          maxLength={20}
+          placeholder="xxxx-xxxx"
+          onChange={(event) => onChange(event.target.value)}
+          className="ka-input"
+        />
+      )}
       {error && (
         <p id={`${id}-error`} role="alert" className="ka-error">
           {error.text}

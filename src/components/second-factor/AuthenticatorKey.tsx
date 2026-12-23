@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { encode } from 'uqr';
 import CopyButton from '@/components/second-factor/CopyButton';
 import type { AuthenticatorSetup } from '@/types/auth';
@@ -15,11 +15,16 @@ export default function AuthenticatorKey({ setup }: { setup: AuthenticatorSetup 
       .join('');
     return { path, size };
   }, [setup.otpauth_uri]);
+  const code = useRef<SVGSVGElement>(null);
+  // The field that held the focus is gone, and scanning is what comes next.
+  useEffect(() => code.current?.focus(), []);
   const groups = setup.secret.match(/.{1,4}/g) ?? [];
 
   return (
-    <div className="ka-2fa__setup">
+    <>
       <svg
+        ref={code}
+        tabIndex={-1}
         className="ka-2fa__qr"
         viewBox={`0 0 ${qr.size} ${qr.size}`}
         shapeRendering="crispEdges"
@@ -28,15 +33,17 @@ export default function AuthenticatorKey({ setup }: { setup: AuthenticatorSetup 
       >
         <path d={qr.path} fill="currentColor" />
       </svg>
-      <div className="ka-2fa__key">
-        <p className="ka-help">สแกนไม่ได้ ให้กรอกคีย์นี้ในแอป</p>
-        <p className="ka-2fa__secret" translate="no">
-          {groups.map((group, index) => (
-            <span key={index}>{group}</span>
-          ))}
-        </p>
-        <CopyButton text={setup.secret} label="คัดลอกคีย์" />
+      <div className="ka-2fa__keybox">
+        <p>สแกนไม่ได้ ใช้คีย์นี้แทน</p>
+        <div className="ka-2fa__key">
+          <code translate="no">
+            {groups.map((group, index) => (
+              <span key={index}>{group}</span>
+            ))}
+          </code>
+          <CopyButton text={setup.secret} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

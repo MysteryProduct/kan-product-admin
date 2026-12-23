@@ -4,6 +4,8 @@ import type {
   AuthResponse,
   AuthStatus,
   LoginStep,
+  OwnerProof,
+  SecondFactorStatus,
 } from '@/types/auth';
 
 interface LoginDto {
@@ -62,6 +64,49 @@ export default class AuthModel {
       { current_password, new_password },
     );
     return response.data;
+  }
+
+  async getSecondFactor(): Promise<SecondFactorStatus> {
+    const response = await axiosInstance.get<SecondFactorStatus>(
+      '/auth/second-factor',
+    );
+    return response.data;
+  }
+
+  // The old app works until the new one is confirmed.
+  async startAuthenticatorChange({
+    password,
+    code,
+  }: OwnerProof): Promise<AuthenticatorSetup> {
+    const response = await axiosInstance.post<AuthenticatorSetup>(
+      '/auth/second-factor/change',
+      { password, code },
+    );
+    return response.data;
+  }
+
+  // Ends every other session, so the answer carries a new token like changePassword.
+  async confirmAuthenticatorChange(
+    code: string,
+  ): Promise<{ access_token: string }> {
+    const response = await axiosInstance.post<{ access_token: string }>(
+      '/auth/second-factor/change/confirm',
+      { code },
+    );
+    return response.data;
+  }
+
+  async renewRecoveryCodes({ password, code }: OwnerProof): Promise<string[]> {
+    const response = await axiosInstance.post<{ recovery_codes: string[] }>(
+      '/auth/second-factor/recovery-codes',
+      { password, code },
+    );
+    return response.data.recovery_codes;
+  }
+
+  // Ends every session, this one included; the next sign-in sets the app up again.
+  async clearSecondFactor({ password, code }: OwnerProof): Promise<void> {
+    await axiosInstance.post('/auth/second-factor/disable', { password, code });
   }
 
   async getStatus(): Promise<AuthStatus> {
