@@ -4,14 +4,30 @@ import type { AuthStatus } from '@/types/auth';
 
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 export const PERMISSIONS_REFRESH_EVENT = 'auth:refresh-permissions';
+/** The same employee signed in again over an open page: what failed quietly meanwhile can be read again. */
+export const SESSION_RESUMED_EVENT = 'auth:session-resumed';
 
 /**
  * The session itself is an HttpOnly cookie this code cannot read (TASK-0467). `version` counts the
  * sessions this page has seen, so an answer to an older one is told apart; `changing` is true while a
  * change that kills this session waits for its new cookie: a 401 in that gap is not a sign-out.
- * `signingIn` is true between a right password and the end of the sign-in.
+ * `signingIn` is true between a right password and the end of the sign-in. `expired` is true while the
+ * sign-in covers the page.
  */
-export const session = { version: 0, changing: false, signingIn: false };
+export const session = { version: 0, changing: false, signingIn: false, expired: false };
+
+const held: ((signedIn: boolean) => void)[] = [];
+
+/** For a request refused because the session ran out: answers once the sign-in that covers the page is over. */
+export const untilSignedIn = () => new Promise<boolean>((resolve) => held.push(resolve));
+
+/** Ends the wait of every held request; `signedIn` says whether to send it again. */
+export function endExpiry(signedIn: boolean): void {
+  const resumed = session.expired && signedIn;
+  session.expired = false;
+  for (const resolve of held.splice(0)) resolve(signedIn);
+  if (resumed) window.dispatchEvent(new Event(SESSION_RESUMED_EVENT));
+}
 
 /** When someone last touched this page: a request long after it is the page refreshing itself. */
 export const activity = { lastInput: Date.now(), lastSent: Date.now() };

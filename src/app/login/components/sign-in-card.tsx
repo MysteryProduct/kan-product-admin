@@ -153,7 +153,7 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
       )}
       <h1 id="login-title" ref={heading} tabIndex={-1}>{returning && step.name === 'password' ? 'หมดเวลาใช้งาน' : TITLES[step.name]}</h1>
       {returning && step.name === 'password' && (
-        <p className="ka-login__lead">งานที่ค้างไว้ยังอยู่ เข้าสู่ระบบเพื่อทำต่อ</p>
+        <p id="login-lead" className="ka-login__lead">งานที่ค้างไว้ยังอยู่ เข้าสู่ระบบเพื่อทำต่อ</p>
       )}
       {LEADS[step.name] && (
         <p className="ka-login__lead">

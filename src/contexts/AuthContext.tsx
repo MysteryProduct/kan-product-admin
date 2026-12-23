@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
+import { flushSync } from 'react-dom';
 import axios from 'axios';
 import AuthModel from '@/models/auth-model';
 import type { AuthResponse } from '@/types/auth';
@@ -18,6 +19,7 @@ import {
   activity,
   clearStoredSession,
   employeeFromStatus,
+  endExpiry,
   publicEmployee,
   readCachedEmployee,
   session,
@@ -60,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const [isExpired, setIsExpired] = useState(false);
   // Whose page this is, for callbacks that outlive a render.
-  const owner = useRef<string | null>(null);
+  const owner = useRef<UserType | null>(null);
 
   const forgetSession = useCallback(() => {
     requestVersion.current += 1;
@@ -72,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionError(null);
     setIsExpired(false);
     setIsLoading(false);
+    endExpiry(false);
   }, []);
 
   const logout = useCallback(async () => {
@@ -81,7 +84,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const version = ++requestVersion.current;
-    if (!readCachedEmployee()) {
+    // Another tab may have dropped the name: on an open page only the API says the session is over.
+    if (!readCachedEmployee() && !owner.current) {
       forgetSession();
       return;
     }
@@ -89,22 +93,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const status = await authModel.getStatus();
       // The sign-in in progress says itself when it is done.
       if (version !== requestVersion.current || session.signingIn) return;
-      const employee = employeeFromStatus(status, readCachedEmployee());
+      const employee = employeeFromStatus(status, readCachedEmployee() ?? owner.current);
       if (!employee) {
         forgetSession();
         return;
       }
       storeEmployee(employee);
-      if (owner.current && owner.current !== employee.employee_id) {
+      if (owner.current && owner.current.employee_id !== employee.employee_id) {
         // Another tab signed in as someone else: nothing of the first account may stay on screen.
+        // Taken down first, or an unfinished form could ask to stay and be sent as the other one.
+        flushSync(() => {
+          setUser(null);
+          setPermissions([]);
+          setIsExpired(false);
+        });
+        endExpiry(false);
         window.location.assign('/');
         return;
       }
-      owner.current = employee.employee_id;
+      owner.current = employee;
       setUser(employee);
       setPermissions(Object.values(status.user.permissions ?? {}));
       setSessionError(null);
       setIsExpired(false);
+      endExpiry(true);
     } catch (error) {
       if (version === requestVersion.current)
         setSessionError(getApiErrorMessage(error));
@@ -123,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const expire = () => {
       if (!owner.current) return forgetSession();
       requestVersion.current += 1;
+      session.expired = true;
       setIsExpired(true);
       setIsLoading(false);
     };
@@ -152,13 +165,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Anything still on its way belongs to the session before this one.
     requestVersion.current += 1;
     session.version += 1;
-    owner.current = employee.employee_id;
+    owner.current = employee;
     storeEmployee(employee);
     setUser(employee);
     setPermissions(response.permissions);
     setSessionError(null);
     setIsExpired(false);
     setIsLoading(false);
+    endExpiry(true);
   };
 
   /** For a change that ends every session and answers with a new cookie for this one. */
@@ -172,7 +186,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session.version += 1;
       // Signed out, or in as someone else, in another tab meanwhile: the new cookie must not bring
       // this one back.
-      if (readCachedEmployee()?.employee_id !== user.employee_id) await logout();
+      if (readCachedEmployee()?.employee_id !== user.employee_id) {
+        // The change itself is done, so a failed sign-out must not read as a failed change.
+        await logout().catch(forgetSession);
+      }
     } catch (error) {
       session.changing = false;
       // This session itself was over: the status check shows the sign-in as usual.

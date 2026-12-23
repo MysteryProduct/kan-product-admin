@@ -346,3 +346,47 @@ test('TASK-0466: a 401 for the old session while its replacement is on the way d
   await call();
   assert.deepEqual(env.events, ['auth:session-expired']);
 });
+
+test('TASK-0467: what the employee asked for goes again after they sign in; a page refreshing itself gives up', async () => {
+  const env = browserEnvironment();
+  const client = env.load('src/lib/axios.ts').default;
+  const { session, activity, endExpiry } = env.load('src/lib/auth-storage.ts');
+  const sent = [];
+  const send = (url, over = false) => {
+    let refuse = true;
+    return client.post(url, { name: 'ร่าง' }, {
+      adapter: async (config) => {
+        sent.push([url, config.data, config.headers['X-Background']]);
+        if (!refuse) return { status: 200, data: 'ok', config, headers: {}, statusText: 'OK' };
+        refuse = over;
+        // As the page does when it is told.
+        session.expired = true;
+        return rejectedResponse(401, {})(config);
+      },
+    });
+  };
+  const settled = () => new Promise((done) => setTimeout(done, 5));
+
+  const save = send('/supplier');
+  await settled();
+  assert.equal(sent.length, 1);
+  endExpiry(true);
+  assert.equal((await save).data, 'ok');
+  assert.deepEqual(sent, [['/supplier', '{"name":"ร่าง"}', undefined], ['/supplier', '{"name":"ร่าง"}', undefined]]);
+
+  // Signed out instead: the refusal is the answer.
+  const left = assert.rejects(send('/supplier'), (error) => error.response.status === 401);
+  await settled();
+  endExpiry(false);
+  await left;
+
+  await assert.rejects(send('/auth/status', true));
+
+  sent.length = 0;
+  activity.lastInput = 0;
+  session.expired = false;
+  await assert.rejects(send('/dashboard/summary', true));
+  assert.equal(sent.length, 1);
+  await assert.rejects(send('/dashboard/summary', true));
+  assert.equal(sent.length, 1, 'nothing is sent under the cover');
+});

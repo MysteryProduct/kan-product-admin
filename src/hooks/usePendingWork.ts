@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SESSION_RESUMED_EVENT } from '@/lib/auth-storage';
 import { retryAfterMs } from '@/lib/retry-after';
 import DashboardModel from '@/models/dashboard';
 import type { PendingWork } from '@/types/dashboard';
@@ -77,11 +78,13 @@ export function usePendingWork(enabled: boolean): PendingWork | undefined {
     load();
     const timer = window.setInterval(refresh, REFRESH_MS);
     window.addEventListener(REFRESH_EVENT, refresh);
+    window.addEventListener(SESSION_RESUMED_EVENT, refresh);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.clearTimeout(retry);
       window.removeEventListener(REFRESH_EVENT, refresh);
+      window.removeEventListener(SESSION_RESUMED_EVENT, refresh);
     };
   }, [enabled]);
 

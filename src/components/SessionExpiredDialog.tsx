@@ -30,18 +30,23 @@ function Cover() {
       cover.querySelector<HTMLInputElement>('input[type="password"]')?.focus();
     };
     open();
-    // Dialogs left open underneath listen on the document: Escape would close them and lose the
-    // form, Tab would pull the focus into them.
-    const keep = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') event.preventDefault();
-      if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation();
+    // Dialogs and menus left open underneath listen on the document: Escape or a press here would
+    // close them and lose the form, Tab would pull the focus into them.
+    const keep = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== 'Escape' && event.key !== 'Tab') return;
+        if (event.key === 'Escape') event.preventDefault();
+      }
+      event.stopPropagation();
     };
     // The browser may close it anyway after repeated Escapes.
     const reopen = () => cover.isConnected && !cover.open && open();
-    cover.addEventListener('keydown', keep);
+    window.addEventListener('keydown', keep, true);
+    window.addEventListener('mousedown', keep, true);
     cover.addEventListener('close', reopen);
     return () => {
-      cover.removeEventListener('keydown', keep);
+      window.removeEventListener('keydown', keep, true);
+      window.removeEventListener('mousedown', keep, true);
       cover.removeEventListener('close', reopen);
       // Gives the focus back to the field it was in.
       cover.close();
@@ -54,7 +59,7 @@ function Cover() {
   };
 
   return (
-    <dialog ref={dialog} aria-labelledby="login-title" onCancel={(event) => event.preventDefault()} className="ka-login ka-login--cover">
+    <dialog ref={dialog} aria-labelledby="login-title" aria-describedby="login-lead" onCancel={(event) => event.preventDefault()} className="ka-login ka-login--cover">
       <SignInCard returning={user ?? undefined} onLeave={leave} />
     </dialog>
   );

@@ -21,7 +21,14 @@ function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks 
     useId: () => 'id',
     createContext: () => ({ Provider: 'Provider' }),
     useCallback: (run) => (state[at++] ??= run),
-    useEffect: (run) => { if (!ran[effectAt]) { ran[effectAt] = true; run(); } effectAt++; },
+    useEffect: (run, deps = [{}]) => {
+      const before = ran[effectAt];
+      if (!before || deps.some((value, i) => value !== before.deps[i])) {
+        before?.end?.();
+        ran[effectAt] = { deps, end: run() };
+      }
+      effectAt++;
+    },
   };
   react.default = react;
   const named = (name, rest = {}) => ({ __esModule: true, default: name, ...rest });
@@ -283,25 +290,29 @@ test('a click on six filled boxes selects them, so the next code replaces the ol
 const WORKER = { employee_id: '1', employee_username: 'worker' };
 /** The provider signed in as WORKER, with the window it listens on. */
 async function provider(api = {}) {
+  const page = { now: () => mounted.one('Provider').value };
   const cookies = new Map([['user', JSON.stringify(WORKER)]]);
-  const heard = {}, moved = [], asked = { status: 0, logout: 0 };
+  const events = [], heard = {}, moved = [], asked = { status: 0, logout: 0 };
   const status = { status: 'ok', user: { login_type: 'employee', sub: '1', username: 'worker' } };
-  const page = mount('src/contexts/AuthContext.tsx', {
+  const mounted = mount('src/contexts/AuthContext.tsx', {
     pick: 'AuthProvider',
     api: {
       getStatus: async () => { asked.status++; return status; },
       logout: async () => { asked.logout++; },
       ...api,
     },
-    mocks: { 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
+    mocks: { 'react-dom': { flushSync: (run) => run() }, 'js-cookie': { get: (key) => cookies.get(key), set: (key, value) => cookies.set(key, value), remove: (key) => cookies.delete(key) } },
     globals: {
-      window: { addEventListener: (type, run) => { heard[type] = run; }, removeEventListener() {}, location: { assign: (path) => moved.push(path) } },
+      window: {
+        addEventListener: (type, run) => { heard[type] = run; }, removeEventListener() {},
+        dispatchEvent: (event) => events.push(event.type),
+        location: { assign: (path) => moved.push([path, page.now().user]) },
+      },
       localStorage: { removeItem() {} },
     },
   });
   await settle();
-  const { session, activity } = page.load('src/lib/auth-storage.ts');
-  return { cookies, heard, moved, asked, status, session, activity, now: () => page.one('Provider').value };
+  return Object.assign(page, { cookies, heard, moved, asked, status, events, ...mounted.load('src/lib/auth-storage.ts') });
 }
 
 test('a new device keeps this session, and a late 401 in between does not sign out', async () => {
@@ -331,6 +342,12 @@ test('a new device keeps this session, and a late 401 in between does not sign o
   assert.equal(page.now().user, null);
 });
 
+test('a change that worked is not reported as failed when the sign-out after it fails', async () => {
+  const page = await provider({ logout: async () => { throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้'); }, changePassword: async () => page.cookies.clear() });
+  await page.now().changePassword('a', 'b');
+  assert.equal(page.now().user, null);
+});
+
 test('a change refused because the session was over asks for its status, which shows the sign-in', async () => {
   const page = await provider({ confirmAuthenticatorChange: async () => { throw refused(401, 'หมดเวลา'); } });
   page.asked.status = 0;
@@ -350,8 +367,35 @@ test('TASK-0467: a session that runs out keeps its page and employee until they 
   assert.equal(page.now().isExpired, true);
   page.session.signingIn = false;
 
+  const { version } = page.session;
+  const waiting = page.untilSignedIn();
   page.now().openSession({ data: WORKER, permissions: [] });
   assert.equal(page.now().isExpired, false);
+  // What the old session still has on its way belongs to the past; what was held goes again.
+  assert.equal(page.session.version, version + 1);
+  assert.equal(await waiting, true);
+  assert.deepEqual(page.events, ['auth:session-resumed']);
+});
+
+test('TASK-0467: another tab that lost the session does not take this page with it', async () => {
+  const page = await provider();
+  // A tab opened after the session died goes to the sign-in and clears the name both share.
+  page.cookies.clear();
+  page.heard.focus();
+  await settle();
+  assert.deepEqual([page.now().user.employee_id, page.asked.status], ['1', 2]);
+  page.heard['auth:session-expired']();
+  page.cookies.clear();
+  page.heard.focus();
+  await settle();
+  // The API says it is open again, so the same employee has signed in over there.
+  assert.deepEqual([page.now().user.employee_id, page.now().isExpired], ['1', false]);
+
+  // Leaving from the cover answers what waited, so nothing hangs.
+  page.heard['auth:session-expired']();
+  const waiting = page.untilSignedIn();
+  await page.now().logout();
+  assert.equal(await waiting, false);
 });
 
 test('TASK-0467: a sign-in in another tab uncovers the page for the same employee and drops it for another', async () => {
@@ -363,8 +407,8 @@ test('TASK-0467: a sign-in in another tab uncovers the page for the same employe
   page.status.user.sub = '2';
   page.heard.focus();
   await settle();
-  assert.deepEqual(page.moved, ['/']);
-  assert.equal(page.now().user.employee_id, '1');
+  // Taken down before the move: a form asking to stay would be sent as the second one.
+  assert.deepEqual(page.moved, [['/', null]]);
 });
 
 test('TASK-0467: signing out ends the session at the API first, and says so when it could not', async () => {
@@ -424,4 +468,85 @@ test('the account dialog belongs to one employee, and a row with no commands has
   const menu = (items) => mount('src/components/RowMenu.tsx', { props: { label: 'จัดการ', items }, mocks: { '@/components/Popover': { __esModule: true, default: 'Popover' } } }).draw();
   assert.equal(menu([]), null);
   assert.notEqual(menu([{ label: 'แก้ไข', onSelect() {} }]), null);
+});
+
+test('TASK-0467: the sign-in says when it is under way, so a working cookie does not end it early', async () => {
+  const page = mount(CARD, { api: { getLogin: async () => ({ next_step: 'verify', step_token: 't' }) } });
+  const { session } = page.load('src/lib/auth-storage.ts');
+  assert.equal(session.signingIn, false);
+  await signIn(page);
+  page.draw();
+  assert.equal(session.signingIn, true);
+  page.one('CodeStep').onBack();
+  page.draw();
+  assert.equal(session.signingIn, false);
+});
+
+test('TASK-0467: signing out that failed is said, and stays on the page', async () => {
+  const names = ['@/components/RowMenu', '@/components/ActionResultDialog', '@/components/layout/ChangePasswordModal', '@/components/layout/SecondFactorModal'];
+  const card = mount('src/components/layout/SidebarUser.tsx', {
+    auth: { logout: async () => { throw new Error('x'); } },
+    mocks: Object.fromEntries(names.map((name) => [name, { __esModule: true, default: name.split('/').at(-1) }])),
+  });
+  card.one('RowMenu').items.find((item) => item.label === 'ออกจากระบบ').onSelect();
+  await settle();
+  assert.match(card.toasts[0].message, /ออกจากระบบไม่สำเร็จ/);
+  assert.deepEqual(card.pushed, []);
+});
+
+test('TASK-0467: every page has the cover, inside the providers it reads', () => {
+  const named = (name) => ({ __esModule: true, default: name });
+  const layout = mount('src/app/layout.tsx', {
+    mocks: {
+      'next/font/google': { Geist_Mono: () => ({}), Noto_Sans_Thai: () => ({}) },
+      './globals.css': {},
+      '@/contexts/AuthContext': { AuthProvider: 'AuthProvider' },
+      '@/contexts/ThemeContext': { ThemeProvider: 'ThemeProvider' },
+      '@/components/Toast': { ToastProvider: 'ToastProvider' },
+      '@/components/SessionExpiredDialog': named('Cover'),
+    },
+  });
+  const auth = find(layout.draw(), (node) => node.type === 'AuthProvider')[0];
+  assert.equal(find(auth, (node) => node.type === 'Cover').length, 1);
+});
+
+test('TASK-0467: the cover opens over the page, keeps Escape, Tab and presses from it, and opens again when closed', () => {
+  const heard = { window: {}, cover: {} };
+  const hear = (into) => ({
+    addEventListener: (type, run, capture) => { into[type] = { run, capture }; },
+    removeEventListener: (type) => { delete into[type]; },
+  });
+  let shown = 0, end;
+  const cover = { open: false, isConnected: true, showModal() { this.open = true; shown++; }, close() { this.open = false; }, querySelector: () => null, ...hear(heard.cover) };
+  class KeyboardEvent { constructor(key) { this.key = key; this.done = []; } preventDefault() { this.done.push('prevent'); } stopPropagation() { this.done.push('stop'); } }
+  const page = (auth, pathname = '/admin') => mount('src/components/SessionExpiredDialog.tsx', {
+    auth,
+    mocks: {
+      react: { useRef: () => ({ current: cover }), useLayoutEffect: (run) => { end = run(); } },
+      'next/navigation': { usePathname: () => pathname, useRouter: () => ({ push() {} }) },
+      '@/app/login/components/sign-in-card': { __esModule: true, default: 'SignInCard' },
+    },
+    globals: { window: hear(heard.window), KeyboardEvent },
+  }).draw();
+  assert.equal(page({ isExpired: false }), null);
+  assert.equal(page({ isExpired: true }, '/login'), null);
+  const shell = page({ isExpired: true, user: WORKER });
+  const dialog = shell.type(shell.props);
+  assert.equal(find(dialog, (node) => node.type === 'SignInCard')[0].props.returning, WORKER);
+  assert.equal(shown, 1);
+
+  const press = (event, type = 'keydown') => { heard.window[type].run(event); return event.done; };
+  // Before the listeners of the page, which sit on the document.
+  assert.deepEqual([heard.window.keydown.capture, heard.window.mousedown.capture], [true, true]);
+  assert.deepEqual(press(new KeyboardEvent('Escape')), ['prevent', 'stop']);
+  assert.deepEqual(press(new KeyboardEvent('Tab')), ['stop']);
+  assert.deepEqual(press(new KeyboardEvent('a')), []);
+  const down = { done: [], stopPropagation() { this.done.push('stop'); } };
+  assert.deepEqual(press(down, 'mousedown'), ['stop']);
+
+  cover.open = false;
+  heard.cover.close.run();
+  assert.equal(shown, 2);
+  end();
+  assert.deepEqual([cover.open, Object.keys(heard.window), Object.keys(heard.cover)], [false, [], []]);
 });
