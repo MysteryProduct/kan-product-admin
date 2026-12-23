@@ -433,7 +433,13 @@ export interface StoreOrderWithParcels {
   // Set when the order ships a Custom request; the API then refuses
   // cancellation here, takes a goods return only through the Custom route
   // (TASK-0217), and a returned parcel owes no shipping.
-  custom: { requestCode: string; requestId: string; saleOrderId: string } | null;
+  custom: {
+    requestCode: string;
+    requestId: string;
+    saleOrderId: string;
+    /** TASK-0459: its cancellation, filed on the request; a pending one holds the parcels. */
+    cancellationStatus?: 'pending' | 'approved' | null;
+  } | null;
   items: StoreOrderLine[];
   parcels: StoreParcel[];
   defaultAddress: StoreOrderDefaultAddress | null;

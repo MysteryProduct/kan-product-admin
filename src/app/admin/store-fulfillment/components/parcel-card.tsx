@@ -75,6 +75,7 @@ export default function ParcelCard({
   isCustom = false,
   customReturned = false,
   cancellationStatus = null,
+  heldBy,
   onChanged,
 }: {
   parcel: StoreParcel;
@@ -86,6 +87,9 @@ export default function ParcelCard({
   customReturned?: boolean;
   /** The order's cancellation request, if any: a pending one holds dispatch (TASK-0388 D7). */
   cancellationStatus?: string | null;
+  /** TASK-0459: the id of the page's notice that holds this Custom parcel: sending and holding are off,
+   *  cancelling it stays on because an approval needs it. */
+  heldBy?: string;
   onChanged: () => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -233,7 +237,8 @@ export default function ParcelCard({
           {parcel.status !== 'shipped' && !dispatchHeld && (
             <button
               type="button"
-              disabled={pending}
+              disabled={pending || !!heldBy}
+              aria-describedby={heldBy}
               onClick={() => void run(() => storeFulfillmentModel.shipParcel(parcel.parcelId))}
               className="ka-btn ka-btn--primary"
             >
@@ -244,7 +249,8 @@ export default function ParcelCard({
           {parcel.status === 'preparing' && (
             <button
               type="button"
-              disabled={pending}
+              disabled={pending || !!heldBy}
+              aria-describedby={heldBy}
               onClick={() => void run(() => storeFulfillmentModel.holdParcel(parcel.parcelId))}
               className="ka-btn"
             >

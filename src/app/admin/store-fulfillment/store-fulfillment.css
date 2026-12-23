@@ -129,6 +129,8 @@
   .ka-sf-back:hover { color: var(--ink); }
   .ka-sf-ban { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; font: 400 15px/24px var(--ka-font); }
   .ka-sf-ban > .ka-sf-icon { margin-top: 2px; }
+  /* TASK-0459: the notice's links stay whole, apart from each other, and under the text on a phone. */
+  .ka-sf-ban__links { display: inline-flex; flex-wrap: wrap; gap: 0 16px; margin-left: 8px; white-space: nowrap; }
   .ka-sf-meter { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--neutral-soft); }
   .ka-sf-meter > i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--brand); transform-origin: left; animation: ka-sf-grow var(--ka-slow) var(--ka-ease) both; }
   .ka-sf-meter--done > i { background: var(--success); }
@@ -383,6 +385,8 @@
     .ka-sf-link, .ka-sf-open { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   }
   @media (max-width: 639px) {
+    .ka-sf-ban__links { display: flex; margin: 0; }
+    .ka-sf-ban__links > .ka-sf-open { padding: 11px 0; }
     .ka-sf h1 { font-size: 22px; line-height: 32px; }
     .ka-scrim:has(.ka-sf-modal) { align-items: flex-end !important; padding-top: 0 !important; }
     .ka-sf-modal { max-height: calc(100dvh - 16px) !important; }

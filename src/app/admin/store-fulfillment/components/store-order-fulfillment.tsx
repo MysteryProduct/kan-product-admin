@@ -129,9 +129,13 @@ export default function StoreOrderFulfillment({
   // A pending or approved cancellation holds fulfillment, so the API would
   // refuse a new parcel anyway; the button is hidden rather than left to fail.
   const cancellationHolds = cancellation?.status === "pending" || cancellation?.status === "approved";
+  // TASK-0459: a Custom order's is filed on its request and holds the parcels the same way.
+  const customPending = order.custom?.cancellationStatus === "pending";
+  const customHoldId = `${reasonId}-custom-hold`;
   // TASK-0373 D20: a Custom order taken back with a full refund is not sent
   // again; the API refuses a new parcel, so the button gives way to why.
   const customReturned = !!order.custom && !!order.returns?.custom?.returned;
+  // While its cancellation waits the button stays, disabled, and points at the notice that says why.
   const canCreateParcel = canAdd && paid && isDelivery && !cancellationHolds && !customReturned;
   // TASK-0037: no cash on delivery, so the API refuses a parcel while
   // shipping is still owed; staff are told why instead of meeting the error.
@@ -142,6 +146,19 @@ export default function StoreOrderFulfillment({
   const progress = deliveryProgress(order);
   const hasRemaining = progress.remaining > 0;
   const steps = storeOrderSteps(order);
+  // Recorded but not sent: staff cancel it before the order's cancellation can be approved.
+  const preparedParcel = order.parcels.some((parcel) => parcel.status === "preparing" || parcel.status === "held");
+  // What cancels a late shop's Custom order (TASK-0459) ends once goods were sent, even if they came back.
+  const sentOnce =
+    order.pickup?.status === "picked_up" ||
+    order.parcels.some((parcel) => parcel.status === "shipped" || parcel.status === "returned");
+  const customTerms = [
+    "งานสั่งผลิต",
+    paid && !sentOnce && "ยกเลิกได้ถ้าร้านช้า",
+    order.status !== "cancelled" && "รับคืนถ้าชำรุดหรือไม่ตรงแบบ",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const liveParcels = order.parcels.filter((parcel) => parcel.status !== "voided");
   const voidedCount = order.parcels.length - liveParcels.length;
   const purchased = progress.purchased;
@@ -219,9 +236,13 @@ export default function StoreOrderFulfillment({
               <button
                 type="button"
                 onClick={() => setShowCreateParcel(true)}
-                disabled={!hasRemaining || !!unpaidShipping}
+                disabled={!hasRemaining || !!unpaidShipping || customPending}
                 aria-describedby={
-                  [!hasRemaining && `${reasonId}-done`, unpaidShipping && `${reasonId}-unpaid`]
+                  [
+                    customPending && customHoldId,
+                    !hasRemaining && `${reasonId}-done`,
+                    unpaidShipping && `${reasonId}-unpaid`,
+                  ]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
@@ -362,18 +383,41 @@ export default function StoreOrderFulfillment({
         </section>
 
         {order.custom && (
-          <p className="ka-sf-ban ka-sf-tone--info" role="status">
+          <p
+            id={customHoldId}
+            className={`ka-sf-ban ka-sf-tone--${customPending ? "warning" : "info"}`}
+            role="status"
+          >
             <SfIcon name="info" />
             <span>
-              งานสั่งผลิต (Custom) · คำขอ {order.custom.requestCode} — สร้าง พัก และส่งพัสดุได้ตามปกติ ผลิตเสร็จแล้วจึงยกเลิกไม่ได้
-              รับคืนได้เฉพาะสินค้าชำรุดหรือผลิตไม่ตรงแบบ{" "}
-              {canViewSaleOrder && (
-                <Link
-                  className="ka-sf-open"
-                  href={`/admin/sale-orders/${encodeURIComponent(order.custom.saleOrderId)}`}
-                >
-                  เปิดใบสั่งขาย
-                </Link>
+              {!customPending ? (
+                customTerms
+              ) : (
+                <>
+                  <b>ลูกค้าขอยกเลิก</b>{" "}
+                  {preparedParcel ? "ต้องยกเลิกพัสดุก่อนอนุมัติ" : "ยังสร้างและส่งพัสดุไม่ได้"}
+                </>
+              )}{" "}
+              {(canViewSaleOrder || (customPending && preparedParcel)) && (
+                <span className="ka-sf-ban__links">
+                  {customPending && preparedParcel && (
+                    <button
+                      type="button"
+                      className="ka-sf-open"
+                      onClick={() => revealAndFocus(parcelsHeading.current)}
+                    >
+                      ไปที่พัสดุ
+                    </button>
+                  )}
+                  {canViewSaleOrder && (
+                    <Link
+                      className="ka-sf-open"
+                      href={`/admin/sale-orders/${encodeURIComponent(order.custom.saleOrderId)}`}
+                    >
+                      เปิดใบสั่งขาย
+                    </Link>
+                  )}
+                </span>
               )}
             </span>
           </p>
@@ -480,6 +524,7 @@ export default function StoreOrderFulfillment({
                 isCustom={!!order.custom}
                 customReturned={customReturned}
                 cancellationStatus={cancellation?.status ?? null}
+                heldBy={customPending ? customHoldId : undefined}
                 onChanged={() => onChanged()}
               />
             ))}

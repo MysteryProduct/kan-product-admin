@@ -252,6 +252,8 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 .ka-cr-job { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
 /* TASK-0395: the job link sits in the muted detail line; it is drawn like the page's other links (.ka-cr-meta a). */
 .ka-cr-job .ka-cr-cap a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* TASK-0459: past the first date told to the customer. */
+.ka-cr-job .ka-cr-cap [data-late] { color: var(--danger); }
 .ka-cr-form { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; }
 .ka-cr-fhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ka-cr-fhead > label { font: 500 14px/22px var(--ka-font); }
@@ -281,8 +283,12 @@ textarea.ka-cr-in { height: auto; min-height: 88px; padding: 8px 12px; line-heig
 .ka-cr-dlg__d { margin: 0; font: 400 16px/26px var(--ka-font); }
 .ka-cr-dlg .ka-cr-ban { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-control); background: var(--danger-soft); font: 400 15px/24px var(--ka-font); }
 .ka-cr-dlg svg.i { width: 20px; height: 20px; margin-top: 2px; fill: none; stroke: var(--danger); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-/* TASK-0390: the recipe read again; three short columns that wrap, never scroll sideways. */
+/* TASK-0459: the finish date told to the customer, in both dialogs. */
+.ka-cr-fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ka-cr-fld > label { font: 500 14px/22px var(--ka-font); }
+.ka-cr-help { display: flex; flex-direction: column; margin: 0; font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
 .ka-cr-job__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* TASK-0390: the recipe read again; three short columns that wrap, never scroll sideways. */
 .ka-cr-rr-load { display: flex; flex-direction: column; gap: 10px; }
 .ka-cr-rr-load .ka-skel { height: 14px; }
 .ka-cr-rr-note { margin: 0; font-size: 14px; line-height: 22px; }

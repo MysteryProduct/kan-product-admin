@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import Modal from '@/components/Modal';
 import Button from '@/components/Button';
 import type { ReviewDetail } from '@/types/custom-review';
+import { FIRST_DATE_HELP, FinishDateField, fieldHasOwnError } from './FinishDate';
 
 /**
  * The page's one dialog (v2 brief): approval cannot be undone (Q5). A 409 keeps
@@ -25,9 +27,21 @@ export default function ApproveDialog({
   pending: boolean;
   conflict: string | null;
   onClose: () => void;
-  onApprove: () => void;
+  /** With the finish date told to the customer (YYYY-MM-DD, TASK-0459). */
+  onApprove: (finishDate: string) => void;
   onReload: () => void;
 }) {
+  const [date, setDate] = useState('');
+  const [error, setError] = useState('');
+  const dateId = 'ka-cr-approve-date';
+  const approve = () => {
+    if (date) {
+      onApprove(date);
+      return;
+    }
+    if (!fieldHasOwnError(dateId)) setError('เลือกกำหนดผลิตเสร็จ');
+    document.getElementById(dateId)?.focus();
+  };
   const units = new Set(detail.items.map((i) => i.saleUnit));
   const quantity = detail.items.reduce((sum, i) => sum + i.quantity, 0);
   const itemsText =
@@ -39,7 +53,7 @@ export default function ApproveDialog({
       onClose={() => {
         if (!pending) onClose();
       }}
-      title={`อนุมัติแบบฉบับ ${detail.revision} ของ ${detail.code} ให้ผลิต?`}
+      title={`อนุมัติแบบฉบับ ${detail.revision} ให้ผลิต?`}
       size="standard"
       closeOnBackdrop={!pending}
       closeOnEscape={!pending}
@@ -53,7 +67,7 @@ export default function ApproveDialog({
         ) : (
           <>
             <Button onClick={onClose} disabled={pending}>กลับไปตรวจ</Button>
-            <Button variant="action" loading={pending} onClick={onApprove}>อนุมัติให้ผลิต</Button>
+            <Button variant="action" loading={pending} onClick={approve}>อนุมัติให้ผลิต</Button>
           </>
         )
       }
@@ -67,14 +81,26 @@ export default function ApproveDialog({
         </div>
       )}
       <dl className="ka-cr-sum">
+        <div><dt>คำขอ</dt><dd className="ka-cr-code">{detail.code}</dd></div>
         <div><dt>ผู้สั่งซื้อ</dt><dd>{detail.buyer.name}</dd></div>
         <div><dt>ใบสั่งขาย</dt><dd className="ka-cr-code">{detail.saleOrderCode}</dd></div>
         <div><dt>รายการ</dt><dd>{itemsText}</dd></div>
         <div><dt>ภาพต้นฉบับ</dt><dd>{originals ? `${originals} ไฟล์` : 'ไม่มี (ข้อความล้วน)'}</dd></div>
-        <div><dt>ตรวจแล้ว</dt><dd>ครบ 4 ข้อ</dd></div>
       </dl>
+      <FinishDateField
+        id={dateId}
+        label="กำหนดผลิตเสร็จที่แจ้งลูกค้า"
+        value={date}
+        error={error}
+        help={FIRST_DATE_HELP}
+        disabled={pending || !!conflict}
+        onChange={(value) => {
+          setDate(value);
+          setError('');
+        }}
+      />
       <p className="ka-cr-dlg__d">
-        อนุมัติแล้ว<b>ย้อนผลไม่ได้</b> ถ้าพบปัญหาภายหลังต้องยกเลิกคำขอ
+        อนุมัติแล้ว<b>ย้อนกลับไม่ได้</b>
       </p>
     </Modal>
   );

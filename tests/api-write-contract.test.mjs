@@ -116,7 +116,8 @@ const CASES = [
   // TASK-0210: only the revision looked at (and the reason) is sent; the reviewer comes from the session.
   ['custom-review', 'custom review received', m => m('custom-review').received('R1', 1)],
   ['custom-review', 'custom review needs changes', m => m('custom-review').needsChanges('R1', 1, 'ZIP เปิดไม่ได้')],
-  ['custom-review', 'custom review approve', m => m('custom-review').approve('R1', 1)],
+  ['custom-review', 'custom review approve', m => m('custom-review').approve('R1', 1, '2027-01-15')],
+  ['custom-review', 'custom review move finish date (TASK-0459)', m => m('custom-review').moveFinishDate('R1', '2027-01-29')],
   ['custom-review', 'custom review create job', m => m('custom-review').createJob('R1', 1, '11111111-1111-4111-8111-111111111111')],
   ['custom-review', 'custom review cancel job', m => m('custom-review').cancelJob('R1', 'ลูกค้าเลื่อน')],
   ['custom-review', 'custom review refresh recipe (TASK-0390)', m => m('custom-review').refreshRecipe('R1', 1, 2)],

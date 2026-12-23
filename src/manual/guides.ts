@@ -57,6 +57,12 @@ export const GUIDE_PAGES: GuidePage[] = [
     menu: 'data_requests',
   },
   {
+    key: 'custom-review',
+    title: 'ตรวจไฟล์ Custom',
+    path: '/admin/custom-review',
+    menu: 'job_orders',
+  },
+  {
     key: 'custom-post-production',
     title: 'งาน Custom หลังผลิต',
     path: '/admin/custom-post-production',

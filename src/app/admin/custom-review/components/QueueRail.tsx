@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Button from '@/components/Button';
-import { FILTERS, OUTCOME_LABEL, STATUS_DOT, STATUS_LABEL, formatAtShort, isQueueStatus } from '@/lib/custom-review';
+import { FILTERS, OUTCOME_LABEL, formatAtShort, statusView } from '@/lib/custom-review';
 import type { ReviewQueueRow } from '@/types/custom-review';
 import type { useReviewQueue } from '../use-review-queue';
 
@@ -91,9 +91,7 @@ export default function QueueRail({ queue, selectedId, hrefFor }: { queue: Queue
                 <Link href={hrefFor(row.id)} className="ka-cr-qi" aria-current={current ? 'true' : undefined} scroll={false}>
                   <span className="ka-cr-qi__l1">
                     <span className="ka-cr-code">{row.code}</span>
-                    {isQueueStatus(row.status) && (
-                      <span className="ka-cr-st" data-dot={STATUS_DOT[row.status]}>{STATUS_LABEL[row.status]}</span>
-                    )}
+                    <span className="ka-cr-st" data-dot={statusView(row.status).dot}>{statusView(row.status).label}</span>
                   </span>
                   <span className="ka-cr-qi__l2">{row.buyerName}</span>
                   <span className="ka-cr-cap">

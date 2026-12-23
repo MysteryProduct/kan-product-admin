@@ -16,7 +16,8 @@ export interface ReviewQueueRow {
   code: string;
   saleOrderId: string;
   saleOrderCode: string;
-  status: ReviewStatus;
+  /** `in_production` only when searching (TASK-0459): its finish date can still be moved. */
+  status: ReviewStatus | 'in_production';
   revision: number;
   buyerName: string;
   itemCount: number;
@@ -32,7 +33,7 @@ export interface ReviewQueueResponse {
     page: number;
     limit: number;
     last_page: number;
-    counts: Record<ReviewStatus, number>;
+    counts: Record<ReviewStatus, number> & { in_production?: number };
   };
 }
 
@@ -108,6 +109,10 @@ export interface ReviewDetail {
   /** Deposit rows cover what the revision asked (TASK-0218). */
   depositCovered: boolean;
   reviews: ReviewHistoryEntry[];
+  /** TASK-0459: the finish date told to the customer, first and latest (YYYY-MM-DD); null before any. */
+  finishDate: { promised: string; current: string } | null;
+  /** Every date told, the first one first. */
+  finishDates: { date: string; setAt: string; setBy: string | null }[];
 }
 
 /** TASK-0390: one material line of a request, named for the dialog. */
