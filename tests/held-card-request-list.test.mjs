@@ -70,3 +70,20 @@ test('review F4: an order that no longer awaits payment never says a charge foun
     assert.match(hint, /ถ้าพบ charge ยอด ฿390\.00 ไม่ต้องคืนเงิน/);
   }
 });
+
+test('TASK-0489: a request listed because the shop takes no cards says so, not that it is past 6 hours', () => {
+  const badge = (reason) => list.reasonBadge({ ...orderRow, orderStatus: 'awaiting_payment', reason }).props.children;
+  assert.equal(badge('card_payments_off'), 'ร้านปิดรับบัตร');
+  assert.equal(badge('past_trusted_time'), 'ค้างเกิน 6 ชม.');
+});
+
+test('TASK-0489: closing never promises a card payment, and an order still waiting is paid again, not re-reserved', () => {
+  const shipping = list.fromOlderApi({ ...shippingFields, reason: 'card_payments_off' });
+  const waiting = { ...orderRow, orderStatus: 'awaiting_payment', reason: 'card_payments_off' };
+  for (const say of [list.afterClose, list.closedText]) {
+    assert.match(say(shipping), /ลูกค้าชำระค่าจัดส่งใหม่ได้/);
+    assert.match(say(waiting), /ลูกค้าชำระใหม่ได้/);
+    assert.match(say(orderRow), /กันสินค้าใหม่ได้/);
+    for (const row of [shipping, waiting, orderRow]) assert.doesNotMatch(say(row), /ด้วยบัตรใหม่/);
+  }
+});

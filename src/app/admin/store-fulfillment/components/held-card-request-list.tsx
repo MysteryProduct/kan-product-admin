@@ -50,7 +50,7 @@ const orderSettled = (row: StoreHeldCardRequest) =>
   row.scope === 'order' && row.orderStatus !== 'expired' && row.orderStatus !== 'awaiting_payment';
 
 /** Why the request is held (TASK-0446 D7): what the search found first, then the order's status, then its age. */
-function reasonBadge(row: StoreHeldCardRequest) {
+export function reasonBadge(row: StoreHeldCardRequest) {
   if (row.reason === 'amount_mismatch') return <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>;
   if (row.reason === 'refunded') return <StatusBadge tone="danger">คืนเงินแล้ว</StatusBadge>;
   if (row.reason === 'already_paid') return <StatusBadge tone="danger">ตัดเงินซ้ำ</StatusBadge>;
@@ -63,6 +63,7 @@ function reasonBadge(row: StoreHeldCardRequest) {
           : 'คำสั่งซื้อหมดเวลา';
     return <StatusBadge tone="warning">{text}</StatusBadge>;
   }
+  if (row.reason === 'card_payments_off') return <StatusBadge tone="warning">ร้านปิดรับบัตร</StatusBadge>;
   return <StatusBadge tone="warning">ค้างเกิน 6 ชม.</StatusBadge>;
 }
 
@@ -88,18 +89,20 @@ export function closeHint(row: StoreHeldCardRequest): string {
 }
 
 /** What the customer and the system do once the request is closed. */
-function afterClose(row: StoreHeldCardRequest): string {
-  if (row.scope === 'shipping') return 'หลังปิด ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้ และระบบจะไม่ตรวจคำขอนี้อีก';
+export function afterClose(row: StoreHeldCardRequest): string {
+  if (row.scope === 'shipping') return 'หลังปิด ลูกค้าชำระค่าจัดส่งใหม่ได้ และระบบจะไม่ตรวจคำขอนี้อีก';
   if (orderSettled(row)) return 'หลังปิด คำสั่งซื้อไม่เปลี่ยน และระบบจะไม่ตรวจคำขอนี้อีก';
+  if (row.orderStatus === 'awaiting_payment') return 'หลังปิด ลูกค้าชำระใหม่ได้ และระบบจะไม่ตรวจคำขอนี้อีก';
   return 'หลังปิด ลูกค้าเห็นว่าร้านปิดการชำระครั้งก่อนแล้ว และกันสินค้าใหม่ได้ ระบบจะไม่ตรวจคำขอนี้อีก';
 }
 
 /** The result line after a close, in the words of the row's payment (TASK-0446 D7). */
-function closedText(row: StoreHeldCardRequest): string {
+export function closedText(row: StoreHeldCardRequest): string {
   const head = `ปิดคำขอของ ${code(row)} แล้ว`;
-  if (row.scope === 'shipping') return `${head} ลูกค้าชำระค่าจัดส่งด้วยบัตรใหม่ได้`;
+  if (row.scope === 'shipping') return `${head} ลูกค้าชำระค่าจัดส่งใหม่ได้`;
   if (row.reason === 'already_paid') return `${head} คืนเงินที่ตัดซ้ำครบแล้ว คำสั่งซื้อไม่เปลี่ยน`;
   if (orderSettled(row)) return `${head} คำสั่งซื้อไม่เปลี่ยน`;
+  if (row.orderStatus === 'awaiting_payment') return `${head} ลูกค้าชำระใหม่ได้`;
   return `${head} ลูกค้าเห็นว่าร้านปิดการชำระครั้งก่อนแล้ว และกันสินค้าใหม่ได้`;
 }
 
@@ -284,7 +287,7 @@ export default function HeldCardRequestList({
             <SfIcon name="check" />
           </span>
           <h3>ไม่มีการชำระบัตรที่ค้าง</h3>
-          <p className="ka-sf-sub">ลูกค้าทุกรายชำระคำสั่งซื้อและค่าจัดส่งด้วยบัตรได้ตามปกติ</p>
+          <p className="ka-sf-sub">ไม่มีคำสั่งซื้อหรือค่าจัดส่งที่รอผลการชำระด้วยบัตร</p>
         </div>
       )}
       {rows && !loadError && rows.length > 0 && (

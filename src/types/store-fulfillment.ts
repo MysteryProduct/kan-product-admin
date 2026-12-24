@@ -268,9 +268,10 @@ export interface StoreHeldCardRequest {
   /**
    * `amount_mismatch`: Omise holds a charge of another amount under it; `refunded`: one of the right amount,
    * refunded; `already_paid`: one of the order's amount on an order paid another way; `order_not_payable`: an
-   * order's request listed once the order no longer awaits payment; otherwise older than the 6-hour retry window.
+   * order's request listed once the order no longer awaits payment; `card_payments_off`: listed at once because the
+   * shop takes no cards, so the customer cannot retry it (TASK-0489); otherwise older than the 6-hour retry window.
    */
-  reason: 'amount_mismatch' | 'refunded' | 'already_paid' | 'order_not_payable' | 'past_trusted_time';
+  reason: 'amount_mismatch' | 'refunded' | 'already_paid' | 'order_not_payable' | 'card_payments_off' | 'past_trusted_time';
   providerCheckedAt: string | null;
   providerCheck: 'not_found' | 'amount_mismatch' | 'refunded' | 'already_paid' | null;
   providerChargeId: string | null;
