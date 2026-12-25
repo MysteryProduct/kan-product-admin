@@ -251,7 +251,7 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
               <li key={reason.code}>{reason.message}</li>
             ))}
           </ul>
-          {payments && <p>ถ้าตรวจแล้วยังไม่ทราบผล ให้ดูแท็บ &quot;การชำระบัตรที่ค้าง&quot; ในหน้าจัดส่งพัสดุ</p>}
+          {payments && <p>ถ้าตรวจแล้วยังไม่ทราบผล ให้ดูแท็บ &quot;การชำระที่ค้าง&quot; ในหน้าจัดส่งพัสดุ</p>}
         </>,
         // Sending asks the provider how an unfinished payment ended; reading again would not. A held card
         // request is not asked about here: staff close it in its own tab.

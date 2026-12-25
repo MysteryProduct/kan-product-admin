@@ -177,7 +177,7 @@ function StoreFulfillmentContent() {
               { key: "orders", label: "คำสั่งซื้อ", count: totals.orders },
               { key: "tax", label: "คำขอใบกำกับภาษี", count: totals.tax },
               // TASK-0436: the number turns to the warning colour while any request is held.
-              { key: "card", label: "การชำระบัตรที่ค้าง", count: totals.card, warn: !!totals.card },
+              { key: "card", label: "การชำระที่ค้าง", count: totals.card, warn: !!totals.card },
             ]}
           />
           <div hidden={tab !== "orders"}>

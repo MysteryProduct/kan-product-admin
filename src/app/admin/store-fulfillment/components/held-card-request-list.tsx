@@ -8,14 +8,18 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { formatThaiDateTime } from '@/lib/date-format';
 import StoreFulfillmentModel from '@/models/store-fulfillment';
-import type { StoreHeldCardRequest } from '@/types/store-fulfillment';
+import type { StoreAmountMismatch, StoreHeldCardRequest } from '@/types/store-fulfillment';
 import { formatBaht } from '../lib/sf-display';
+import MismatchRefundDialog from './mismatch-refund-dialog';
 import SfIcon from './sf-icon';
 
 const storeFulfillmentModel = new StoreFulfillmentModel();
 const REASON_MAX = 500;
 
-const code = (row: StoreHeldCardRequest) => row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย';
+/** What both kinds of row share: which payment of which order. */
+type PaymentRow = Pick<StoreHeldCardRequest, 'storeOrderId' | 'saleOrderCode' | 'scope' | 'orderStatus'>;
+
+const code = (row: PaymentRow) => row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย';
 
 /** How long ago the payment started, in hours or days (the list is for staff, not a countdown). */
 function age(createdAt: string, now: number): string {
@@ -39,10 +43,10 @@ export const fromOlderApi = (row: StoreHeldCardRequest): StoreHeldCardRequest =>
       };
 
 /** Which payment the row is for, in words rather than colour (TASK-0446 D6). */
-const scopeLabel = (row: StoreHeldCardRequest) => (row.scope === 'order' ? 'ยอดคำสั่งซื้อ' : 'ค่าจัดส่ง');
+const scopeLabel = (row: PaymentRow) => (row.scope === 'order' ? 'ยอดคำสั่งซื้อ' : 'ค่าจัดส่ง');
 
 /** An order that never got paid has no fulfilment page worth opening, so its code is plain text (D6). */
-const linkable = (row: StoreHeldCardRequest) =>
+const linkable = (row: PaymentRow) =>
   row.scope === 'shipping' || (row.orderStatus !== 'expired' && row.orderStatus !== 'awaiting_payment');
 
 /** The order's row closes with "the order does not change" unless the customer can still re-reserve (D7). */
@@ -124,6 +128,16 @@ function lastCheck(row: StoreHeldCardRequest): string {
 const checkedAt = (row: StoreHeldCardRequest) =>
   row.providerCheckedAt ? `ตรวจล่าสุด ${formatThaiDateTime(row.providerCheckedAt)}` : 'ระบบจะตรวจในรอบถัดไป';
 
+/** What was taken in place of the amount owed (TASK-0492). */
+export function mismatchTaken(row: StoreAmountMismatch): string {
+  const by = row.method === 'card' ? 'บัตร' : 'พร้อมเพย์';
+  return row.chargedAmount === null ? `จ่ายด้วย${by} ยอดอื่น` : `จ่ายด้วย${by} ${formatBaht(row.chargedAmount)}`;
+}
+
+/** How a payment of another amount closes: by itself for a card, by recording the transfer for PromptPay (D1). */
+export const mismatchNext = (row: StoreAmountMismatch): string =>
+  row.method === 'card' ? 'คืนครบใน Omise แล้วระบบปิดให้เอง' : 'โอนคืนลูกค้า แล้วบันทึกที่นี่';
+
 type Notice = { tone: 'success' | 'info'; text: string } | null;
 
 /**
@@ -132,6 +146,7 @@ type Notice = { tone: 'success' | 'info'; text: string } | null;
  * is told the outcome is unknown until staff close the request here; the API
  * searches Omise once more before it closes, and links the charge instead when
  * it finds one of the right amount it may link.
+ * TASK-0492: payments that took another amount are listed after them.
  */
 export default function HeldCardRequestList({
   onOpen,
@@ -153,6 +168,8 @@ export default function HeldCardRequestList({
   const reasonId = useId();
   const reasonErrorId = useId();
   const [rows, setRows] = useState<StoreHeldCardRequest[] | null>(null);
+  const [mismatches, setMismatches] = useState<StoreAmountMismatch[]>([]);
+  const [refunding, setRefunding] = useState<StoreAmountMismatch | null>(null);
   const [loadError, setLoadError] = useState('');
   const [reloads, setReloads] = useState(0);
   // Taken when the list arrives, so the ages read the same on every render.
@@ -176,15 +193,15 @@ export default function HeldCardRequestList({
 
   useEffect(() => {
     let active = true;
-    storeFulfillmentModel
-      .listHeldCardRequests()
-      .then((listed) => {
+    Promise.all([storeFulfillmentModel.listHeldCardRequests(), storeFulfillmentModel.listAmountMismatches()])
+      .then(([listed, taken]) => {
         if (!active) return;
         const next = listed.map(fromOlderApi);
         setRows(next);
+        setMismatches(taken);
         setNow(Date.now());
         setLoadError('');
-        onTotal?.(next.length);
+        onTotal?.(next.length + taken.length);
       })
       .catch((err) => {
         if (active) setLoadError(getApiErrorMessage(err));
@@ -246,7 +263,14 @@ export default function HeldCardRequestList({
       </button>
     ) : null;
 
-  const codeLink = (row: StoreHeldCardRequest) =>
+  const refundButton = (row: StoreAmountMismatch, full = false) =>
+    canEdit && row.method === 'promptpay' ? (
+      <button type="button" className={`ka-btn ${full ? 'ka-sf-hc-full' : ''}`} onClick={() => setRefunding(row)}>
+        บันทึกโอนคืน
+      </button>
+    ) : null;
+
+  const codeLink = (row: PaymentRow) =>
     linkable(row) ? (
       <button type="button" className="ka-sf-open ka-sf-hc-code" onClick={() => onOpen(row.storeOrderId)}>
         {code(row)}
@@ -259,8 +283,7 @@ export default function HeldCardRequestList({
     <div className="ka-sf-hc">
       <div className="ka-sf-hc-intro">
         <p>
-          การชำระคำสั่งซื้อและค่าจัดส่งด้วยบัตรที่ระบบยังไม่ทราบผล และตรวจซ้ำเองไม่ได้ จนกว่าจะปิดคำขอ
-          ลูกค้าจะเห็นว่าการชำระนั้นยังไม่ทราบผล
+          บัตรที่ยังไม่ทราบผล และเงินที่ลูกค้าจ่ายมาไม่ตรงยอด ลูกค้าจ่ายใหม่ไม่ได้จนกว่ารายการจะปิด
         </p>
         <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป</p>
       </div>
@@ -281,16 +304,16 @@ export default function HeldCardRequestList({
           <span className="ka-skel" />
         </div>
       )}
-      {rows && !loadError && rows.length === 0 && (
+      {rows && !loadError && rows.length + mismatches.length === 0 && (
         <div className="ka-sf-empty">
           <span className="ka-sf-empty__icon">
             <SfIcon name="check" />
           </span>
-          <h3>ไม่มีการชำระบัตรที่ค้าง</h3>
-          <p className="ka-sf-sub">ไม่มีคำสั่งซื้อหรือค่าจัดส่งที่รอผลการชำระด้วยบัตร</p>
+          <h3>ไม่มีการชำระที่ค้าง</h3>
+          <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มียอดที่จ่ายมาไม่ตรง</p>
         </div>
       )}
-      {rows && !loadError && rows.length > 0 && (
+      {rows && !loadError && rows.length + mismatches.length > 0 && (
         <>
           <table className="ka-sf-hc-table">
             <thead>
@@ -330,6 +353,26 @@ export default function HeldCardRequestList({
                   {canEdit && <td className="ka-sf-hc-num">{closeButton(row)}</td>}
                 </tr>
               ))}
+              {mismatches.map((row) => (
+                <tr key={row.attemptId}>
+                  <td>
+                    {codeLink(row)}
+                    <span className="ka-sf-cap ka-sf-hc-when">
+                      <span>{formatThaiDateTime(row.createdAt)}</span> <span>· {age(row.createdAt, now)}</span>
+                    </span>
+                  </td>
+                  <td className="ka-sf-hc-scope">{scopeLabel(row)}</td>
+                  <td className="ka-sf-hc-num ka-sf-num">{formatBaht(row.amount).slice(1)}</td>
+                  <td>
+                    <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>
+                  </td>
+                  <td>
+                    <span className="ka-sf-hc-check">{mismatchTaken(row)}</span>
+                    <span className="ka-sf-cap">{mismatchNext(row)}</span>
+                  </td>
+                  {canEdit && <td className="ka-sf-hc-num">{refundButton(row)}</td>}
+                </tr>
+              ))}
             </tbody>
           </table>
           <ul className="ka-sf-hc-cards">
@@ -356,10 +399,47 @@ export default function HeldCardRequestList({
                 {closeButton(row, true)}
               </li>
             ))}
+            {mismatches.map((row) => (
+              <li key={row.attemptId} className="ka-sf-rowcard">
+                <div className="ka-sf-row ka-sf-row--between">
+                  {codeLink(row)}
+                  <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>
+                </div>
+                <div>
+                  <p>
+                    <span className="font-semibold">{scopeLabel(row)}</span>{' '}
+                    <span className="ka-sf-num ka-sf-hc-nowrap">{formatBaht(row.amount)}</span>
+                  </p>
+                  <p className="ka-sf-cap">
+                    <span className="ka-sf-hc-nowrap">เริ่มชำระ {formatThaiDateTime(row.createdAt)}</span>{' '}
+                    <span className="ka-sf-hc-nowrap">· {age(row.createdAt, now)}</span>
+                  </p>
+                </div>
+                <div>
+                  <p>{mismatchTaken(row)}</p>
+                  <p className="ka-sf-cap">{mismatchNext(row)}</p>
+                </div>
+                {refundButton(row, true)}
+              </li>
+            ))}
           </ul>
         </>
       )}
 
+      {refunding && (
+        <MismatchRefundDialog
+          row={refunding}
+          phone={phone}
+          onClose={() => setRefunding(null)}
+          onRecorded={() => {
+            setNotice({ tone: 'success', text: `บันทึกการโอนคืนของ ${code(refunding)} แล้ว` });
+            setRefunding(null);
+            setReloads((count) => count + 1);
+            onChanged?.();
+          }}
+          onStale={() => setReloads((count) => count + 1)}
+        />
+      )}
       <Modal
         isOpen={current !== null}
         onClose={dismiss}

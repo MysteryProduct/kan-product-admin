@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import axiosInstance from '@/lib/axios';
 import { pickDefined } from '@/lib/pick-defined';
 import { storeOrderListParams } from '@/lib/store-order-list';
@@ -21,6 +22,7 @@ import {
   StoreOrderListFilters,
   StoreOrderWithParcels,
   StoreTaxInvoiceRequestList,
+  StoreAmountMismatch,
   StoreHeldCardRequest,
   CloseHeldCardRequestResult,
 } from '@/types/store-fulfillment';
@@ -84,6 +86,28 @@ class StoreFulfillmentModel {
       pickDefined({ reason }, CLOSE_CARD_REQUEST_FIELDS),
     );
     return response.data;
+  }
+
+  // TASK-0492: payments of another amount still to go back, oldest first. An API before it has no such list.
+  async listAmountMismatches(): Promise<StoreAmountMismatch[]> {
+    try {
+      const response = await axiosInstance.get<StoreAmountMismatch[]>('/fulfillment/amount-mismatches');
+      return response.data;
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) return [];
+      throw error;
+    }
+  }
+
+  // TASK-0492: a PromptPay one staff transferred back. The API checks the amount with Omise first.
+  async recordMismatchRefund(
+    attemptId: string,
+    dto: { reference: string; amount: number; transferred_at: string },
+  ): Promise<void> {
+    await axiosInstance.post(
+      `/fulfillment/amount-mismatches/${attemptId}/refund`,
+      pickDefined(dto, MANUAL_REFUND_FIELDS),
+    );
   }
 
   // TASK-0088: find an order by phone, name, member email, sale order code or

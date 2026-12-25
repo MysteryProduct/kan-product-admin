@@ -176,6 +176,8 @@ const CASES = [
   ['store-fulfillment', 'fulfillment void parcel', m => m('store-fulfillment').voidParcel('P1', 'บันทึกผิด')],
   // TASK-0436: staff close a held shipping card request with a reason.
   ['store-fulfillment', 'fulfillment close held card request', m => m('store-fulfillment').closeHeldCardRequest('11111111-1111-4111-8111-111111111111', 'ตรวจใน Omise แล้ว ไม่พบการตัดเงิน')],
+  // TASK-0492: staff record a PromptPay payment of another amount they transferred back.
+  ['store-fulfillment', 'fulfillment record mismatch refund', m => m('store-fulfillment').recordMismatchRefund('11111111-1111-4111-8111-111111111111', { reference: 'TR1', amount: 500, transferred_at: '2026-12-24T00:00:00.000Z', attemptId: 'x' })],
   ['employee-license', 'employee license create', m => m('employee-license').createLicense('Manager')],
   ['employee-license', 'employee license save permissions', m => m('employee-license').savePermissions('0199-id', { permissions: [{ menu_id: 'm1', permission_view: true }] })],
   ['employee-license', 'employee license rename', m => m('employee-license').renameLicense('0199-id', 'Manager')],

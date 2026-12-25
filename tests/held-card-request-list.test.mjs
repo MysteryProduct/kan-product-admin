@@ -18,6 +18,7 @@ const list = sourceLoader({
   '@/lib/date-format': { formatThaiDateTime: (value) => value },
   '@/models/store-fulfillment': class {},
   './sf-icon': 'svg',
+  './mismatch-refund-dialog': 'dialog',
 })('src/app/admin/store-fulfillment/components/held-card-request-list.tsx');
 
 const shippingFields = {
@@ -86,4 +87,13 @@ test('TASK-0489: closing never promises a card payment, and an order still waiti
     assert.match(say(orderRow), /กันสินค้าใหม่ได้/);
     for (const row of [shipping, waiting, orderRow]) assert.doesNotMatch(say(row), /ด้วยบัตรใหม่/);
   }
+});
+
+test('TASK-0492: a payment of another amount says what was taken and how the row closes, by its method', () => {
+  const row = { method: 'promptpay', chargedAmount: 500 };
+  assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿500.00');
+  assert.match(list.mismatchNext(row), /โอนคืนลูกค้า แล้วบันทึกที่นี่/);
+  const card = { method: 'card', chargedAmount: null };
+  assert.equal(list.mismatchTaken(card), 'จ่ายด้วยบัตร ยอดอื่น');
+  assert.match(list.mismatchNext(card), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
 });

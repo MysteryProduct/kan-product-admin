@@ -277,6 +277,27 @@ export interface StoreHeldCardRequest {
   providerChargeId: string | null;
 }
 
+/**
+ * TASK-0492: a payment that took another amount than was owed and is not known to be back with the customer. The
+ * customer cannot pay again until it is: a card one closes by itself once refunded in full in Omise, a PromptPay one
+ * once staff record the transfer.
+ */
+export interface StoreAmountMismatch {
+  attemptId: string;
+  storeOrderId: string;
+  saleOrderCode: string | null;
+  scope: 'order' | 'shipping';
+  orderStatus: 'awaiting_payment' | 'paid' | 'expired' | 'awaiting_review' | 'cancelled';
+  method: 'promptpay' | 'card';
+  /** What was owed, in baht. */
+  amount: number;
+  /** What was taken, in baht; null when the system does not know it. */
+  chargedAmount: number | null;
+  chargeId: string;
+  createdAt: string;
+  checkedAt: string | null;
+}
+
 /** `linked`: the fresh search found the charge, so it was settled instead of closed. */
 export interface CloseHeldCardRequestResult {
   outcome: 'closed' | 'linked';
