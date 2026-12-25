@@ -5,27 +5,33 @@ import Image from 'next/image';
 import axios from 'axios';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAttempt, type AskDevice } from '@/hooks/useAttempt';
+import { canUsePasskeys, NoPasskeyError, provePasskey } from '@/lib/passkey';
 import { publicEmployee, session as pageSession, storeEmployee } from '@/lib/auth-storage';
 import AuthModel from '@/models/auth-model';
 import type { FormError } from '@/components/second-factor/CodeField';
 import type { AuthenticatorSetup, AuthResponse } from '@/types/auth';
 import type { UserType } from '@/types/user';
-import { CodeStep, RecoveryStep, ScanStep } from './login-steps';
+import { CodeStep, PasskeyStep, RecoveryStep, ScanStep } from './login-steps';
 
 type Step =
   | { name: 'password' }
-  | { name: 'verify'; stepToken: string }
+  /** `instead`: a recovery code in place of the passkey. */
+  | { name: 'verify' | 'passkey' | 'instead'; stepToken: string }
   | { name: 'scan' | 'enter'; stepToken: string; setup: AuthenticatorSetup }
   | { name: 'recovery'; session: AuthResponse; codes: string[] };
 
 const TITLES: Record<Step['name'], string> = {
   password: 'เข้าสู่ระบบ',
   verify: 'ยืนยันตัวตน',
+  passkey: 'ยืนยันตัวตน',
+  instead: 'ยืนยันตัวตน',
   scan: 'สแกนด้วยแอปยืนยันตัวตน',
   enter: 'กรอกรหัสจากแอป',
   recovery: 'เก็บรหัสสำรอง',
 };
 const LEADS: Partial<Record<Step['name'], string[]>> = {
+  passkey: ['ใช้ลายนิ้วมือ ใบหน้า หรือ PIN ของเครื่อง'],
   scan: ['เช่น Google Authenticator'],
   enter: ['รหัสเปลี่ยนทุก 30 วินาที'],
   recovery: ['ใช้แทนแอปเมื่อโทรศัพท์หาย รหัสละครั้ง', 'รหัสชุดนี้จะไม่แสดงอีก'],
@@ -53,8 +59,7 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
   const [password, setPassword] = useState('');
   const [step, setStep] = useState<Step>({ name: 'password' });
   const [error, setError] = useState<FormError | null>(null);
-  const [pending, setPending] = useState(false);
-  const busy = useRef(false);
+  const { pending, asking, run: attempt, leave } = useAttempt();
   const entered = useRef(false);
   const passwordInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -79,49 +84,63 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
   }, [step.name]);
 
   /** One request at a time; a refusal shows in the step that sent it. */
-  const run = async (action: () => Promise<void>) => {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      await action();
-    } catch (failure) {
-      if (step.name !== 'password' && mustStartAgain(failure)) setStep({ name: 'password' });
-      setError({ text: failure instanceof Error ? failure.message : 'เข้าสู่ระบบไม่สำเร็จ' });
-    } finally {
-      // Signed in: the form stays on screen until the next page draws, and must not send again.
-      if (!entered.current) {
-        busy.current = false;
-        setPending(false);
-      }
-    }
-  };
+  const run = (action: (ask: AskDevice) => Promise<'stay' | void>) =>
+    attempt(
+      (ask) => {
+        setError(null);
+        return action(ask);
+      },
+      (failure) => {
+        if (mustStartAgain(failure)) setStep({ name: 'password' });
+        setError({
+          text: failure instanceof Error ? failure.message : 'เข้าสู่ระบบไม่สำเร็จ',
+          warning: failure instanceof NoPasskeyError,
+        });
+      },
+    );
 
-  const enter = (session: AuthResponse) => {
-    if (entered.current) return;
+  /** The form stays shut on screen until the next page draws, and must not send again. */
+  const enter = (session: AuthResponse): 'stay' => {
+    if (entered.current) return 'stay';
     openSession(session);
     entered.current = true;
     if (session.recovery_codes_left !== undefined) {
       toast({ message: `เหลือรหัสสำรอง ${session.recovery_codes_left} รหัส`, tone: 'info' });
     }
     onEntered?.();
+    return 'stay';
   };
 
-  const submitPassword = (event: React.FormEvent) => {
+  const askPasskey = (stepToken: string) =>
+    run(async (ask) => {
+      const passkey = await ask(() => authModel.askForPasskey(stepToken), provePasskey);
+      return enter(await authModel.verifyPasskey(stepToken, passkey));
+    });
+
+  const submitPassword = async (event: React.FormEvent) => {
     event.preventDefault();
-    void run(async () => {
-      const { next_step, step_token: stepToken } = await authModel.getLogin({ username, password });
+    const device: { stepToken?: string } = {};
+    const done = await run(async () => {
+      const { next_step, step_token: stepToken, has_passkey } = await authModel.getLogin({ username, password });
       const setup = next_step === 'enroll' ? await authModel.startEnrollment(stepToken) : null;
       setPassword('');
-      setStep(setup ? { name: 'scan', stepToken, setup } : { name: 'verify', stepToken });
+      if (setup) setStep({ name: 'scan', stepToken, setup });
+      else if (!has_passkey) setStep({ name: 'verify', stepToken });
+      else if (canUsePasskeys()) {
+        setStep({ name: 'passkey', stepToken });
+        device.stepToken = stepToken;
+      } else setStep({ name: 'instead', stepToken });
     });
+    // The device's window opens by itself: the button is there for a second try.
+    if (done && device.stepToken) void askPasskey(device.stepToken);
   };
 
-  const back = () => {
+  const goTo = (next: Step) => {
+    leave();
     setError(null);
-    setStep({ name: 'password' });
+    setStep(next);
   };
+  const back = () => goTo({ name: 'password' });
 
   const fullName =
     [returning?.employee_firstname, returning?.employee_lastname].filter(Boolean).join(' ') || username;
@@ -155,13 +174,14 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
         <p id="login-lead" className="ka-login__lead">งานที่ค้างไว้ยังอยู่ เข้าสู่ระบบเพื่อทำต่อ</p>
       )}
       {LEADS[step.name] && (
-        <p className="ka-login__lead">
-          {LEADS[step.name]?.map((line) => <span key={line} className="block">{line}</span>)}
+        // Read out when it changes: the device's window is about to take the focus.
+        <p className="ka-login__lead" aria-live={step.name === 'passkey' ? 'polite' : undefined}>
+          {(asking ? ['ทำต่อในหน้าต่างของเครื่อง'] : LEADS[step.name])?.map((line) => <span key={line} className="block">{line}</span>)}
         </p>
       )}
 
       {step.name === 'password' && (
-        <form onSubmit={submitPassword} className="ka-login__form">
+        <form onSubmit={(event) => void submitPassword(event)} className="ka-login__form">
           {error && (
             <div id="login-error" role="alert" className="ka-banner ka-banner--danger">
               <span className="whitespace-pre-line">{error.text}</span>
@@ -204,6 +224,34 @@ export default function SignInCard({ returning, onEntered, onLeave }: SignInCard
         <CodeStep
           {...codeStep}
           recovery
+          backLabel="กลับ"
+          onBack={back}
+          onSubmit={(code) => void run(async () => enter(await authModel.verifySecondStep(step.stepToken, code)))}
+        />
+      )}
+
+      {step.name === 'passkey' && (
+        <PasskeyStep
+          error={error}
+          asking={asking}
+          pending={pending}
+          onAsk={() => void askPasskey(step.stepToken)}
+          onRecovery={() => goTo({ ...step, name: 'instead' })}
+          onBack={back}
+        />
+      )}
+
+      {step.name === 'instead' && (
+        <CodeStep
+          {...codeStep}
+          passkey={{
+            onUse: canUsePasskeys()
+              ? () => {
+                  goTo({ ...step, name: 'passkey' });
+                  void askPasskey(step.stepToken);
+                }
+              : undefined,
+          }}
           backLabel="กลับ"
           onBack={back}
           onSubmit={(code) => void run(async () => enter(await authModel.verifySecondStep(step.stepToken, code)))}

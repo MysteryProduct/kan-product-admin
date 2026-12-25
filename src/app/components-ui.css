@@ -702,6 +702,7 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-login__form .ka-input { height: 48px; font-size: 16px; }
 .ka-login__form > .ka-btn { width: 100%; min-height: 48px; font-size: 16px; }
 .ka-login__form > .ka-btn--primary { font-weight: 600; }
+.ka-login__form > .ka-btn svg { width: 20px; height: 20px; }
 .ka-login__links { display: flex; justify-content: center; gap: 4px; margin: -8px 0 -12px; }
 .ka-login__form .ka-2fa__qr { width: 240px; }
 /* The cover over a page whose session ran out: the same look, in the browser's top layer. */
@@ -747,11 +748,18 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
 .ka-2fa__kept:has(:checked) { border-color: var(--action); background: var(--brand-soft); }
 
 .ka-2fa__dialog { display: grid; gap: 20px; outline: none; }
+.ka-2fa__dialog > .ka-2fa__switch { justify-self: start; min-height: 24px; }
+.ka-2fa__window .ka-modal__desc { white-space: pre-line; }
+.ka-2fa__group { display: grid; gap: 12px; }
+.ka-2fa__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.ka-2fa__head h3 { font: 600 17px/26px var(--ka-font); color: var(--ink); }
+.ka-2fa__note { font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
 .ka-2fa__rows { border: 1px solid var(--border); border-radius: var(--radius-card); }
 .ka-2fa__row { display: flex; align-items: center; gap: 12px; padding: 16px; }
 .ka-2fa__row + .ka-2fa__row { border-top: 1px solid var(--border); }
 .ka-2fa__row > div { flex: 1; min-width: 0; }
-.ka-2fa__row strong { display: block; font: 600 16px/24px var(--ka-font); color: var(--ink); }
+.ka-2fa__row > svg { flex: none; width: 24px; height: 24px; color: var(--ink-muted); }
+.ka-2fa__row strong { display: block; overflow-wrap: anywhere; font: 600 16px/24px var(--ka-font); color: var(--ink); }
 .ka-2fa__row p { font: 400 14px/22px var(--ka-font); color: var(--ink-muted); }
 .ka-2fa__row p[data-low] { color: var(--danger); font-weight: 600; }
 
@@ -768,6 +776,6 @@ ul.ka-kv { margin: 0; padding: 0; list-style: none; }
   .ka-2fa__code { gap: 6px; }
   .ka-login .ka-2fa__code span { height: 60px; font-size: 26px; }
   .ka-2fa__codes li { padding: 10px 12px; font-size: 16px; }
-  .ka-2fa__switch { min-height: 44px; }
+  .ka-2fa__switch, .ka-2fa__dialog > .ka-2fa__switch { min-height: 44px; }
 }
 }

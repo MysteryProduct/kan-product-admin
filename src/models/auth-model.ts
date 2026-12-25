@@ -1,3 +1,9 @@
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
+} from '@simplewebauthn/browser';
 import axiosInstance from '@/lib/axios';
 import type {
   AuthenticatorSetup,
@@ -13,6 +19,12 @@ interface LoginDto {
   password: string;
 }
 
+/** Only what the API takes, whatever else the caller's object holds. */
+const proofBody = (proof: OwnerProof) =>
+  'passkey' in proof
+    ? { password: proof.password, passkey: proof.passkey }
+    : { password: proof.password, code: proof.code };
+
 export default class AuthModel {
   async getLogin(loginDto: LoginDto): Promise<LoginStep> {
     const response = await axiosInstance.post<LoginStep>(
@@ -22,7 +34,7 @@ export default class AuthModel {
     return response.data;
   }
 
-  // The second step of signing in. `step_token` works for these three routes only.
+  // The second step of signing in. `step_token` works for the routes under employee-login only.
   async verifySecondStep(
     step_token: string,
     code: string,
@@ -30,6 +42,28 @@ export default class AuthModel {
     const response = await axiosInstance.post<AuthResponse>(
       '/auth/employee-login/verify',
       { step_token, code },
+    );
+    return response.data;
+  }
+
+  async askForPasskey(
+    step_token: string,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const response =
+      await axiosInstance.post<PublicKeyCredentialRequestOptionsJSON>(
+        '/auth/employee-login/passkey/options',
+        { step_token },
+      );
+    return response.data;
+  }
+
+  async verifyPasskey(
+    step_token: string,
+    passkey: AuthenticationResponseJSON,
+  ): Promise<AuthResponse> {
+    const response = await axiosInstance.post<AuthResponse>(
+      '/auth/employee-login/passkey',
+      { step_token, passkey },
     );
     return response.data;
   }
@@ -72,14 +106,52 @@ export default class AuthModel {
     return response.data;
   }
 
+  // The question whose answer stands in for the code in an OwnerProof.
+  async askToConfirm(): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const response =
+      await axiosInstance.post<PublicKeyCredentialRequestOptionsJSON>(
+        '/auth/second-factor/confirm/options',
+      );
+    return response.data;
+  }
+
+  async startPasskey(
+    proof: OwnerProof,
+  ): Promise<PublicKeyCredentialCreationOptionsJSON> {
+    const response =
+      await axiosInstance.post<PublicKeyCredentialCreationOptionsJSON>(
+        '/auth/second-factor/passkeys/options',
+        proofBody(proof),
+      );
+    return response.data;
+  }
+
+  async addPasskey(
+    name: string,
+    passkey: RegistrationResponseJSON,
+  ): Promise<SecondFactorStatus> {
+    const response = await axiosInstance.post<SecondFactorStatus>(
+      '/auth/second-factor/passkeys',
+      { name, passkey },
+    );
+    return response.data;
+  }
+
+  // Ends every other session, so the answer sets a new cookie like changePassword.
+  async removePasskey(passkey_id: string, proof: OwnerProof): Promise<void> {
+    await axiosInstance.post(
+      `/auth/second-factor/passkeys/${passkey_id}/remove`,
+      proofBody(proof),
+    );
+  }
+
   // The old app works until the new one is confirmed.
-  async startAuthenticatorChange({
-    password,
-    code,
-  }: OwnerProof): Promise<AuthenticatorSetup> {
+  async startAuthenticatorChange(
+    proof: OwnerProof,
+  ): Promise<AuthenticatorSetup> {
     const response = await axiosInstance.post<AuthenticatorSetup>(
       '/auth/second-factor/change',
-      { password, code },
+      proofBody(proof),
     );
     return response.data;
   }
@@ -89,17 +161,17 @@ export default class AuthModel {
     await axiosInstance.post('/auth/second-factor/change/confirm', { code });
   }
 
-  async renewRecoveryCodes({ password, code }: OwnerProof): Promise<string[]> {
+  async renewRecoveryCodes(proof: OwnerProof): Promise<string[]> {
     const response = await axiosInstance.post<{ recovery_codes: string[] }>(
       '/auth/second-factor/recovery-codes',
-      { password, code },
+      proofBody(proof),
     );
     return response.data.recovery_codes;
   }
 
   // Ends every session, this one included; the next sign-in sets the app up again.
-  async clearSecondFactor({ password, code }: OwnerProof): Promise<void> {
-    await axiosInstance.post('/auth/second-factor/disable', { password, code });
+  async clearSecondFactor(proof: OwnerProof): Promise<void> {
+    await axiosInstance.post('/auth/second-factor/disable', proofBody(proof));
   }
 
   // Works on a session that has already run out: there is still a cookie to clear.

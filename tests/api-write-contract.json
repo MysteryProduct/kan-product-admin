@@ -99,6 +99,13 @@
     "code": "string",
     "step_token": "string"
   },
+  "POST /auth/employee-login/passkey": {
+    "passkey": "object",
+    "step_token": "string"
+  },
+  "POST /auth/employee-login/passkey/options": {
+    "step_token": "string"
+  },
   "POST /auth/employee-login/verify": {
     "code": "string",
     "step_token": "string"
@@ -109,6 +116,7 @@
   },
   "POST /auth/second-factor/change": {
     "code": "string",
+    "passkey": "object",
     "password": "string"
   },
   "POST /auth/second-factor/change/confirm": {
@@ -116,10 +124,26 @@
   },
   "POST /auth/second-factor/disable": {
     "code": "string",
+    "passkey": "object",
+    "password": "string"
+  },
+  "POST /auth/second-factor/passkeys": {
+    "name": "string",
+    "passkey": "object"
+  },
+  "POST /auth/second-factor/passkeys/:id/remove": {
+    "code": "string",
+    "passkey": "object",
+    "password": "string"
+  },
+  "POST /auth/second-factor/passkeys/options": {
+    "code": "string",
+    "passkey": "object",
     "password": "string"
   },
   "POST /auth/second-factor/recovery-codes": {
     "code": "string",
+    "passkey": "object",
     "password": "string"
   },
   "POST /category": {

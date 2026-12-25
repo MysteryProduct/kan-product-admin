@@ -27,6 +27,8 @@ const EVENT_LABELS: Record<AccessLogType, Record<string, string>> = {
     second_factor_changed: 'เปลี่ยนเครื่องยืนยันตัวตน',
     second_factor_disabled: 'ล้างการยืนยันตัวตนสองขั้น',
     recovery_codes_renewed: 'สร้างรหัสสำรองใหม่',
+    passkey_added: 'เพิ่ม passkey',
+    passkey_removed: 'ลบ passkey',
   },
 };
 
@@ -83,6 +85,9 @@ export function describeAccessLog(
       // The command has nobody signed in, so the log names the account itself.
       case 'employee:second_factor_reset':
         return entry.next_value?.via === 'server_command' ? ['ทำด้วยคำสั่งบนเซิร์ฟเวอร์'] : [];
+      case 'employee:passkey_added':
+      case 'employee:passkey_removed':
+        return [text(entry.next_value?.name) ?? '-'];
       case 'employee:customer_records_read':
         return [`${entry.next_value?.count ?? '-'} รายการขึ้นไปในวันเดียว`];
       default:

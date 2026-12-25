@@ -7,6 +7,8 @@ export type CodeKind = 'app' | 'recovery';
 /** A new object for every refusal, so the same text twice still brings the focus back. */
 export interface FormError {
   text: string;
+  /** Nothing went wrong: the employee closed the device's window, or it closed by itself. */
+  warning?: boolean;
 }
 
 const DIGITS = 6;

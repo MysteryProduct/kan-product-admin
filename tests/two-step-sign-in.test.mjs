@@ -8,7 +8,7 @@ import sourceLoader from './load-source.mjs';
 const jsx = (type, props, key) => ({ type, key, props: props ?? {} });
 const refused = (status, message) => Object.assign(new Error(message), { isAxiosError: true, response: { status } });
 
-function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks = {}, globals = {} } = {}) {
+function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks = {}, globals = {}, device = {} } = {}) {
   const state = [], ran = [], toasts = [], pushed = [];
   let at = 0, effectAt = 0;
   const react = {
@@ -43,7 +43,13 @@ function mount(file, { api = {}, auth = {}, props = {}, pick = 'default', mocks 
     '@/components/LoadErrorBanner': named('Banner', { loadErrorText: (what, error) => error.message }),
     '@/components/second-factor/AuthenticatorKey': named('AuthenticatorKey'),
     '@/components/second-factor/RecoveryCodes': named('RecoveryCodes'),
-    './login-steps': { CodeStep: 'CodeStep', ScanStep: 'ScanStep', RecoveryStep: 'RecoveryStep' },
+    '@simplewebauthn/browser': {
+      browserSupportsWebAuthn: () => true,
+      WebAuthnAbortService: { cancelCeremony() {} },
+      WebAuthnError: class extends Error {},
+      ...device,
+    },
+    './login-steps': { CodeStep: 'CodeStep', PasskeyStep: 'PasskeyStep', ScanStep: 'ScanStep', RecoveryStep: 'RecoveryStep' },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { employee_username: 'worker' }, ...auth }) },
     '@/models/auth-model': named(class { constructor() { Object.assign(this, api); } }),
     ...mocks,
@@ -131,7 +137,7 @@ test('a wrong code keeps the step; a step that ran out goes back to the password
 });
 
 const DIALOG = 'src/components/layout/SecondFactorModal.tsx';
-const status = { enabled_at: '2026-12-23T03:00:00Z', recovery_codes_left: 8 };
+const status = { enabled_at: '2026-12-23T03:00:00Z', recovery_codes_left: 8, passkeys: [] };
 const press = (node, label) => find(node, (item) => item.type === 'button' && text(item) === label)[0].props.onClick();
 const within = (page) => [page.one('Modal').children, page.one('Modal').footer];
 const field = (page) => find(within(page), (node) => typeof node.type === 'function' && 'kind' in node.props)[0].props;
@@ -606,4 +612,232 @@ test('TASK-0467: the cover opens over the page, keeps Escape, Tab and presses fr
   assert.equal(shown, 2);
   end();
   assert.deepEqual([cover.open, Object.keys(heard.window), Object.keys(heard.cover)], [false, [], []]);
+});
+
+// ---- TASK-0488: passkeys. The library's calls are the device; what it answers is checked by the API. ----
+
+const cancelled = () => Object.assign(new Error('NotAllowed'), { name: 'NotAllowedError' });
+const withPasskey = { getLogin: async () => ({ next_step: 'verify', has_passkey: true, step_token: 'step' }) };
+
+test('TASK-0488: after the password the device is asked by itself, and its answer opens the session', async () => {
+  const sent = [], opened = [];
+  const page = mount(CARD, {
+    api: {
+      ...withPasskey,
+      askForPasskey: async (token) => ({ challenge: token }),
+      verifyPasskey: async (token, passkey) => { sent.push([token, passkey]); return { data: WORKER }; },
+    },
+    auth: { openSession: (session) => opened.push(session) },
+    device: { startAuthentication: async ({ optionsJSON }) => `signed ${optionsJSON.challenge}` },
+  });
+  await signIn(page);
+  assert.deepEqual(sent, [['step', 'signed step']]);
+  assert.equal(opened.length, 1);
+  // Nothing more is sent while the next page is on its way.
+  page.one('PasskeyStep').onAsk();
+  await settle();
+  assert.equal(sent.length, 1);
+});
+
+test('TASK-0488: a closed device window is a warning and can be tried again; a refusal by the API is an error', async () => {
+  let answer = async () => { throw cancelled(); };
+  const page = mount(CARD, {
+    api: {
+      ...withPasskey,
+      askForPasskey: async () => ({}),
+      verifyPasskey: async () => { throw refused(400, 'ยืนยันด้วย passkey ไม่สำเร็จ กรุณาลองใหม่'); },
+    },
+    device: { startAuthentication: () => answer() },
+  });
+  await signIn(page);
+  assert.deepEqual({ ...page.one('PasskeyStep').error }, { text: 'ยังไม่ได้ยืนยัน ลองใหม่ หรือใช้รหัสสำรอง', warning: true });
+  answer = async () => 'signed';
+  page.one('PasskeyStep').onAsk();
+  await settle();
+  assert.deepEqual({ ...page.one('PasskeyStep').error }, { text: 'ยืนยันด้วย passkey ไม่สำเร็จ กรุณาลองใหม่', warning: false });
+});
+
+test('TASK-0488: leaving while the device waits closes its window, and a late answer signs nobody in', async () => {
+  let late, closed = 0, sent = 0;
+  const page = mount(CARD, {
+    api: { ...withPasskey, askForPasskey: async () => ({}), verifyPasskey: async () => { sent++; }, verifySecondStep: async () => ({}) },
+    auth: { openSession() {} },
+    device: {
+      startAuthentication: () => new Promise((done) => { late = done; }),
+      WebAuthnAbortService: { cancelCeremony: () => { closed++; } },
+    },
+  });
+  await signIn(page);
+  assert.deepEqual([page.one('PasskeyStep').asking, page.one('PasskeyStep').pending], [true, true]);
+  page.one('PasskeyStep').onRecovery();
+  assert.equal(closed, 1);
+  late('signed');
+  await settle();
+  assert.equal(sent, 0);
+  assert.deepEqual([page.one('CodeStep').pending, page.one('CodeStep').error, page.one('CodeStep').recovery], [false, null, undefined]);
+  assert.equal(typeof page.one('CodeStep').passkey.onUse, 'function');
+});
+
+test('TASK-0488: leaving before the question arrives never opens the device window', async () => {
+  let question, opened = 0;
+  const page = mount(CARD, {
+    api: { ...withPasskey, askForPasskey: () => new Promise((done) => { question = done; }) },
+    device: { startAuthentication: async () => { opened++; } },
+  });
+  await signIn(page);
+  page.one('PasskeyStep').onBack();
+  question({});
+  await settle();
+  assert.equal(opened, 0);
+  assert.equal(title(page), 'เข้าสู่ระบบ');
+  assert.equal(find(page.draw(), (node) => node.props.role === 'alert').length, 0);
+});
+
+test('TASK-0488: a browser without passkeys goes straight to a recovery code, never to an app code', async () => {
+  const page = mount(CARD, { api: withPasskey, device: { browserSupportsWebAuthn: () => false } });
+  await signIn(page);
+  assert.equal(page.one('CodeStep').passkey.onUse, undefined);
+
+  const step = mount(STEPS, { pick: 'CodeStep', props: { passkey: {}, onSubmit() {}, onError() {} } });
+  assert.match(text(step.draw()), /เบราว์เซอร์นี้ใช้ passkey ไม่ได้/);
+  assert.equal(find(step.draw(), (node) => typeof node.type === 'function' && 'kind' in node.props)[0].props.kind, 'recovery');
+  assert.equal(find(step.draw(), (node) => node.type === 'button' && /แอป|passkey/.test(text(node))).length, 0);
+});
+
+const NOTEBOOK = { passkey_id: 'p1', passkey_name: 'โน้ตบุ๊ก', synced: false, created_at: '2026-12-25T03:00:00Z', last_used_at: null };
+const owner = { ...status, passkeys: [NOTEBOOK] };
+const banner = (page) => find(within(page), (node) => /ka-banner/.test(node.props.className ?? ''))[0];
+const password = (page) => find(within(page), (node) => node.props.type === 'password')[0].props;
+const windows = { navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)', maxTouchPoints: 0 } };
+
+test('TASK-0488: the first passkey needs the password and a code, then a name', async () => {
+  const sent = [];
+  let make = async () => { throw cancelled(); };
+  const page = mount(DIALOG, {
+    globals: windows,
+    api: {
+      getSecondFactor: async () => status,
+      startPasskey: async (proof) => { sent.push({ ...proof }); return { challenge: 'c' }; },
+      addPasskey: async (name, passkey) => { sent.push([name, passkey]); return { ...status, passkeys: [NOTEBOOK] }; },
+    },
+    device: { startRegistration: ({ optionsJSON }) => make(optionsJSON) },
+  });
+  await identify(page, 'เพิ่ม');
+  assert.deepEqual(sent, [{ password: 'pw', code: '123456' }]);
+  const name = () => find(within(page), (node) => node.props.id === 'passkey_name')[0].props;
+  assert.equal(name().value, 'คอมพิวเตอร์ Windows');
+  name().onChange(typed('  '));
+  await submit(page);
+  assert.match(text(within(page)), /กรุณาตั้งชื่อ/);
+  assert.equal(banner(page), undefined, 'the device is not asked for a passkey without a name');
+  name().onChange(typed(' โน้ตบุ๊ก '));
+  await submit(page);
+  // Cancelled: nothing was sent, and the same question can be answered again.
+  assert.match(banner(page).props.className, /warning/);
+  make = async ({ challenge }) => `made for ${challenge}`;
+  await submit(page);
+  assert.deepEqual(sent[1], ['โน้ตบุ๊ก', 'made for c']);
+  assert.equal(text(banner(page)), 'เพิ่ม passkey แล้ว');
+  assert.match(text(within(page)), /มีอันเดียว ควรเพิ่มอีกเครื่องไว้สำรอง/);
+});
+
+test('TASK-0488: a new passkey the API refused starts again with a new question', async () => {
+  const page = mount(DIALOG, {
+    globals: windows,
+    api: {
+      getSecondFactor: async () => status,
+      startPasskey: async () => ({}),
+      addPasskey: async () => { throw refused(400, 'ยืนยันด้วย passkey ไม่สำเร็จ กรุณาลองใหม่'); },
+    },
+    device: { startRegistration: async () => 'made' },
+  });
+  await identify(page, 'เพิ่ม');
+  await submit(page);
+  assert.equal(page.one('Modal').title, 'เพิ่ม passkey');
+  assert.equal(text(banner(page)), 'ยืนยันด้วย passkey ไม่สำเร็จ กรุณาลองใหม่');
+});
+
+test('TASK-0488: with a passkey every change is confirmed by the device or a recovery code, never the app', async () => {
+  const proofs = [], removed = [];
+  let left = [NOTEBOOK];
+  const page = mount(DIALOG, {
+    api: {
+      getSecondFactor: async () => ({ ...status, passkeys: left }),
+      askToConfirm: async () => ({ challenge: 'c' }),
+      renewRecoveryCodes: async (proof) => { proofs.push({ ...proof }); throw refused(400, 'รหัสผ่านหรือรหัสยืนยันไม่ถูกต้อง'); },
+    },
+    auth: { removePasskey: async (id, proof) => { removed.push([id, { ...proof }]); left = []; } },
+    device: { startAuthentication: async () => 'signed' },
+  });
+  await settle();
+  press(within(page), 'สร้างชุดใหม่');
+  await submit(page);
+  // No password: the device is not asked for nothing.
+  assert.deepEqual(proofs, []);
+  password(page).onChange(typed('pw'));
+  await submit(page);
+  assert.deepEqual(proofs, [{ password: 'pw', passkey: 'signed' }]);
+  assert.match(banner(page).props.className, /danger/);
+  press(within(page), 'ใช้รหัสสำรอง');
+  assert.equal(field(page).kind, 'recovery');
+  assert.equal(field(page).autoFocus, true, 'the pressed button is gone, so the code field takes the focus');
+  assert.equal(text(field(page).action), 'ใช้ passkey');
+  let focused = 0;
+  password(page).ref.current = { focus: () => { focused++; } };
+  field(page).action.props.onClick();
+  assert.equal(focused, 1, 'on the way back the password takes it');
+  press(within(page), 'ยกเลิก');
+  await settle();
+
+  press(within(page), 'ลบ');
+  assert.equal(page.one('Modal').description, 'เครื่องอื่นจะออกจากระบบ\nครั้งหน้าเข้าสู่ระบบด้วยรหัสจากแอป');
+  password(page).onChange(typed('pw'));
+  await submit(page);
+  await settle();
+  assert.deepEqual(removed, [['p1', { password: 'pw', passkey: 'signed' }]]);
+  assert.equal(text(banner(page)), 'ลบ passkey แล้ว');
+  press(within(page), 'เปลี่ยนเครื่อง');
+  assert.equal(field(page).kind, 'app');
+});
+
+test('TASK-0488: the dialog can be closed while the device waits, and not once the answer is on its way', async () => {
+  let signed, closed = 0;
+  const page = mount(DIALOG, {
+    api: { getSecondFactor: async () => owner, askToConfirm: async () => ({}), clearSecondFactor: () => new Promise(() => {}) },
+    props: { onClose: () => { closed++; } },
+    device: { startAuthentication: () => new Promise((done) => { signed = done; }) },
+  });
+  await settle();
+  press(within(page), 'ล้าง');
+  password(page).onChange(typed('pw'));
+  await submit(page);
+  assert.equal(page.one('Modal').closeOnEscape, true);
+  page.one('Modal').onClose();
+  assert.equal(closed, 1);
+  signed('signed');
+  await settle();
+  page.one('Modal').onClose();
+  assert.deepEqual([closed, page.one('Modal').closeOnEscape], [1, false]);
+});
+
+test('TASK-0488: a browser without passkeys offers no new one and confirms with a recovery code', async () => {
+  const page = mount(DIALOG, { api: { getSecondFactor: async () => owner }, device: { browserSupportsWebAuthn: () => false } });
+  await settle();
+  assert.equal(find(within(page), (node) => node.type === 'button' && text(node) === 'เพิ่ม passkey').length, 0);
+  press(within(page), 'ลบ');
+  assert.equal(field(page).kind, 'recovery');
+  assert.ok(!field(page).action);
+});
+
+test('TASK-0488: a new passkey gets the name of its device', () => {
+  const { deviceName } = mount('src/lib/passkey.ts', { pick: 'canUsePasskeys' }).load('src/lib/passkey.ts');
+  const names = [
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', 5],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0],
+    ['Mozilla/5.0 (Linux; Android 16)', 5],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 0],
+  ].map(([userAgent, maxTouchPoints]) => deviceName({ userAgent, maxTouchPoints }));
+  assert.deepEqual(names, ['iPhone', 'iPad', 'Mac', 'โทรศัพท์ Android', 'คอมพิวเตอร์ Windows', 'คอมพิวเตอร์']);
 });
