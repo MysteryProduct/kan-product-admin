@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import AuthenticatorKey from '@/components/second-factor/AuthenticatorKey';
 import CodeField, { codeProblem, type CodeKind, type FormError } from '@/components/second-factor/CodeField';
+import PasskeyIcon from '@/components/second-factor/PasskeyIcon';
 import RecoveryCodes from '@/components/second-factor/RecoveryCodes';
 import type { AuthenticatorSetup } from '@/types/auth';
 
@@ -14,7 +15,45 @@ interface CodeStepProps {
   onBack: () => void;
 }
 
-/** One code and one button: with `recovery`, a code kept on paper may stand in for the app. */
+interface PasskeyStepProps {
+  error: FormError | null;
+  /** The device's own window is open. Nothing has been sent, so there is still a way out. */
+  asking: boolean;
+  pending: boolean;
+  onAsk: () => void;
+  onRecovery: () => void;
+  onBack: () => void;
+}
+
+/** The device proves who is there. Its window opens by itself; the button is for the next try. */
+export function PasskeyStep({ error, asking, pending, onAsk, onRecovery, onBack }: PasskeyStepProps) {
+  const sending = pending && !asking;
+  return (
+    <div className="ka-login__form">
+      {error && (
+        <p role="alert" className={`ka-banner ${error.warning ? 'ka-banner--warning' : 'ka-banner--danger'}`}>{error.text}</p>
+      )}
+      {/* Never disabled, which would drop the focus; a second press is ignored. */}
+      <button type="button" autoFocus aria-busy={pending} onClick={onAsk} className="ka-btn ka-btn--primary">
+        <PasskeyIcon />
+        ยืนยันด้วย passkey
+      </button>
+      <div className="ka-login__links">
+        <button type="button" disabled={sending} onClick={onRecovery} className="ka-btn ka-btn--ghost">
+          ใช้รหัสสำรอง
+        </button>
+        <button type="button" disabled={sending} onClick={onBack} className="ka-btn ka-btn--ghost">
+          กลับ
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One code and one button: with `recovery`, a code kept on paper may stand in for the app. With
+ * `passkey` it stands in for the passkey, and the app's codes do not count.
+ */
 export function CodeStep({
   error,
   pending,
@@ -23,8 +62,14 @@ export function CodeStep({
   onBack,
   backLabel,
   recovery = false,
-}: CodeStepProps & { backLabel: string; recovery?: boolean }) {
-  const [kind, setKind] = useState<CodeKind>('app');
+  passkey,
+}: CodeStepProps & {
+  backLabel: string;
+  recovery?: boolean;
+  /** `onUse` is missing where the browser has no passkeys. */
+  passkey?: { onUse?: () => void };
+}) {
+  const [kind, setKind] = useState<CodeKind>(passkey ? 'recovery' : 'app');
   const [code, setCode] = useState('');
 
   const submit = (event: FormEvent) => {
@@ -36,6 +81,9 @@ export function CodeStep({
 
   return (
     <form onSubmit={submit} noValidate className="ka-login__form">
+      {passkey && !passkey.onUse && (
+        <p className="ka-banner ka-banner--warning">เบราว์เซอร์นี้ใช้ passkey ไม่ได้ ใช้รหัสสำรองแทน</p>
+      )}
       <CodeField
         // A new field for the other kind of code, so the focus lands in it.
         key={kind}
@@ -50,6 +98,11 @@ export function CodeStep({
         ยืนยัน
       </button>
       <div className="ka-login__links">
+        {passkey?.onUse && (
+          <button type="button" disabled={pending} onClick={passkey.onUse} className="ka-btn ka-btn--ghost">
+            ใช้ passkey
+          </button>
+        )}
         {recovery && (
           <button
             type="button"

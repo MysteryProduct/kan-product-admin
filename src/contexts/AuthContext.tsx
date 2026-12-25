@@ -11,7 +11,7 @@ import React, {
 import { flushSync } from 'react-dom';
 import axios from 'axios';
 import AuthModel from '@/models/auth-model';
-import type { AuthResponse } from '@/types/auth';
+import type { AuthResponse, OwnerProof } from '@/types/auth';
 import type { UserType } from '@/types/user';
 import type { PermissionItem } from '@/types/permission';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -38,6 +38,7 @@ interface AuthContextType {
   openSession: (response: AuthResponse) => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   confirmAuthenticatorChange: (code: string) => Promise<void>;
+  removePasskey: (passkeyId: string, proof: OwnerProof) => Promise<void>;
   /** Ends the session at the API first; rejects, and stays signed in, when that fails. */
   logout: () => Promise<void>;
   /** For when the API has already ended it. */
@@ -235,6 +236,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const confirmAuthenticatorChange = (code: string) =>
     continueWithNewSession(() => authModel.confirmAuthenticatorChange(code));
 
+  const removePasskey = (passkeyId: string, proof: OwnerProof) =>
+    continueWithNewSession(() => authModel.removePasskey(passkeyId, proof));
+
   return (
     <AuthContext.Provider
       value={{
@@ -246,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         openSession,
         changePassword,
         confirmAuthenticatorChange,
+        removePasskey,
         logout,
         forgetSession,
         isExpired,

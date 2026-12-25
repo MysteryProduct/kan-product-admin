@@ -122,6 +122,12 @@ const CASES = [
   ['auth-model', 'confirm the other device', m => m('auth-model').confirmAuthenticatorChange('123456')],
   ['auth-model', 'renew the recovery codes', m => m('auth-model').renewRecoveryCodes({ password: 'pw', code: '123456' })],
   ['auth-model', 'clear the second step', m => m('auth-model').clearSecondFactor({ password: 'pw', code: '123456' })],
+  // TASK-0488: a passkey's answer takes the place of the code.
+  ['auth-model', 'ask for a passkey', m => m('auth-model').askForPasskey('step')],
+  ['auth-model', 'sign in with a passkey', m => m('auth-model').verifyPasskey('step', { id: 'x' })],
+  ['auth-model', 'start a new passkey', m => m('auth-model').startPasskey({ password: 'pw', code: '123456', extra: true })],
+  ['auth-model', 'add a passkey', m => m('auth-model').addPasskey('iPhone', { id: 'x' })],
+  ['auth-model', 'remove a passkey', m => m('auth-model').removePasskey('P1', { password: 'pw', passkey: { id: 'x' }, extra: true })],
   ['auth-model', 'change own password', m => m('auth-model').changePassword('old', 'new-password')],
   // TASK-0210: only the revision looked at (and the reason) is sent; the reviewer comes from the session.
   ['custom-review', 'custom review received', m => m('custom-review').received('R1', 1)],

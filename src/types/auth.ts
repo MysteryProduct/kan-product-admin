@@ -1,3 +1,4 @@
+import type { AuthenticationResponseJSON } from '@simplewebauthn/browser';
 import type { PermissionItem } from './permission';
 import type { UserType } from './user';
 
@@ -5,6 +6,8 @@ import type { UserType } from './user';
 export interface LoginStep {
   next_step: 'enroll' | 'verify';
   step_token: string;
+  /** The device proves who is there; the app's codes no longer count (TASK-0488). */
+  has_passkey?: boolean;
 }
 
 export interface AuthenticatorSetup {
@@ -12,17 +15,27 @@ export interface AuthenticatorSetup {
   otpauth_uri: string;
 }
 
+export interface Passkey {
+  passkey_id: string;
+  passkey_name: string;
+  /** Kept by the employee's Apple, Google or other account, so other devices of theirs have it too. */
+  synced: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+
 /** The signed-in employee's own second step. */
 export interface SecondFactorStatus {
   enabled_at: string;
   recovery_codes_left: number;
+  passkeys: Passkey[];
 }
 
 /** Every change to the second step asks who is there again. */
-export interface OwnerProof {
-  password: string;
-  code: string;
-}
+export type OwnerProof = { password: string } & (
+  | { code: string }
+  | { passkey: AuthenticationResponseJSON }
+);
 
 export interface AuthResponse {
   data: UserType;
