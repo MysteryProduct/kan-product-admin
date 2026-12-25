@@ -224,6 +224,8 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
     setCode('');
     setCodeError(null);
     setFormError(null);
+    // The pressed button goes away with its row; the code field takes the focus itself.
+    if (device) passwordInput.current?.focus();
   };
 
   const cancel = (label: string, onClick: () => void) => (
@@ -366,6 +368,7 @@ export default function SecondFactorModal({ onClose, onChanged, onCleared }: Sec
                 onChange={setCode}
                 error={codeError}
                 pending={pending}
+                autoFocus={!byDevice}
                 action={hasPasskey ? canUse && (
                   <button type="button" disabled={pending} className="ka-2fa__switch" onClick={() => switchTo(true)}>
                     ใช้ passkey

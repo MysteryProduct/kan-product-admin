@@ -780,6 +780,7 @@ test('TASK-0488: with a passkey every change is confirmed by the device or a rec
   assert.match(banner(page).props.className, /danger/);
   press(within(page), 'ใช้รหัสสำรอง');
   assert.equal(field(page).kind, 'recovery');
+  assert.equal(field(page).autoFocus, true, 'the pressed button is gone, so the code field takes the focus');
   assert.equal(text(field(page).action), 'ใช้ passkey');
   press(within(page), 'ยกเลิก');
   await settle();
