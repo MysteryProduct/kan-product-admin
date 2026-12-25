@@ -782,6 +782,10 @@ test('TASK-0488: with a passkey every change is confirmed by the device or a rec
   assert.equal(field(page).kind, 'recovery');
   assert.equal(field(page).autoFocus, true, 'the pressed button is gone, so the code field takes the focus');
   assert.equal(text(field(page).action), 'ใช้ passkey');
+  let focused = 0;
+  password(page).ref.current = { focus: () => { focused++; } };
+  field(page).action.props.onClick();
+  assert.equal(focused, 1, 'on the way back the password takes it');
   press(within(page), 'ยกเลิก');
   await settle();
 
