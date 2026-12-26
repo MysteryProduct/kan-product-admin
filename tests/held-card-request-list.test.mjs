@@ -19,6 +19,8 @@ const list = sourceLoader({
   '@/models/store-fulfillment': class {},
   './sf-icon': 'svg',
   './mismatch-refund-dialog': 'dialog',
+  './mismatch-close-dialog': 'dialog',
+  './closed-mismatch-list': 'div',
 })('src/app/admin/store-fulfillment/components/held-card-request-list.tsx');
 
 const shippingFields = {
@@ -96,4 +98,14 @@ test('TASK-0492: a payment of another amount says what was taken and how the row
   const card = { method: 'card', chargedAmount: null };
   assert.equal(list.mismatchTaken(card), 'จ่ายด้วยบัตร ยอดอื่น');
   assert.match(list.mismatchNext(card), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+});
+
+test('TASK-0498: staff return a card payment themselves only once Omise no longer can, and an older API is read as before', () => {
+  const card = { method: 'card', chargedAmount: 980 };
+  assert.equal(list.shopReturns({ ...card, shopReturns: false }), false);
+  assert.match(list.mismatchNext({ ...card, shopReturns: false }), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  assert.equal(list.shopReturns({ ...card, shopReturns: true }), true);
+  assert.match(list.mismatchNext({ ...card, shopReturns: true }), /เกิน 365 วัน .* โอนคืนลูกค้าแทน/);
+  assert.equal(list.shopReturns(card), false);
+  assert.equal(list.shopReturns({ method: 'promptpay', chargedAmount: 500 }), true);
 });

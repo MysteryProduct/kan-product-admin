@@ -296,6 +296,13 @@ export interface StoreAmountMismatch {
   chargeId: string;
   createdAt: string;
   checkedAt: string | null;
+  /**
+   * Only the shop's own transfer can return it: PromptPay, or a card charge past Omise's refund time (TASK-0498).
+   * Absent from an API before that Task, which records transfers for PromptPay only and closes nothing.
+   */
+  shopReturns?: boolean;
+  /** Closed by staff without returning the money; `by` is null when the employee's name is gone. */
+  closed?: { at: string; by: string | null; reason: string } | null;
 }
 
 /** `linked`: the fresh search found the charge, so it was settled instead of closed. */
