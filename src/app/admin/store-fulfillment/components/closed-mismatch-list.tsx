@@ -5,8 +5,10 @@ import { formatBaht } from '../lib/sf-display';
 import SfIcon from './sf-icon';
 
 const scopeText = (row: StoreAmountMismatch) => (row.scope === 'order' ? 'ยอดคำสั่งซื้อ' : 'ค่าจัดส่ง');
-const taken = (row: StoreAmountMismatch) =>
-  row.chargedAmount === null ? 'ดูใน Omise' : formatBaht(row.chargedAmount);
+const held = (row: StoreAmountMismatch) => {
+  const amount = row.closed?.amount ?? null;
+  return amount === null ? 'ดูใน Omise' : formatBaht(amount);
+};
 const closer = (row: StoreAmountMismatch) => row.closed?.by ?? 'ไม่ทราบชื่อ';
 
 /** TASK-0498: money staff closed without returning it, latest first; the shop still holds it. */
@@ -60,7 +62,7 @@ export default function ClosedMismatchList({
                 </span>
               </td>
               <td className="ka-sf-hc-scope">{scopeText(row)}</td>
-              <td className="ka-sf-hc-num ka-sf-num">{taken(row).replace('฿', '')}</td>
+              <td className="ka-sf-hc-num ka-sf-num">{held(row).replace('฿', '')}</td>
               <td>
                 <span className="ka-sf-hc-why">{row.closed?.reason}</span>
               </td>
@@ -80,7 +82,7 @@ export default function ClosedMismatchList({
           <li key={row.attemptId} className="ka-sf-rowcard">
             <div className="ka-sf-row ka-sf-row--between">
               {codeLink(row)}
-              <span className="ka-sf-num font-semibold">{taken(row)}</span>
+              <span className="ka-sf-num font-semibold">{held(row)}</span>
             </div>
             <div>
               <p className="ka-sf-hc-why">{row.closed?.reason}</p>

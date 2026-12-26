@@ -99,7 +99,8 @@ export default function MismatchCloseDialog({
         <dl className="ka-sf-hc-facts">
           <dt>คำสั่งซื้อ</dt>
           <dd className="font-semibold">{row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย'}</dd>
-          <dt>ยอดที่ยังไม่คืน</dt>
+          {/* Omise may have returned part of a card payment: the API works out the rest as it closes. */}
+          <dt>{row.method === 'card' ? 'ยอดที่จ่ายมา' : 'ยอดที่ยังไม่คืน'}</dt>
           <dd className="ka-sf-num font-semibold">
             {row.chargedAmount === null ? 'ดูใน Omise' : formatBaht(row.chargedAmount)}
           </dd>
@@ -111,6 +112,7 @@ export default function MismatchCloseDialog({
         <div className="ka-sf-hc-explain">
           <p>ใช้เมื่อติดต่อลูกค้าเพื่อโอนคืนไม่ได้</p>
           <p className="ka-sf-cap">หลังปิด ลูกค้าลบบัญชีได้ แต่ยังจ่ายรายการนี้ใหม่ไม่ได้</p>
+          {row.method === 'card' && <p className="ka-sf-cap">ถ้า Omise คืนไปบางส่วน ระบบหักออกให้ตอนปิด</p>}
           <p className="ka-sf-cap">ถ้าลูกค้าติดต่อมาภายหลัง ยังบันทึกโอนคืนได้</p>
         </div>
         {error && (

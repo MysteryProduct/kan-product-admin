@@ -242,6 +242,8 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
   function memberWork() {
     if (blockedBy.length > 0) {
       const payments = blockedBy.some((reason) => reason.code === 'payments');
+      // Also money taken at another amount, which a refund in Omise may have settled already (TASK-0498).
+      const refunds = blockedBy.some((reason) => reason.code === 'refunds');
       return work(
         'ยังส่งลิงก์ไม่ได้',
         <>
@@ -252,10 +254,15 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
             ))}
           </ul>
           {payments && <p>ถ้าตรวจแล้วยังไม่ทราบผล ให้ดูแท็บ &quot;การชำระที่ค้าง&quot; ในหน้าจัดส่งพัสดุ</p>}
+          {refunds && (
+            <p>
+              เงินคืนดูได้ในหน้าจัดส่งพัสดุ ที่ &quot;เงินคืนที่ยังไม่เสร็จ&quot; และแท็บ &quot;การชำระที่ค้าง&quot;
+            </p>
+          )}
         </>,
-        // Sending asks the provider how an unfinished payment ended; reading again would not. A held card
+        // Sending asks the provider how an unfinished payment ended and whether a card was refunded; reading again would not. A held card
         // request is not asked about here: staff close it in its own tab.
-        payments ? sendLink('ตรวจและส่งลิงก์') : action('check', 'ตรวจอีกครั้ง', 'กำลังตรวจ...', () => void check(), false),
+        payments || refunds ? sendLink('ตรวจและส่งลิงก์') : action('check', 'ตรวจอีกครั้ง', 'กำลังตรวจ...', () => void check(), false),
       );
     }
     if (!linkSent) {
