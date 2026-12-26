@@ -98,15 +98,26 @@ test('TASK-0492: a payment of another amount says what was taken and how the row
   const card = { method: 'card', chargedAmount: null };
   assert.equal(list.mismatchTaken(card), 'จ่ายด้วยบัตร ยอดอื่น');
   assert.match(list.mismatchNext(card), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  // An API before TASK-0493 sends no `kind`.
+  for (const old of [row, card, { ...row, kind: 'amount' }]) assert.equal(list.mismatchReason(old), 'ยอดไม่ตรง');
+});
+
+test('TASK-0493: money for a deleted order says so, and closes by the same rules', () => {
+  const row = { kind: 'order_purged', method: 'promptpay', chargedAmount: 160.5 };
+  assert.equal(list.mismatchReason(row), 'คำสั่งซื้อถูกลบแล้ว');
+  assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿160.50');
+  assert.match(list.mismatchNext(row), /โอนคืนลูกค้า แล้วบันทึกที่นี่/);
+  assert.match(list.mismatchNext({ ...row, method: 'card', shopReturns: false }), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  assert.match(list.mismatchNext({ ...row, method: 'card', shopReturns: true }), /โอนคืนลูกค้าแทน/);
 });
 
 test('TASK-0486: a second payment of an order already paid is called that; a row of an older API is another amount', () => {
   const row = { method: 'promptpay', chargedAmount: 540, kind: 'duplicate' };
   assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿540.00 ซ้ำกับที่ชำระแล้ว');
   assert.equal(list.mismatchTaken({ ...row, chargedAmount: null }), 'จ่ายด้วยพร้อมเพย์ ซ้ำกับที่ชำระแล้ว');
-  assert.equal(list.mismatchBadge(row).props.children, 'ตัดเงินซ้ำ');
+  assert.equal(list.mismatchReason(row), 'ตัดเงินซ้ำ');
   for (const kind of ['amount', undefined]) {
-    assert.equal(list.mismatchBadge({ ...row, kind }).props.children, 'ยอดไม่ตรง');
+    assert.equal(list.mismatchReason({ ...row, kind }), 'ยอดไม่ตรง');
     assert.equal(list.mismatchTaken({ ...row, kind }), 'จ่ายด้วยพร้อมเพย์ ฿540.00');
   }
 });

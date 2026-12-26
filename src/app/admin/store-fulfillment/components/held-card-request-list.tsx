@@ -138,15 +138,19 @@ export function mismatchTaken(row: StoreAmountMismatch): string {
   return `จ่ายด้วย${by}${taken || ' ยอดอื่น'}`;
 }
 
-/** Another amount, or the right one for an order already paid (TASK-0486): an older API lists the first only. */
-export const mismatchBadge = (row: StoreAmountMismatch) => (
-  <StatusBadge tone="danger">{row.kind === 'duplicate' ? 'ตัดเงินซ้ำ' : 'ยอดไม่ตรง'}</StatusBadge>
-);
+/**
+ * Why the money goes back: another amount, a second payment of an order already paid (TASK-0486), or the order was
+ * deleted as unpaid before it arrived (TASK-0493). An older API lists the first only.
+ */
+export function mismatchReason(row: StoreAmountMismatch): string {
+  if (row.kind === 'duplicate') return 'ตัดเงินซ้ำ';
+  return row.kind === 'order_purged' ? 'คำสั่งซื้อถูกลบแล้ว' : 'ยอดไม่ตรง';
+}
 
 /** Whether staff return it themselves; an API before TASK-0498 does not say, and takes PromptPay only. */
 export const shopReturns = (row: StoreAmountMismatch): boolean => row.shopReturns ?? row.method === 'promptpay';
 
-/** How a payment of another amount closes: by itself for a card, by recording the transfer otherwise (D1). */
+/** How such a payment closes: by itself for a card, by recording the transfer otherwise (D1). */
 export function mismatchNext(row: StoreAmountMismatch): string {
   if (!shopReturns(row)) return 'คืนครบใน Omise แล้วระบบปิดให้เอง';
   return row.method === 'card'
@@ -341,7 +345,7 @@ export default function HeldCardRequestList({
       <div className="ka-sf-hc-intro">
         {view === 'open' ? (
           <>
-            <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้าเพราะจ่ายไม่ตรงยอดหรือจ่ายซ้ำ</p>
+            <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้าเพราะจ่ายไม่ตรงยอด จ่ายซ้ำ หรือคำสั่งซื้อถูกลบแล้ว</p>
             <p className="ka-sf-cap">
               ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป
             </p>
@@ -429,7 +433,9 @@ export default function HeldCardRequestList({
                   </td>
                   <td className="ka-sf-hc-scope">{scopeLabel(row)}</td>
                   <td className="ka-sf-hc-num ka-sf-num">{formatBaht(row.amount).slice(1)}</td>
-                  <td>{mismatchBadge(row)}</td>
+                  <td>
+                    <StatusBadge tone="danger">{mismatchReason(row)}</StatusBadge>
+                  </td>
                   <td>
                     <span className="ka-sf-hc-check">{mismatchTaken(row)}</span>
                     <span className="ka-sf-cap">{mismatchNext(row)}</span>
@@ -467,7 +473,7 @@ export default function HeldCardRequestList({
               <li key={row.attemptId} className="ka-sf-rowcard">
                 <div className="ka-sf-row ka-sf-row--between">
                   {codeLink(row)}
-                  {mismatchBadge(row)}
+                  <StatusBadge tone="danger">{mismatchReason(row)}</StatusBadge>
                 </div>
                 <div>
                   <p>

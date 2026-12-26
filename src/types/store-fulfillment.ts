@@ -283,9 +283,12 @@ export interface StoreHeldCardRequest {
  * once staff record the transfer. TASK-0486: also a second payment of an order already paid, which closes the same way.
  */
 export interface StoreAmountMismatch {
-  /** Missing from an API before TASK-0486, which lists `amount` only. */
-  kind?: 'amount' | 'duplicate';
   attemptId: string;
+  /**
+   * `duplicate`: a second payment of an order already paid (TASK-0486). `order_purged`: paid after the unpaid order was
+   * deleted (TASK-0493). Both close by the same rules. Absent from an older API, which lists `amount` only.
+   */
+  kind?: 'amount' | 'duplicate' | 'order_purged';
   storeOrderId: string;
   saleOrderCode: string | null;
   scope: 'order' | 'shipping';
