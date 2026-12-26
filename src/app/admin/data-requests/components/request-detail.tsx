@@ -255,9 +255,14 @@ export default function RequestDetail({ requestId }: { requestId: string }) {
           </ul>
           {payments && <p>ถ้าตรวจแล้วยังไม่ทราบผล ให้ดูแท็บ &quot;การชำระที่ค้าง&quot; ในหน้าจัดส่งพัสดุ</p>}
           {refunds && (
-            <p>
-              เงินคืนดูได้ในหน้าจัดส่งพัสดุ ที่ &quot;เงินคืนที่ยังไม่เสร็จ&quot; และแท็บ &quot;การชำระที่ค้าง&quot;
-            </p>
+            <>
+              <p>ดูเงินคืนได้ที่</p>
+              <ul>
+                <li>จัดส่งพัสดุ &quot;เงินคืนที่ยังไม่เสร็จ&quot;</li>
+                <li>จัดส่งพัสดุ แท็บ &quot;การชำระที่ค้าง&quot;</li>
+                <li>ใบสั่งขาย กล่อง &quot;คำขอยกเลิก Custom&quot;</li>
+              </ul>
+            </>
           )}
         </>,
         // Sending asks the provider how an unfinished payment ended and whether a card was refunded; reading again would not. A held card
