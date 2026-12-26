@@ -111,6 +111,17 @@ test('TASK-0493: money for a deleted order says so, and closes by the same rules
   assert.match(list.mismatchNext({ ...row, method: 'card', shopReturns: true }), /โอนคืนลูกค้าแทน/);
 });
 
+test('TASK-0486: a second payment of an order already paid is called that; a row of an older API is another amount', () => {
+  const row = { method: 'promptpay', chargedAmount: 540, kind: 'duplicate' };
+  assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿540.00 ซ้ำกับที่ชำระแล้ว');
+  assert.equal(list.mismatchTaken({ ...row, chargedAmount: null }), 'จ่ายด้วยพร้อมเพย์ ซ้ำกับที่ชำระแล้ว');
+  assert.equal(list.mismatchReason(row), 'ตัดเงินซ้ำ');
+  for (const kind of ['amount', undefined]) {
+    assert.equal(list.mismatchReason({ ...row, kind }), 'ยอดไม่ตรง');
+    assert.equal(list.mismatchTaken({ ...row, kind }), 'จ่ายด้วยพร้อมเพย์ ฿540.00');
+  }
+});
+
 test('TASK-0498: staff return a card payment themselves only once Omise no longer can, and an older API is read as before', () => {
   const card = { method: 'card', chargedAmount: 980 };
   assert.equal(list.shopReturns({ ...card, shopReturns: false }), false);

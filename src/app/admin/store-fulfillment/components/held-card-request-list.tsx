@@ -133,12 +133,19 @@ const checkedAt = (row: StoreHeldCardRequest) =>
 /** What was taken in place of the amount owed (TASK-0492). */
 export function mismatchTaken(row: StoreAmountMismatch): string {
   const by = row.method === 'card' ? 'บัตร' : 'พร้อมเพย์';
-  return row.chargedAmount === null ? `จ่ายด้วย${by} ยอดอื่น` : `จ่ายด้วย${by} ${formatBaht(row.chargedAmount)}`;
+  const taken = row.chargedAmount === null ? '' : ` ${formatBaht(row.chargedAmount)}`;
+  if (row.kind === 'duplicate') return `จ่ายด้วย${by}${taken} ซ้ำกับที่ชำระแล้ว`;
+  return `จ่ายด้วย${by}${taken || ' ยอดอื่น'}`;
 }
 
-/** Why the money goes back: the order was deleted as unpaid before it arrived (TASK-0493), or it is another amount. */
-export const mismatchReason = (row: StoreAmountMismatch): string =>
-  row.kind === 'order_purged' ? 'คำสั่งซื้อถูกลบแล้ว' : 'ยอดไม่ตรง';
+/**
+ * Why the money goes back: another amount, a second payment of an order already paid (TASK-0486), or the order was
+ * deleted as unpaid before it arrived (TASK-0493). An older API lists the first only.
+ */
+export function mismatchReason(row: StoreAmountMismatch): string {
+  if (row.kind === 'duplicate') return 'ตัดเงินซ้ำ';
+  return row.kind === 'order_purged' ? 'คำสั่งซื้อถูกลบแล้ว' : 'ยอดไม่ตรง';
+}
 
 /** Whether staff return it themselves; an API before TASK-0498 does not say, and takes PromptPay only. */
 export const shopReturns = (row: StoreAmountMismatch): boolean => row.shopReturns ?? row.method === 'promptpay';
@@ -159,7 +166,8 @@ type Notice = { tone: 'success' | 'info'; text: string } | null;
  * is told the outcome is unknown until staff close the request here; the API
  * searches Omise once more before it closes, and links the charge instead when
  * it finds one of the right amount it may link.
- * TASK-0492: payments that took another amount are listed after them.
+ * TASK-0492: payments that took another amount are listed after them, and so
+ * is a second payment of an order already paid (TASK-0486).
  * TASK-0498: those closed without returning the money have a view of their own.
  */
 export default function HeldCardRequestList({
@@ -337,7 +345,7 @@ export default function HeldCardRequestList({
       <div className="ka-sf-hc-intro">
         {view === 'open' ? (
           <>
-            <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้า ถ้าคำสั่งซื้อยังอยู่ ลูกค้าจ่ายใหม่ไม่ได้จนกว่าจะทราบผลหรือคืนเงินครบ</p>
+            <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้าเพราะจ่ายไม่ตรงยอด จ่ายซ้ำ หรือคำสั่งซื้อถูกลบแล้ว</p>
             <p className="ka-sf-cap">
               ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป
             </p>
@@ -372,7 +380,7 @@ export default function HeldCardRequestList({
             <SfIcon name="check" />
           </span>
           <h3>ไม่มีการชำระที่ค้าง</h3>
-          <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มียอดที่จ่ายมาไม่ตรง</p>
+          <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มีเงินที่ต้องคืนลูกค้า</p>
         </div>
       )}
       {rows && !loadError && view === 'open' && total > 0 && (

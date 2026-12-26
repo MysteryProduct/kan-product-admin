@@ -16,7 +16,8 @@ const DATE_PRESETS: DatePreset[] = [
 ];
 
 /**
- * TASK-0492: a payment of another amount that Omise cannot refund (PromptPay, or an old card one: TASK-0498). Staff transfer it back
+ * TASK-0492: a payment of another amount, or one made twice (TASK-0486), that Omise cannot refund (PromptPay, or an
+ * old card one: TASK-0498). Staff transfer it back
  * themselves and record the transfer here; the API compares the amount with Omise before it closes the row.
  */
 export default function MismatchRefundDialog({
@@ -43,6 +44,7 @@ export default function MismatchRefundDialog({
   // State lands after a render; this stops a second press in the same moment.
   const inFlight = useRef(false);
 
+  const twice = row.kind === 'duplicate';
   // Known unless the charge came before the system kept it: staff then read it in Omise. A card's is read there too,
   // as Omise may have returned part of it before its refund time ran out (TASK-0498).
   const owed = row.method === 'promptpay' ? row.chargedAmount : null;
@@ -125,11 +127,11 @@ export default function MismatchRefundDialog({
         <dl className="ka-sf-hc-facts">
           <dt>คำสั่งซื้อ</dt>
           <dd className="font-semibold">{row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย'}</dd>
-          <dt>ยอดที่ต้องชำระ</dt>
+          <dt>{twice ? 'ยอดที่ชำระแล้ว' : 'ยอดที่ต้องชำระ'}</dt>
           <dd className="ka-sf-num">{formatBaht(row.amount)}</dd>
           {owed !== null && (
             <>
-              <dt>ยอดที่ต้องโอนคืน</dt>
+              <dt>{twice ? 'จ่ายซ้ำ ต้องโอนคืน' : 'ยอดที่ต้องโอนคืน'}</dt>
               <dd className="ka-sf-num font-semibold">{formatBaht(owed)}</dd>
             </>
           )}
@@ -138,7 +140,9 @@ export default function MismatchRefundDialog({
         </dl>
         <div className="ka-sf-hc-explain">
           <p>โอนคืนเต็มจำนวน ไม่หักค่าธรรมเนียม</p>
-          <p className="ka-sf-cap">หลังบันทึก รายการนี้ปิด และแก้ไขไม่ได้</p>
+          <p className="ka-sf-cap">
+            หลังบันทึก รายการนี้ปิด และแก้ไขไม่ได้{twice && ' คำสั่งซื้อไม่เปลี่ยน'}
+          </p>
         </div>
         {error && (
           <p role="alert" className="ka-banner ka-banner--danger break-words">

@@ -12,8 +12,9 @@ const storeFulfillmentModel = new StoreFulfillmentModel();
 const REASON_MAX = 500;
 
 /**
- * TASK-0498: the customer cannot be reached, so staff close a payment of another amount without returning it. The
- * shop still holds the money: the customer still cannot pay again, and a transfer can be recorded later.
+ * TASK-0498: the customer cannot be reached, so staff close a payment of another amount, or a second one
+ * (TASK-0486), without returning it. The shop still holds the money: a payment of another amount still cannot be made
+ * again, and a transfer can be recorded later.
  */
 export default function MismatchCloseDialog({
   row,
@@ -112,7 +113,9 @@ export default function MismatchCloseDialog({
         <div className="ka-sf-hc-explain">
           <p>ใช้เมื่อติดต่อลูกค้าเพื่อโอนคืนไม่ได้</p>
           {row.kind !== 'order_purged' && (
-            <p className="ka-sf-cap">หลังปิด ลูกค้าลบบัญชีได้ แต่ยังจ่ายรายการนี้ใหม่ไม่ได้</p>
+            <p className="ka-sf-cap">
+              หลังปิด ลูกค้าลบบัญชีได้ {row.kind === 'duplicate' ? 'คำสั่งซื้อไม่เปลี่ยน' : 'แต่ยังจ่ายรายการนี้ใหม่ไม่ได้'}
+            </p>
           )}
           {row.method === 'card' && <p className="ka-sf-cap">ถ้า Omise คืนไปบางส่วน ระบบหักออกให้ตอนปิด</p>}
           <p className="ka-sf-cap">ถ้าลูกค้าติดต่อมาภายหลัง ยังบันทึกโอนคืนได้</p>
