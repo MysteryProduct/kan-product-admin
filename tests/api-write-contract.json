@@ -246,6 +246,9 @@
   "POST /employee/:id/password": {
     "employee_password": "string"
   },
+  "POST /fulfillment/amount-mismatches/:attemptId/close": {
+    "reason": "string"
+  },
   "POST /fulfillment/amount-mismatches/:attemptId/refund": {
     "amount": "number~",
     "reference": "string",

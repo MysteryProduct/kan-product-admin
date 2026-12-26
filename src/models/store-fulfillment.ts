@@ -99,6 +99,25 @@ class StoreFulfillmentModel {
     }
   }
 
+  // TASK-0498: those staff closed without returning the money, latest first. An API before it has no such list.
+  async listClosedMismatches(): Promise<StoreAmountMismatch[]> {
+    try {
+      const response = await axiosInstance.get<StoreAmountMismatch[]>('/fulfillment/amount-mismatches/closed');
+      return response.data;
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) return [];
+      throw error;
+    }
+  }
+
+  // TASK-0498: closed without returning the money. The API asks Omise about a card one first.
+  async closeAmountMismatch(attemptId: string, reason: string): Promise<void> {
+    await axiosInstance.post(
+      `/fulfillment/amount-mismatches/${attemptId}/close`,
+      pickDefined({ reason }, CLOSE_CARD_REQUEST_FIELDS),
+    );
+  }
+
   // TASK-0492: a PromptPay one staff transferred back. The API checks the amount with Omise first.
   async recordMismatchRefund(
     attemptId: string,

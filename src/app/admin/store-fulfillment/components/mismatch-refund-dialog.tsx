@@ -16,7 +16,7 @@ const DATE_PRESETS: DatePreset[] = [
 ];
 
 /**
- * TASK-0492: a PromptPay payment of another amount, which Omise cannot refund. Staff transfer it back
+ * TASK-0492: a payment of another amount that Omise cannot refund (PromptPay, or an old card one: TASK-0498). Staff transfer it back
  * themselves and record the transfer here; the API compares the amount with Omise before it closes the row.
  */
 export default function MismatchRefundDialog({
@@ -43,8 +43,10 @@ export default function MismatchRefundDialog({
   // State lands after a render; this stops a second press in the same moment.
   const inFlight = useRef(false);
 
-  // Known unless the charge came before the system kept it: staff then read it in Omise.
-  const refund = row.chargedAmount ?? Number(amount);
+  // Known unless the charge came before the system kept it: staff then read it in Omise. A card's is read there too,
+  // as Omise may have returned part of it before its refund time ran out (TASK-0498).
+  const owed = row.method === 'promptpay' ? row.chargedAmount : null;
+  const refund = owed ?? Number(amount);
   const problems = {
     amount: refund > 0 ? '' : 'กรุณาระบุยอดที่โอนคืน',
     reference: reference.trim() ? '' : 'กรุณาระบุเลขอ้างอิงการโอน',
@@ -125,10 +127,10 @@ export default function MismatchRefundDialog({
           <dd className="font-semibold">{row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย'}</dd>
           <dt>ยอดที่ต้องชำระ</dt>
           <dd className="ka-sf-num">{formatBaht(row.amount)}</dd>
-          {row.chargedAmount !== null && (
+          {owed !== null && (
             <>
               <dt>ยอดที่ต้องโอนคืน</dt>
-              <dd className="ka-sf-num font-semibold">{formatBaht(row.chargedAmount)}</dd>
+              <dd className="ka-sf-num font-semibold">{formatBaht(owed)}</dd>
             </>
           )}
           <dt>เลขรายการใน Omise</dt>
@@ -143,7 +145,7 @@ export default function MismatchRefundDialog({
             บันทึกไม่สำเร็จ: {error}
           </p>
         )}
-        {row.chargedAmount === null && (
+        {owed === null && (
           <div className="ka-sf-hc-field">
             <label htmlFor={`${uid}-amount`} className="ka-sf-d-label">
               ยอดที่โอนคืน (บาท)
@@ -160,7 +162,9 @@ export default function MismatchRefundDialog({
               onChange={(event) => setAmount(event.target.value)}
               {...invalid('amount')}
             />
-            <p className="ka-sf-cap">ดูยอดที่ตัดไปจาก Omise</p>
+            <p className="ka-sf-cap">
+              {row.method === 'card' ? 'ดูใน Omise หักยอดที่คืนเข้าบัตรไปแล้ว' : 'ดูยอดที่ตัดไปจาก Omise'}
+            </p>
             {problem('amount')}
           </div>
         )}

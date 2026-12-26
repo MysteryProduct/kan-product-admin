@@ -7,6 +7,7 @@ import customCancel from './articles/custom-cancel';
 import dataRequestGuest from './articles/data-request-guest';
 import dataRequestMember from './articles/data-request-member';
 import dataRequestReject from './articles/data-request-reject';
+import amountMismatch from './articles/amount-mismatch';
 import decideCancellation from './articles/decide-cancellation';
 import jobOrderCreate from './articles/job-order-create';
 import jobOrderFinish from './articles/job-order-finish';
@@ -59,6 +60,7 @@ export const articles: ManualArticle[] = [
   shipOrder,
   parcelReturned,
   decideCancellation,
+  amountMismatch,
   dataRequestMember,
   dataRequestGuest,
   dataRequestReject,
