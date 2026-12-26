@@ -45,10 +45,12 @@ export default function MismatchRefundDialog({
 
   // Known unless the charge came before the system kept it: staff then read it in Omise.
   const refund = row.chargedAmount ?? Number(amount);
+  // A card is refunded in Omise, PromptPay by the shop's own transfer.
+  const card = row.method === 'card';
   const problems = {
     amount: refund > 0 ? '' : 'กรุณาระบุยอดที่โอนคืน',
-    reference: reference.trim() ? '' : 'กรุณาระบุเลขอ้างอิงการโอน',
-    date: date ? '' : 'กรุณาระบุวันที่โอนคืน',
+    reference: reference.trim() ? '' : card ? 'กรุณาระบุเลขอ้างอิงการคืนเงิน' : 'กรุณาระบุเลขอ้างอิงการโอน',
+    date: date ? '' : card ? 'กรุณาระบุวันที่คืนเงิน' : 'กรุณาระบุวันที่โอนคืน',
   };
 
   async function submit() {
@@ -98,7 +100,7 @@ export default function MismatchRefundDialog({
       closeOnBackdrop={!busy}
       closeOnEscape={!busy}
       guardUnsaved
-      title="บันทึกการโอนคืน"
+      title={card ? 'บันทึกการคืนเงิน' : 'บันทึกการโอนคืน'}
       size="standard"
       placement={phone ? 'sheet' : 'center'}
       className="ka-sf-hc-modal"
@@ -114,7 +116,7 @@ export default function MismatchRefundDialog({
             disabled={busy}
             aria-busy={busy}
           >
-            {busy ? 'กำลังบันทึก…' : 'บันทึกว่าโอนคืนแล้ว'}
+            {busy ? 'กำลังบันทึก…' : card ? 'บันทึกว่าคืนเงินแล้ว' : 'บันทึกว่าโอนคืนแล้ว'}
           </button>
         </>
       }
@@ -127,7 +129,7 @@ export default function MismatchRefundDialog({
           <dd className="ka-sf-num">{formatBaht(row.amount)}</dd>
           {row.chargedAmount !== null && (
             <>
-              <dt>ยอดที่ต้องโอนคืน</dt>
+              <dt>{card ? 'ยอดที่ต้องคืน' : 'ยอดที่ต้องโอนคืน'}</dt>
               <dd className="ka-sf-num font-semibold">{formatBaht(row.chargedAmount)}</dd>
             </>
           )}
@@ -135,7 +137,7 @@ export default function MismatchRefundDialog({
           <dd>{row.chargeId}</dd>
         </dl>
         <div className="ka-sf-hc-explain">
-          <p>โอนคืนเต็มจำนวน ไม่หักค่าธรรมเนียม</p>
+          <p>{card ? 'คืนเต็มจำนวนใน Omise ก่อน แล้วจึงบันทึก' : 'โอนคืนเต็มจำนวน ไม่หักค่าธรรมเนียม'}</p>
           <p className="ka-sf-cap">หลังบันทึก รายการนี้ปิด และแก้ไขไม่ได้</p>
         </div>
         {error && (
@@ -166,7 +168,7 @@ export default function MismatchRefundDialog({
         )}
         <div className="ka-sf-hc-field">
           <label htmlFor={`${uid}-reference`} className="ka-sf-d-label">
-            เลขอ้างอิงการโอน
+            {card ? 'เลขอ้างอิงการคืนเงิน' : 'เลขอ้างอิงการโอน'}
           </label>
           <input
             id={`${uid}-reference`}
@@ -181,11 +183,11 @@ export default function MismatchRefundDialog({
         </div>
         <div className="ka-sf-hc-field">
           <label htmlFor={`${uid}-date`} className="ka-sf-d-label">
-            วันที่โอนคืน
+            {card ? 'วันที่คืนเงิน' : 'วันที่โอนคืน'}
           </label>
           <DateField
             id={`${uid}-date`}
-            label="วันที่โอนคืน"
+            label={card ? 'วันที่คืนเงิน' : 'วันที่โอนคืน'}
             value={date}
             max={todayLocalIso()}
             presets={DATE_PRESETS}

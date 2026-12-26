@@ -275,7 +275,7 @@ export default function HeldCardRequestList({
   const refundButton = (row: StoreAmountMismatch, full = false) =>
     canEdit && (row.method === 'promptpay' || orderPurged(row)) ? (
       <button type="button" className={`ka-btn ${full ? 'ka-sf-hc-full' : ''}`} onClick={() => setRefunding(row)}>
-        บันทึกโอนคืน
+        {row.method === 'card' ? 'บันทึกคืนเงิน' : 'บันทึกโอนคืน'}
       </button>
     ) : null;
 
@@ -292,7 +292,7 @@ export default function HeldCardRequestList({
     <div className="ka-sf-hc">
       <div className="ka-sf-hc-intro">
         <p>
-          บัตรที่ยังไม่ทราบผล และเงินที่ลูกค้าจ่ายมาไม่ตรงยอด ลูกค้าจ่ายใหม่ไม่ได้จนกว่ารายการจะปิด
+          บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้า ถ้าคำสั่งซื้อยังอยู่ ลูกค้าจ่ายใหม่ไม่ได้จนกว่ารายการจะปิด
         </p>
         <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป</p>
       </div>
