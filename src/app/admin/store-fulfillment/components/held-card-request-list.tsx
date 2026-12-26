@@ -131,8 +131,15 @@ const checkedAt = (row: StoreHeldCardRequest) =>
 /** What was taken in place of the amount owed (TASK-0492). */
 export function mismatchTaken(row: StoreAmountMismatch): string {
   const by = row.method === 'card' ? 'บัตร' : 'พร้อมเพย์';
-  return row.chargedAmount === null ? `จ่ายด้วย${by} ยอดอื่น` : `จ่ายด้วย${by} ${formatBaht(row.chargedAmount)}`;
+  const taken = row.chargedAmount === null ? '' : ` ${formatBaht(row.chargedAmount)}`;
+  if (row.kind === 'duplicate') return `จ่ายด้วย${by}${taken} ซ้ำกับที่ชำระแล้ว`;
+  return `จ่ายด้วย${by}${taken || ' ยอดอื่น'}`;
 }
+
+/** Another amount, or the right one for an order already paid (TASK-0486): an older API lists the first only. */
+export const mismatchBadge = (row: StoreAmountMismatch) => (
+  <StatusBadge tone="danger">{row.kind === 'duplicate' ? 'ตัดเงินซ้ำ' : 'ยอดไม่ตรง'}</StatusBadge>
+);
 
 /** How a payment of another amount closes: by itself for a card, by recording the transfer for PromptPay (D1). */
 export const mismatchNext = (row: StoreAmountMismatch): string =>
@@ -146,7 +153,8 @@ type Notice = { tone: 'success' | 'info'; text: string } | null;
  * is told the outcome is unknown until staff close the request here; the API
  * searches Omise once more before it closes, and links the charge instead when
  * it finds one of the right amount it may link.
- * TASK-0492: payments that took another amount are listed after them.
+ * TASK-0492: payments that took another amount are listed after them, and so
+ * is a second payment of an order already paid (TASK-0486).
  */
 export default function HeldCardRequestList({
   onOpen,
@@ -282,9 +290,7 @@ export default function HeldCardRequestList({
   return (
     <div className="ka-sf-hc">
       <div className="ka-sf-hc-intro">
-        <p>
-          บัตรที่ยังไม่ทราบผล และเงินที่ลูกค้าจ่ายมาไม่ตรงยอด ลูกค้าจ่ายใหม่ไม่ได้จนกว่ารายการจะปิด
-        </p>
+        <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้าเพราะจ่ายไม่ตรงยอดหรือจ่ายซ้ำ</p>
         <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป</p>
       </div>
       {notice && (
@@ -310,7 +316,7 @@ export default function HeldCardRequestList({
             <SfIcon name="check" />
           </span>
           <h3>ไม่มีการชำระที่ค้าง</h3>
-          <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มียอดที่จ่ายมาไม่ตรง</p>
+          <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มีเงินที่ต้องคืนลูกค้า</p>
         </div>
       )}
       {rows && !loadError && rows.length + mismatches.length > 0 && (
@@ -363,9 +369,7 @@ export default function HeldCardRequestList({
                   </td>
                   <td className="ka-sf-hc-scope">{scopeLabel(row)}</td>
                   <td className="ka-sf-hc-num ka-sf-num">{formatBaht(row.amount).slice(1)}</td>
-                  <td>
-                    <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>
-                  </td>
+                  <td>{mismatchBadge(row)}</td>
                   <td>
                     <span className="ka-sf-hc-check">{mismatchTaken(row)}</span>
                     <span className="ka-sf-cap">{mismatchNext(row)}</span>
@@ -403,7 +407,7 @@ export default function HeldCardRequestList({
               <li key={row.attemptId} className="ka-sf-rowcard">
                 <div className="ka-sf-row ka-sf-row--between">
                   {codeLink(row)}
-                  <StatusBadge tone="danger">ยอดไม่ตรง</StatusBadge>
+                  {mismatchBadge(row)}
                 </div>
                 <div>
                   <p>

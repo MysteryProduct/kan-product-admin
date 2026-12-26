@@ -280,9 +280,11 @@ export interface StoreHeldCardRequest {
 /**
  * TASK-0492: a payment that took another amount than was owed and is not known to be back with the customer. The
  * customer cannot pay again until it is: a card one closes by itself once refunded in full in Omise, a PromptPay one
- * once staff record the transfer.
+ * once staff record the transfer. TASK-0486: also a second payment of an order already paid, which closes the same way.
  */
 export interface StoreAmountMismatch {
+  /** Missing from an API before TASK-0486, which lists `amount` only. */
+  kind?: 'amount' | 'duplicate';
   attemptId: string;
   storeOrderId: string;
   saleOrderCode: string | null;
