@@ -111,7 +111,9 @@ export default function MismatchCloseDialog({
         </dl>
         <div className="ka-sf-hc-explain">
           <p>ใช้เมื่อติดต่อลูกค้าเพื่อโอนคืนไม่ได้</p>
-          <p className="ka-sf-cap">หลังปิด ลูกค้าลบบัญชีได้ แต่ยังจ่ายรายการนี้ใหม่ไม่ได้</p>
+          {row.kind !== 'order_purged' && (
+            <p className="ka-sf-cap">หลังปิด ลูกค้าลบบัญชีได้ แต่ยังจ่ายรายการนี้ใหม่ไม่ได้</p>
+          )}
           {row.method === 'card' && <p className="ka-sf-cap">ถ้า Omise คืนไปบางส่วน ระบบหักออกให้ตอนปิด</p>}
           <p className="ka-sf-cap">ถ้าลูกค้าติดต่อมาภายหลัง ยังบันทึกโอนคืนได้</p>
         </div>
