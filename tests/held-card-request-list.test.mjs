@@ -19,6 +19,8 @@ const list = sourceLoader({
   '@/models/store-fulfillment': class {},
   './sf-icon': 'svg',
   './mismatch-refund-dialog': 'dialog',
+  './mismatch-close-dialog': 'dialog',
+  './closed-mismatch-list': 'div',
 })('src/app/admin/store-fulfillment/components/held-card-request-list.tsx');
 
 const shippingFields = {
@@ -100,10 +102,21 @@ test('TASK-0492: a payment of another amount says what was taken and how the row
   for (const old of [row, card, { ...row, kind: 'amount' }]) assert.equal(list.mismatchReason(old), 'ยอดไม่ตรง');
 });
 
-test('TASK-0493: money for a deleted order says so, and staff record its return whatever paid it', () => {
+test('TASK-0493: money for a deleted order says so, and closes by the same rules', () => {
   const row = { kind: 'order_purged', method: 'promptpay', chargedAmount: 160.5 };
   assert.equal(list.mismatchReason(row), 'คำสั่งซื้อถูกลบแล้ว');
   assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿160.50');
   assert.match(list.mismatchNext(row), /โอนคืนลูกค้า แล้วบันทึกที่นี่/);
-  assert.match(list.mismatchNext({ ...row, method: 'card' }), /คืนเงินใน Omise แล้วบันทึกที่นี่/);
+  assert.match(list.mismatchNext({ ...row, method: 'card', shopReturns: false }), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  assert.match(list.mismatchNext({ ...row, method: 'card', shopReturns: true }), /โอนคืนลูกค้าแทน/);
+});
+
+test('TASK-0498: staff return a card payment themselves only once Omise no longer can, and an older API is read as before', () => {
+  const card = { method: 'card', chargedAmount: 980 };
+  assert.equal(list.shopReturns({ ...card, shopReturns: false }), false);
+  assert.match(list.mismatchNext({ ...card, shopReturns: false }), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  assert.equal(list.shopReturns({ ...card, shopReturns: true }), true);
+  assert.match(list.mismatchNext({ ...card, shopReturns: true }), /เกิน 365 วัน .* โอนคืนลูกค้าแทน/);
+  assert.equal(list.shopReturns(card), false);
+  assert.equal(list.shopReturns({ method: 'promptpay', chargedAmount: 500 }), true);
 });

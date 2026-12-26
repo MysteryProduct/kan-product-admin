@@ -16,7 +16,7 @@ const DATE_PRESETS: DatePreset[] = [
 ];
 
 /**
- * TASK-0492: a PromptPay payment of another amount, which Omise cannot refund. Staff transfer it back
+ * TASK-0492: a payment of another amount that Omise cannot refund (PromptPay, or an old card one: TASK-0498). Staff transfer it back
  * themselves and record the transfer here; the API compares the amount with Omise before it closes the row.
  */
 export default function MismatchRefundDialog({
@@ -43,14 +43,14 @@ export default function MismatchRefundDialog({
   // State lands after a render; this stops a second press in the same moment.
   const inFlight = useRef(false);
 
-  // Known unless the charge came before the system kept it: staff then read it in Omise.
-  const refund = row.chargedAmount ?? Number(amount);
-  // A card is refunded in Omise, PromptPay by the shop's own transfer.
-  const card = row.method === 'card';
+  // Known unless the charge came before the system kept it: staff then read it in Omise. A card's is read there too,
+  // as Omise may have returned part of it before its refund time ran out (TASK-0498).
+  const owed = row.method === 'promptpay' ? row.chargedAmount : null;
+  const refund = owed ?? Number(amount);
   const problems = {
     amount: refund > 0 ? '' : 'กรุณาระบุยอดที่โอนคืน',
-    reference: reference.trim() ? '' : card ? 'กรุณาระบุเลขอ้างอิงการคืนเงิน' : 'กรุณาระบุเลขอ้างอิงการโอน',
-    date: date ? '' : card ? 'กรุณาระบุวันที่คืนเงิน' : 'กรุณาระบุวันที่โอนคืน',
+    reference: reference.trim() ? '' : 'กรุณาระบุเลขอ้างอิงการโอน',
+    date: date ? '' : 'กรุณาระบุวันที่โอนคืน',
   };
 
   async function submit() {
@@ -100,7 +100,7 @@ export default function MismatchRefundDialog({
       closeOnBackdrop={!busy}
       closeOnEscape={!busy}
       guardUnsaved
-      title={card ? 'บันทึกการคืนเงิน' : 'บันทึกการโอนคืน'}
+      title="บันทึกการโอนคืน"
       size="standard"
       placement={phone ? 'sheet' : 'center'}
       className="ka-sf-hc-modal"
@@ -116,7 +116,7 @@ export default function MismatchRefundDialog({
             disabled={busy}
             aria-busy={busy}
           >
-            {busy ? 'กำลังบันทึก…' : card ? 'บันทึกว่าคืนเงินแล้ว' : 'บันทึกว่าโอนคืนแล้ว'}
+            {busy ? 'กำลังบันทึก…' : 'บันทึกว่าโอนคืนแล้ว'}
           </button>
         </>
       }
@@ -127,17 +127,17 @@ export default function MismatchRefundDialog({
           <dd className="font-semibold">{row.saleOrderCode ?? 'ไม่มีเลขใบสั่งขาย'}</dd>
           <dt>ยอดที่ต้องชำระ</dt>
           <dd className="ka-sf-num">{formatBaht(row.amount)}</dd>
-          {row.chargedAmount !== null && (
+          {owed !== null && (
             <>
-              <dt>{card ? 'ยอดที่ต้องคืน' : 'ยอดที่ต้องโอนคืน'}</dt>
-              <dd className="ka-sf-num font-semibold">{formatBaht(row.chargedAmount)}</dd>
+              <dt>ยอดที่ต้องโอนคืน</dt>
+              <dd className="ka-sf-num font-semibold">{formatBaht(owed)}</dd>
             </>
           )}
           <dt>เลขรายการใน Omise</dt>
           <dd>{row.chargeId}</dd>
         </dl>
         <div className="ka-sf-hc-explain">
-          <p>{card ? 'คืนเต็มจำนวนใน Omise ก่อน แล้วจึงบันทึก' : 'โอนคืนเต็มจำนวน ไม่หักค่าธรรมเนียม'}</p>
+          <p>โอนคืนเต็มจำนวน ไม่หักค่าธรรมเนียม</p>
           <p className="ka-sf-cap">หลังบันทึก รายการนี้ปิด และแก้ไขไม่ได้</p>
         </div>
         {error && (
@@ -145,7 +145,7 @@ export default function MismatchRefundDialog({
             บันทึกไม่สำเร็จ: {error}
           </p>
         )}
-        {row.chargedAmount === null && (
+        {owed === null && (
           <div className="ka-sf-hc-field">
             <label htmlFor={`${uid}-amount`} className="ka-sf-d-label">
               ยอดที่โอนคืน (บาท)
@@ -162,13 +162,15 @@ export default function MismatchRefundDialog({
               onChange={(event) => setAmount(event.target.value)}
               {...invalid('amount')}
             />
-            <p className="ka-sf-cap">ดูยอดที่ตัดไปจาก Omise</p>
+            <p className="ka-sf-cap">
+              {row.method === 'card' ? 'ดูใน Omise หักยอดที่คืนเข้าบัตรไปแล้ว' : 'ดูยอดที่ตัดไปจาก Omise'}
+            </p>
             {problem('amount')}
           </div>
         )}
         <div className="ka-sf-hc-field">
           <label htmlFor={`${uid}-reference`} className="ka-sf-d-label">
-            {card ? 'เลขอ้างอิงการคืนเงิน' : 'เลขอ้างอิงการโอน'}
+            เลขอ้างอิงการโอน
           </label>
           <input
             id={`${uid}-reference`}
@@ -183,11 +185,11 @@ export default function MismatchRefundDialog({
         </div>
         <div className="ka-sf-hc-field">
           <label htmlFor={`${uid}-date`} className="ka-sf-d-label">
-            {card ? 'วันที่คืนเงิน' : 'วันที่โอนคืน'}
+            วันที่โอนคืน
           </label>
           <DateField
             id={`${uid}-date`}
-            label={card ? 'วันที่คืนเงิน' : 'วันที่โอนคืน'}
+            label="วันที่โอนคืน"
             value={date}
             max={todayLocalIso()}
             presets={DATE_PRESETS}

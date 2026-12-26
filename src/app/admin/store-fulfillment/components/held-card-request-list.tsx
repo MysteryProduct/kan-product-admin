@@ -10,6 +10,8 @@ import { formatThaiDateTime } from '@/lib/date-format';
 import StoreFulfillmentModel from '@/models/store-fulfillment';
 import type { StoreAmountMismatch, StoreHeldCardRequest } from '@/types/store-fulfillment';
 import { formatBaht } from '../lib/sf-display';
+import ClosedMismatchList from './closed-mismatch-list';
+import MismatchCloseDialog from './mismatch-close-dialog';
 import MismatchRefundDialog from './mismatch-refund-dialog';
 import SfIcon from './sf-icon';
 
@@ -134,18 +136,20 @@ export function mismatchTaken(row: StoreAmountMismatch): string {
   return row.chargedAmount === null ? `จ่ายด้วย${by} ยอดอื่น` : `จ่ายด้วย${by} ${formatBaht(row.chargedAmount)}`;
 }
 
-/** The order was deleted as unpaid before this money arrived (TASK-0493): nothing closes it but staff. */
-const orderPurged = (row: StoreAmountMismatch) => row.kind === 'order_purged';
-
-/** Why the money goes back. */
+/** Why the money goes back: the order was deleted as unpaid before it arrived (TASK-0493), or it is another amount. */
 export const mismatchReason = (row: StoreAmountMismatch): string =>
-  orderPurged(row) ? 'คำสั่งซื้อถูกลบแล้ว' : 'ยอดไม่ตรง';
+  row.kind === 'order_purged' ? 'คำสั่งซื้อถูกลบแล้ว' : 'ยอดไม่ตรง';
 
-/** How a payment of another amount closes: by itself for a card, by recording the transfer for PromptPay (D1). */
-export const mismatchNext = (row: StoreAmountMismatch): string => {
-  if (row.method !== 'card') return 'โอนคืนลูกค้า แล้วบันทึกที่นี่';
-  return orderPurged(row) ? 'คืนเงินใน Omise แล้วบันทึกที่นี่' : 'คืนครบใน Omise แล้วระบบปิดให้เอง';
-};
+/** Whether staff return it themselves; an API before TASK-0498 does not say, and takes PromptPay only. */
+export const shopReturns = (row: StoreAmountMismatch): boolean => row.shopReturns ?? row.method === 'promptpay';
+
+/** How such a payment closes: by itself for a card, by recording the transfer otherwise (D1). */
+export function mismatchNext(row: StoreAmountMismatch): string {
+  if (!shopReturns(row)) return 'คืนครบใน Omise แล้วระบบปิดให้เอง';
+  return row.method === 'card'
+    ? 'เกิน 365 วัน Omise คืนให้ไม่ได้แล้ว โอนคืนลูกค้าแทน'
+    : 'โอนคืนลูกค้า แล้วบันทึกที่นี่';
+}
 
 type Notice = { tone: 'success' | 'info'; text: string } | null;
 
@@ -156,6 +160,7 @@ type Notice = { tone: 'success' | 'info'; text: string } | null;
  * searches Omise once more before it closes, and links the charge instead when
  * it finds one of the right amount it may link.
  * TASK-0492: payments that took another amount are listed after them.
+ * TASK-0498: those closed without returning the money have a view of their own.
  */
 export default function HeldCardRequestList({
   onOpen,
@@ -178,6 +183,9 @@ export default function HeldCardRequestList({
   const reasonErrorId = useId();
   const [rows, setRows] = useState<StoreHeldCardRequest[] | null>(null);
   const [mismatches, setMismatches] = useState<StoreAmountMismatch[]>([]);
+  const [closedRows, setClosedRows] = useState<StoreAmountMismatch[]>([]);
+  const [view, setView] = useState<'open' | 'closed'>('open');
+  const [giving, setGiving] = useState<StoreAmountMismatch | null>(null);
   const [refunding, setRefunding] = useState<StoreAmountMismatch | null>(null);
   const [loadError, setLoadError] = useState('');
   const [reloads, setReloads] = useState(0);
@@ -202,12 +210,17 @@ export default function HeldCardRequestList({
 
   useEffect(() => {
     let active = true;
-    Promise.all([storeFulfillmentModel.listHeldCardRequests(), storeFulfillmentModel.listAmountMismatches()])
-      .then(([listed, taken]) => {
+    Promise.all([
+      storeFulfillmentModel.listHeldCardRequests(),
+      storeFulfillmentModel.listAmountMismatches(),
+      storeFulfillmentModel.listClosedMismatches(),
+    ])
+      .then(([listed, taken, closed]) => {
         if (!active) return;
         const next = listed.map(fromOlderApi);
         setRows(next);
         setMismatches(taken);
+        setClosedRows(closed);
         setNow(Date.now());
         setLoadError('');
         onTotal?.(next.length + taken.length);
@@ -273,11 +286,30 @@ export default function HeldCardRequestList({
     ) : null;
 
   const refundButton = (row: StoreAmountMismatch, full = false) =>
-    canEdit && (row.method === 'promptpay' || orderPurged(row)) ? (
+    canEdit && shopReturns(row) ? (
       <button type="button" className={`ka-btn ${full ? 'ka-sf-hc-full' : ''}`} onClick={() => setRefunding(row)}>
-        {row.method === 'card' ? 'บันทึกคืนเงิน' : 'บันทึกโอนคืน'}
+        บันทึกโอนคืน
       </button>
     ) : null;
+
+  // An API before TASK-0498 sends no `shopReturns` and has no such command.
+  const mismatchActions = (row: StoreAmountMismatch, full = false) =>
+    canEdit && row.shopReturns ? (
+      <span className={`ka-sf-hc-acts ${full ? 'ka-sf-hc-acts--full' : ''}`}>
+        {refundButton(row, full)}
+        <button type="button" className="ka-sf-open" onClick={() => setGiving(row)}>
+          ติดต่อลูกค้าไม่ได้
+        </button>
+      </span>
+    ) : (
+      refundButton(row, full)
+    );
+
+  const total = rows ? rows.length + mismatches.length : 0;
+  const showView = (next: 'open' | 'closed') => {
+    setView(next);
+    setNotice(null);
+  };
 
   const codeLink = (row: PaymentRow) =>
     linkable(row) ? (
@@ -290,11 +322,29 @@ export default function HeldCardRequestList({
 
   return (
     <div className="ka-sf-hc">
+      {rows && !loadError && (
+        <div className="ka-sf-hc-views">
+          <div className="ka-seg" role="group" aria-label="รายการที่แสดง">
+            <button type="button" aria-pressed={view === 'open'} onClick={() => showView('open')}>
+              ค้างอยู่ {total}
+            </button>
+            <button type="button" aria-pressed={view === 'closed'} onClick={() => showView('closed')}>
+              ปิดโดยไม่คืนเงิน {closedRows.length}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="ka-sf-hc-intro">
-        <p>
-          บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้า ถ้าคำสั่งซื้อยังอยู่ ลูกค้าจ่ายใหม่ไม่ได้จนกว่ารายการจะปิด
-        </p>
-        <p className="ka-sf-cap">ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป</p>
+        {view === 'open' ? (
+          <>
+            <p>บัตรที่ยังไม่ทราบผล และเงินที่ต้องคืนลูกค้า ถ้าคำสั่งซื้อยังอยู่ ลูกค้าจ่ายใหม่ไม่ได้จนกว่าจะทราบผลหรือคืนเงินครบ</p>
+            <p className="ka-sf-cap">
+              ระบบค้นใน Omise ให้ทุกชั่วโมง ถ้าพบการชำระยอดตรงที่ผูกได้ ระบบผูกให้เองและรายการจะหายไป
+            </p>
+          </>
+        ) : (
+          <p>ร้านยังไม่ได้คืนเงินรายการเหล่านี้ ถ้าลูกค้าติดต่อมา ให้โอนคืนแล้วบันทึกที่นี่</p>
+        )}
       </div>
       {notice && (
         <p ref={noticeRef} tabIndex={-1} role="status" className={`ka-banner ka-banner--${notice.tone} ka-sf-hc-notice`}>
@@ -313,7 +363,10 @@ export default function HeldCardRequestList({
           <span className="ka-skel" />
         </div>
       )}
-      {rows && !loadError && rows.length + mismatches.length === 0 && (
+      {rows && !loadError && view === 'closed' && (
+        <ClosedMismatchList rows={closedRows} codeLink={codeLink} refundButton={refundButton} canEdit={canEdit} />
+      )}
+      {rows && !loadError && view === 'open' && total === 0 && (
         <div className="ka-sf-empty">
           <span className="ka-sf-empty__icon">
             <SfIcon name="check" />
@@ -322,7 +375,7 @@ export default function HeldCardRequestList({
           <p className="ka-sf-sub">ไม่มีบัตรที่รอผล และไม่มียอดที่จ่ายมาไม่ตรง</p>
         </div>
       )}
-      {rows && !loadError && rows.length + mismatches.length > 0 && (
+      {rows && !loadError && view === 'open' && total > 0 && (
         <>
           <table className="ka-sf-hc-table">
             <thead>
@@ -379,7 +432,7 @@ export default function HeldCardRequestList({
                     <span className="ka-sf-hc-check">{mismatchTaken(row)}</span>
                     <span className="ka-sf-cap">{mismatchNext(row)}</span>
                   </td>
-                  {canEdit && <td className="ka-sf-hc-num">{refundButton(row)}</td>}
+                  {canEdit && <td className="ka-sf-hc-num">{mismatchActions(row)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -428,13 +481,31 @@ export default function HeldCardRequestList({
                   <p>{mismatchTaken(row)}</p>
                   <p className="ka-sf-cap">{mismatchNext(row)}</p>
                 </div>
-                {refundButton(row, true)}
+                {mismatchActions(row, true)}
               </li>
             ))}
           </ul>
         </>
       )}
 
+      {giving && (
+        <MismatchCloseDialog
+          row={giving}
+          age={age(giving.createdAt, now)}
+          phone={phone}
+          onClose={() => setGiving(null)}
+          onClosed={() => {
+            setNotice({
+              tone: 'success',
+              text: `ปิดรายการของ ${code(giving)} โดยไม่คืนเงินแล้ว ดูย้อนหลังได้ที่ ปิดโดยไม่คืนเงิน`,
+            });
+            setGiving(null);
+            setReloads((count) => count + 1);
+            onChanged?.();
+          }}
+          onStale={() => setReloads((count) => count + 1)}
+        />
+      )}
       {refunding && (
         <MismatchRefundDialog
           row={refunding}
