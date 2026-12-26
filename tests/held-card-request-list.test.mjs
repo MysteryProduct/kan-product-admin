@@ -96,4 +96,14 @@ test('TASK-0492: a payment of another amount says what was taken and how the row
   const card = { method: 'card', chargedAmount: null };
   assert.equal(list.mismatchTaken(card), 'จ่ายด้วยบัตร ยอดอื่น');
   assert.match(list.mismatchNext(card), /คืนครบใน Omise แล้วระบบปิดให้เอง/);
+  // An API before TASK-0493 sends no `kind`.
+  for (const old of [row, card, { ...row, kind: 'amount' }]) assert.equal(list.mismatchReason(old), 'ยอดไม่ตรง');
+});
+
+test('TASK-0493: money for a deleted order says so, and staff record its return whatever paid it', () => {
+  const row = { kind: 'order_purged', method: 'promptpay', chargedAmount: 160.5 };
+  assert.equal(list.mismatchReason(row), 'คำสั่งซื้อถูกลบแล้ว');
+  assert.equal(list.mismatchTaken(row), 'จ่ายด้วยพร้อมเพย์ ฿160.50');
+  assert.match(list.mismatchNext(row), /โอนคืนลูกค้า แล้วบันทึกที่นี่/);
+  assert.match(list.mismatchNext({ ...row, method: 'card' }), /คืนเงินใน Omise แล้วบันทึกที่นี่/);
 });

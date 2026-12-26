@@ -284,6 +284,8 @@ export interface StoreHeldCardRequest {
  */
 export interface StoreAmountMismatch {
   attemptId: string;
+  /** `order_purged`: paid after the unpaid order was deleted (TASK-0493). Absent from an API before that. */
+  kind?: 'amount' | 'order_purged';
   storeOrderId: string;
   saleOrderCode: string | null;
   scope: 'order' | 'shipping';
