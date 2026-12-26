@@ -183,6 +183,7 @@ const CASES = [
   // TASK-0436: staff close a held shipping card request with a reason.
   ['store-fulfillment', 'fulfillment close held card request', m => m('store-fulfillment').closeHeldCardRequest('11111111-1111-4111-8111-111111111111', 'ตรวจใน Omise แล้ว ไม่พบการตัดเงิน')],
   // TASK-0492: staff record a PromptPay payment of another amount they transferred back.
+  ['store-fulfillment', 'fulfillment close mismatch without a refund', m => m('store-fulfillment').closeAmountMismatch('11111111-1111-4111-8111-111111111111', 'โทร 3 ครั้ง ไม่มีคนรับ')],
   ['store-fulfillment', 'fulfillment record mismatch refund', m => m('store-fulfillment').recordMismatchRefund('11111111-1111-4111-8111-111111111111', { reference: 'TR1', amount: 500, transferred_at: '2026-12-24T00:00:00.000Z', attemptId: 'x' })],
   ['employee-license', 'employee license create', m => m('employee-license').createLicense('Manager')],
   ['employee-license', 'employee license save permissions', m => m('employee-license').savePermissions('0199-id', { permissions: [{ menu_id: 'm1', permission_view: true }] })],
